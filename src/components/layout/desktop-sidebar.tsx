@@ -1,0 +1,111 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Plus } from "lucide-react";
+import { NAV_ITEMS } from "@/lib/navigation";
+import { OWNER_PROFILE } from "@/lib/mock-data";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { cn } from "cn";
+
+interface DesktopSidebarProps {
+  onOpenCapture: () => void;
+}
+
+export function DesktopSidebar({ onOpenCapture }: DesktopSidebarProps) {
+  const pathname = usePathname();
+
+  return (
+    <aside
+      aria-label="Primary navigation"
+      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar lg:w-64"
+    >
+      {/* Brand header */}
+      <div className="flex h-16 items-center justify-between px-5">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground"
+        >
+          <span
+            aria-hidden="true"
+            className="size-2 rounded-full bg-lavender"
+          />
+          <span>JARVIS</span>
+        </Link>
+        <span className="font-mono text-[11px] text-muted-foreground">
+          v0.2
+        </span>
+      </div>
+
+      {/* Quick Capture CTA */}
+      <div className="px-3 pb-4">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onOpenCapture}
+          className="min-h-11 w-full justify-between border-border bg-surface px-3 text-sm font-normal text-foreground hover:bg-accent"
+        >
+          <span className="flex items-center gap-2">
+            <Plus className="size-4 text-lavender" />
+            Quick capture
+          </span>
+          <span className="font-mono text-[11px] text-muted-foreground">
+            Mock
+          </span>
+        </Button>
+      </div>
+
+      {/* Main navigation */}
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
+        {NAV_ITEMS.map((item) => {
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
+          const Icon = item.icon;
+
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+                isActive
+                  ? "bg-sidebar-accent font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+              )}
+            >
+              <Icon
+                className={cn(
+                  "size-4 shrink-0",
+                  isActive ? "text-lavender" : "text-muted-foreground"
+                )}
+              />
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Footer: theme + owner preview metadata */}
+      <div className="border-t border-sidebar-border p-3 space-y-2">
+        <ThemeToggle />
+        <div className="rounded-lg bg-surface-subtle px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-medium text-foreground">
+              {OWNER_PROFILE.name}
+            </span>
+            <span className="font-mono text-[10px] text-muted-foreground">
+              Single User
+            </span>
+          </div>
+          <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+            Preview · Mock data
+          </p>
+        </div>
+      </div>
+    </aside>
+  );
+}

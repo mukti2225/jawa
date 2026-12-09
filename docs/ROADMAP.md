@@ -1,13 +1,13 @@
 # JARVIS — Delivery Roadmap
 
-> Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 01 and 06).  
-> Scope changes require explicit owner approval and should be logged in `docs/decisions/`.
+> Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 01 and 06) and updated per `docs/decisions/001-neon-database.md` (ADR-001).  
+> Scope changes require explicit owner approval and must be logged in `docs/decisions/`.
 
 ## 1. MVP Scope Boundaries
 
 | Must-Have (P0 — MVP) | Post-MVP Backlog (P1 / P2) |
 | --- | --- |
-| Single-owner login, Home briefing, tasks/projects, quick capture | Visual knowledge graph, semantic search |
+| Single-owner login, Home briefing, tasks/projects, quick capture | Visual knowledge graph, semantic search (`pgvector`) |
 | Basic Memory, contextual chat, activity log | Voice assistant, agent room |
 | Scheduler, morning briefing, deadline reminders | Visual workflow builder, Gmail/Drive integrations |
 | One read-only integration (Calendar or GitHub), quota controls | Advanced integrations, life analytics |
@@ -21,31 +21,31 @@
 
 ## 2. Phased Delivery Plan
 
-### Phase 01 — Project Foundation *(Current)*
-- **Goal:** Establish the repository foundation, governance documentation, design tokens, verified Next.js/TypeScript/Tailwind/shadcn setup, and prepare for owner auth, database/RLS, responsive shell, and PWA setup.
-- **Phase 01A (Current Milestone):** Documentation foundation (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/ROADMAP.md`, `DEVELOPMENT_STATUS.md`), design token & typography alignment, and clean `lint` / `typecheck` / `build` verification.
-- **Phase 01B (Next Foundation Milestone):** Responsive mobile-first shell (5-tab bottom nav + desktop sidebar), PWA manifest & app-shell service worker, single-owner authentication, and initial database schema with RLS.
-- **Acceptance Criteria:** Repository passes lint, typecheck, and build; owner login and route protection work; responsive shell and PWA installability verified.
+### Phase 01 — Project Foundation *(Completed)*
+- **Deliverables:** Repository baseline, governance documentation (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/ROADMAP.md`, `DEVELOPMENT_STATUS.md`), initial dark-mode tokens, Geist typography fix, `typecheck` script, and clean `lint` / `typecheck` / `build` verification.
 
-### Phase 02 — Core Workspace
-- **Deliverables:** Tasks and projects CRUD, quick capture, and basic Memory (notes, ideas, tags, search).
-- **Acceptance Criteria:** Data persists reliably and stays consistent across mobile and desktop devices.
+### Phase 02 — UI/UX Foundation *(Completed)*
+- **Deliverables:** Centralized dark & light monochrome/lavender design tokens, zero-dependency `ThemeProvider`, responsive application shell (desktop sidebar + compact mobile header + 5-tab safe-area bottom nav), reusable shared components, typed mock data layer, and all 6 functional pages (`Home`, `Activity`, `Assistant`, `Memory`, `Projects`, `Settings`).
+- **Verification:** Passed `lint`, `typecheck`, `build`, dark/light toggle, and responsive QA across `360px`, `390px`, `768px`, `1024px`, and `1440px` with zero horizontal overflow.
 
-### Phase 03 — Proactive Core
-- **Deliverables:** Background scheduler, deterministic H-1 deadline rule engine, Activity feed, and idempotent job/action logs.
-- **Acceptance Criteria:** Scheduled jobs run while the browser is closed and never emit duplicate events or notifications.
+### Phase 03 — Backend, Auth & Core Persistence *(Next — Not Started)*
+- **Deliverables:** Neon PostgreSQL connection (`DATABASE_URL` pooled + `DATABASE_URL_UNPOOLED` direct), Drizzle ORM schema (`src/db/`) and Drizzle Kit SQL migrations (`drizzle/`), single-owner authentication via Neon Auth / Managed Better Auth, route protection, PostgreSQL RLS policies, and real persisted CRUD for Projects, Tasks, Quick Capture, and Memory (replacing mock data).
+- **Acceptance Criteria:** Single owner can sign in on mobile and desktop; unauthenticated and cross-account access are blocked; tasks, projects, and memories persist consistently across devices.
 
-### Phase 04 — Intelligence
-- **Deliverables:** Modular AI adapter (starting with one provider), contextual Jarvis chat/command interface, morning briefing generation, daily quota controls (default 20 requests/day), and template fallbacks.
-- **Acceptance Criteria:** AI calls respect configured limits, output is schema-validated, and deterministic template fallbacks are tested and working when AI fails or quota is exhausted.
+### Phase 04 — Proactive Core *(Planned)*
+- **Deliverables:** External scheduler calling secured Next.js Route Handlers (`CRON_SECRET`), deterministic H-1 deadline rule engine, real Activity timeline, and idempotent `jobs` / `action_logs` persistence in Neon PostgreSQL.
+- **Acceptance Criteria:** Scheduled jobs execute while the browser is closed, honor `Asia/Jakarta` timezone, and never emit duplicate events or notifications.
 
-### Phase 05 — Integration
-- **Deliverables:** One read-only external integration (Calendar **or** GitHub first) with minimum OAuth scopes, secure server-side token storage, sync status/timestamps, and disconnect support.
-- **Acceptance Criteria:** Synced items display source and last sync time; disconnect revokes/clears integration cleanly; sync failures preserve last known data.
+### Phase 05 — Intelligence *(Planned)*
+- **Deliverables:** Provider-agnostic AI adapter (starting with one free-tier provider), contextual Jarvis command interface, morning briefing generation, daily quota tracking (`ai_usage`, default 20 requests/day), and deterministic template fallbacks.
+- **Acceptance Criteria:** AI calls respect configured limits, output is schema-validated, sensitive actions require explicit owner confirmation, and template fallbacks are tested when AI fails or quota is exhausted.
 
-### Phase 06 — Polish
-- **Deliverables:** Optional push notifications, refined desktop layout, backup/export and memory deletion controls, and full mobile + error/offline/quota-exhausted state verification.
-- **Acceptance Criteria:** Verified across `360`, `390`, `768`, and `1440 px` viewports with all 5 mandatory UI states handled cleanly.
+### Phase 06 — Integration & Polish *(Planned)*
+- **Deliverables:** One read-only external integration (Calendar **or** GitHub first) with minimum OAuth scopes and server-side token storage, PWA manifest/icons/app-shell service worker, optional push notifications, JSON backup/export and memory deletion controls, and full mobile + error/offline/quota-exhausted verification.
+- **Acceptance Criteria:** Synced items display source and last sync time; disconnect clears integration cleanly; sync failures preserve last known data; PWA installs cleanly on mobile.
+
+### Post-MVP (P1 / P2)
+- Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 
 ## 3. Definition of Done (MVP)
 
@@ -53,7 +53,7 @@
 - [ ] At least one proactive automation runs without chat and without an active browser session.
 - [ ] The chosen read-only integration displays source provenance and last sync timestamp.
 - [ ] Core features remain usable when AI fails or quota is exhausted; zero automatic paid upgrades.
-- [ ] Security and quality checks pass: RLS isolation, job idempotency, `Asia/Jakarta` timezone handling, API failure resilience, and mobile responsiveness.
+- [ ] Security and quality checks pass: single-owner auth/RLS isolation, job idempotency, `Asia/Jakarta` timezone handling, API failure resilience, and mobile responsiveness.
 
 ## 4. Weekly Personal Success Metrics
 

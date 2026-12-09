@@ -1,0 +1,112 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { FolderKanban, Plus } from "lucide-react";
+import { DesktopSidebar } from "@/components/layout/desktop-sidebar";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { QuickCaptureDialog } from "@/components/shared/quick-capture-dialog";
+import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+
+interface AppShellProps {
+  children: React.ReactNode;
+}
+
+export function AppShell({ children }: AppShellProps) {
+  const pathname = usePathname();
+  const [captureOpen, setCaptureOpen] = React.useState(false);
+  const [lastCaptured, setLastCaptured] = React.useState<string | null>(null);
+
+  const isProjectsActive = pathname.startsWith("/projects");
+
+  const handleCapture = React.useCallback(
+    (entry: { kind: string; text: string }) => {
+      setLastCaptured(`Captured ${entry.kind}: "${entry.text}"`);
+      window.setTimeout(() => {
+        setLastCaptured(null);
+      }, 4000);
+    },
+    []
+  );
+
+  return (
+    <div className="min-h-dvh bg-background text-foreground">
+      {/* Desktop persistent command sidebar */}
+      <DesktopSidebar onOpenCapture={() => setCaptureOpen(true)} />
+
+      {/* Mobile compact header */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-3 backdrop-blur-md md:hidden">
+        <Link
+          href="/"
+          className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold tracking-tight text-foreground"
+        >
+          <span
+            aria-hidden="true"
+            className="size-2 rounded-full bg-lavender"
+          />
+          <span>JARVIS</span>
+        </Link>
+
+        <div className="flex items-center gap-0.5">
+          <Link
+            href="/projects"
+            aria-current={isProjectsActive ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
+              isProjectsActive
+                ? "bg-accent text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <FolderKanban
+              className={cn(
+                "size-4",
+                isProjectsActive ? "text-lavender" : "text-muted-foreground"
+              )}
+            />
+            <span>Projects</span>
+          </Link>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setCaptureOpen(true)}
+            aria-label="Open quick capture"
+            className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
+          >
+            <Plus className="size-4" />
+          </Button>
+
+          <ThemeToggle compact />
+        </div>
+      </header>
+
+      {/* Main workspace area */}
+      <main className="min-w-0 pb-24 md:pl-60 md:pb-12 lg:pl-64">
+        {lastCaptured && (
+          <div
+            role="status"
+            className="border-b border-lavender/30 bg-lavender-soft px-4 py-2 text-center font-mono text-xs text-foreground"
+          >
+            {lastCaptured} (local session mock)
+          </div>
+        )}
+        {children}
+      </main>
+
+      {/* Mobile 5-tab bottom navigation */}
+      <MobileBottomNav />
+
+      {/* Global quick capture modal */}
+      <QuickCaptureDialog
+        open={captureOpen}
+        onOpenChange={setCaptureOpen}
+        onCapture={handleCapture}
+      />
+    </div>
+  );
+}

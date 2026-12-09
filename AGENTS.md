@@ -24,7 +24,7 @@ It helps its owner understand what is happening, know what needs attention, and 
 - **UI Primitives & Components:** shadcn/ui (`base-nova` preset) built on `@base-ui/react`
 - **Typography:** Geist (`Geist` and `Geist_Mono`)
 - **Icons:** Lucide (`lucide-react`)
-- **Planned Infrastructure (later phases):** Supabase Auth + PostgreSQL (with RLS), Supabase Cron / Edge Functions or Route Handlers, Vercel hosting, Gemini/Groq AI adapter.
+- **Planned Infrastructure (Phase 03+, per `docs/decisions/001-neon-database.md`):** Neon PostgreSQL (with `pgvector` for future semantic memory), Drizzle ORM + Drizzle Kit, Neon Auth / Managed Better Auth, Vercel hosting, external scheduler for future automations, and a provider-agnostic AI adapter.
 
 Do not add new dependencies, external integrations, or alternative UI libraries without explicit justification and owner approval.
 
@@ -55,6 +55,7 @@ Derived from `docs/PRODUCT_BLUEPRINT.md` (Section 07 — Governance):
 - `docs/ARCHITECTURE.md` — System architecture, modules, and boundaries
 - `docs/DESIGN_SYSTEM.md` — Mobile-first visual, layout, and component standards
 - `docs/ROADMAP.md` — Phased delivery plan, MVP scope, and Definition of Done
+- `docs/decisions/001-neon-database.md` — ADR replacing Supabase with Neon PostgreSQL + Drizzle ORM + Neon Auth
 - `DEVELOPMENT_STATUS.md` — Current phase progress, verification status, and next steps
 
 ---

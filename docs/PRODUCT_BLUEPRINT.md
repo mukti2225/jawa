@@ -1,6 +1,6 @@
 Your life, connected.
 
-Dokumen acuan pengembangan • Versi 1.0 • 9 Desember 2026
+Dokumen acuan pengembangan • Versi 1.1 • 10 Desember 2026 (ADR-001: Neon PostgreSQL)
 
 Pengguna: satu pemilik akun \| Platform: PWA mobile-first \| Target: biaya operasional Rp0 selama kuota gratis tersedia.
 
@@ -95,7 +95,7 @@ Manifest, ikon, HTTPS, service worker untuk shell aplikasi; cache data pribadi s
 
 ## Stack awal (usulan)
 
-Next.js + TypeScript + Tailwind + shadcn/ui; Supabase Auth dan PostgreSQL; Route Handlers atau Edge Functions; Supabase Cron; Vercel untuk web; adapter AI Gemini/Groq. Validasi paket, kuota dan ketentuan aktual sebelum deployment.
+Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui (Base UI, Nova preset); Neon PostgreSQL + Drizzle ORM / Drizzle Kit + pgvector (untuk memori semantik di masa depan); Neon Auth / Managed Better Auth; Next.js Route Handlers di Vercel; scheduler eksternal untuk otomatisasi terjadwal; arsitektur adapter AI yang provider-agnostic. Validasi paket, kuota dan ketentuan aktual sebelum deployment. Lihat `docs/decisions/001-neon-database.md`.
 
 ## Komponen inti
 
@@ -181,7 +181,7 @@ Jika kuota habis, tampilkan status yang jelas, hentikan panggilan baru, gunakan 
 
 ## Batas operasional
 
-Rp0 adalah target, bukan jaminan. Hosting dan database gratis memiliki batas, kemungkinan jeda layanan, serta kebijakan yang dapat berubah. Tidak ada upgrade berbayar otomatis. Dokumentasi resmi untuk pengecekan: supabase.com/pricing, vercel.com/pricing, ai.google.dev/gemini-api/docs/rate-limits, console.groq.com/docs/rate-limits.
+Rp0 adalah target, bukan jaminan. Hosting, database, dan scheduler gratis memiliki batas, kemungkinan jeda layanan, serta kebijakan yang dapat berubah. Tidak ada upgrade berbayar otomatis. Dokumentasi resmi untuk pengecekan: neon.com/pricing, vercel.com/pricing, serta dokumentasi rate-limit resmi provider AI dan scheduler eksternal yang dipilih.
 
 06 / DELIVERY
 
@@ -226,7 +226,7 @@ Anda adalah coding agent untuk JARVIS, Personal Intelligence System single-user.
 
 ## Struktur repository (usulan)
 
-app/ — halaman dan API; components/ — UI; lib/ — auth, database, AI adapter; core/ — observer, memory, rules, executor; supabase/ — migrations dan functions; tests/ — pengujian; docs/ — blueprint, ADR, roadmap; AGENTS.md — instruksi coding agent.
+src/app/ — halaman dan Route Handlers; src/components/ — UI; src/lib/ — auth, utilitas, AI adapter; src/db/ — koneksi Neon dan schema Drizzle; src/core/ — observer, memory, rules, executor; drizzle/ — SQL migrations; tests/ — pengujian; docs/ — blueprint, ADR, roadmap; AGENTS.md — instruksi coding agent.
 
 ## Change control
 
