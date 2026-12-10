@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 export const maxDuration = 30;
@@ -6,6 +5,10 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { profiles, type ProfileRow } from "@/db/schema";
+import {
+  isSchedulerEnabled,
+  verifyCronSecret,
+} from "@/core/jobs/cron-auth";
 import {
   dispatchDueJobs,
   getLastDispatchTime,
@@ -17,21 +20,6 @@ const DispatchBodySchema = z
   })
   .strict()
   .optional();
-
-function verifyCronSecret(authHeader: string | null): boolean {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || !authHeader) return false;
-
-  const prefix = "Bearer ";
-  if (!authHeader.startsWith(prefix)) return false;
-  const provided = authHeader.slice(prefix.length).trim();
-
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(secret, "utf8");
-  if (a.length !== b.length) return false;
-
-  return timingSafeEqual(a, b);
-}
 
 async function resolveTrustedOwner(): Promise<ProfileRow | null> {
   const configuredEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
@@ -57,6 +45,13 @@ async function resolveTrustedOwner(): Promise<ProfileRow | null> {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isSchedulerEnabled()) {
+    return NextResponse.json(
+      { error: "Scheduler is disabled." },
+      { status: 503 }
+    );
+  }
+
   if (!verifyCronSecret(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -135,4 +130,27 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+function methodNotAllowed() {
+  return NextResponse.json(
+    { error: "Method not allowed. Use POST." },
+    { status: 405, headers: { Allow: "POST" } }
+  );
+}
+
+export async function GET() {
+  return methodNotAllowed();
+}
+
+export async function PUT() {
+  return methodNotAllowed();
+}
+
+export async function DELETE() {
+  return methodNotAllowed();
+}
+
+export async function PATCH() {
+  return methodNotAllowed();
 }

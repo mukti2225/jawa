@@ -30,6 +30,7 @@
 | Variable | Required | Scope | Notes |
 | --- | --- | --- | --- |
 | `CRON_SECRET` | **Yes** (Prod Scheduler) | Server-only | 32+ byte bearer secret for `POST /api/cron/dispatch` |
+| `SCHEDULER_ENABLED` | Optional | Server-only | `true` (default); set `false` to pause `/api/cron/dispatch` (`503`) |
 | `AI_PRIMARY_PROVIDER` | Optional | Server-only | `gemini` (default) |
 | `GEMINI_API_KEY` | Optional | Server-only | Google Gemini API key (non-AI features work if omitted) |
 | `AI_MODEL` | Optional | Server-only | `gemini-2.5-flash` (default; `GEMINI_MODEL` also supported) |

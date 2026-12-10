@@ -28,6 +28,7 @@ Ensure all server-only variables from `.env.example` are configured in Vercel Pr
 - `DATABASE_URL` & `DATABASE_URL_UNPOOLED`
 - `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL`, `NEON_AUTH_COOKIE_SECRET`
 - `OWNER_EMAIL` (recommended for single-owner lock)
+- `SCHEDULER_ENABLED` (`true` by default; `false` returns `503` from `/api/cron/dispatch`)
 - `CRON_SECRET` (strong random 32+ byte secret)
 - `INTEGRATION_ENCRYPTION_KEY`, `GITHUB_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
 - `GEMINI_API_KEY`, `AI_MODEL`

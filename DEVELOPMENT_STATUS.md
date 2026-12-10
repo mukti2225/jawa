@@ -28,7 +28,7 @@
 
 | Check | Scope | Result |
 | --- | --- | --- |
-| Unit Tests | `tests/phase06b-jobs.test.ts` through `phase06e-notifications.test.ts` | **Passed** (`21/21` tests) |
+| Unit Tests | `tests/phase06b-jobs.test.ts` through `phase07-cron-security.test.ts` | **Passed** (`24/24` tests) |
 | Linting & Typecheck | `npm run lint && npm run typecheck` | **Passed** (0 errors) |
 | Production Build | `npm run build` | **Passed** (all 19 routes compiled cleanly) |
 | Endpoint Security (`localhost:3010`) | `/api/export`, `/api/cron/dispatch`, `/api/notifications/subscriptions`, `/manifest.webmanifest`, `/sw.js` | **Verified locally** (unauthenticated protected routes reject; PWA static files return `200`) |
