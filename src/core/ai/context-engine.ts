@@ -1,7 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { externalEvents, projects, tasks } from "@/db/schema";
-import { retrieveRelevantMemories } from "@/core/ai/memory-engine";
+import { retrieveAgentKnowledgeContext } from "@/core/ai/memory-engine";
 import { getDueThreshold } from "@/lib/workspace/queries";
 
 export interface BuiltAIContext {
@@ -16,9 +16,10 @@ export interface BuiltAIContext {
 export async function buildRelevantContext(
   ownerId: string,
   query: string,
-  timezone: string
+  timezone: string,
+  agentId: string | null = null
 ): Promise<BuiltAIContext> {
-  const [projectRows, openTaskRows, memoryResult, githubEvents] =
+  const [projectRows, openTaskRows, knowledgeResult, githubEvents] =
     await Promise.all([
       db
         .select({
@@ -42,7 +43,7 @@ export async function buildRelevantContext(
         .where(eq(tasks.ownerId, ownerId))
         .orderBy(asc(tasks.completed), desc(tasks.isPriority), asc(tasks.dueAt))
         .limit(10),
-      retrieveRelevantMemories(ownerId, query, 5),
+      retrieveAgentKnowledgeContext(ownerId, query, agentId, 6),
       db
         .select({
           repoFullName: externalEvents.repoFullName,
@@ -79,13 +80,13 @@ export async function buildRelevantContext(
           })
           .join("\n");
 
-  const memoryLines =
-    memoryResult.items.length === 0
+  const knowledgeLines =
+    knowledgeResult.results.length === 0
       ? "None"
-      : memoryResult.items
+      : knowledgeResult.results
           .map(
-            (m) =>
-              `- ${m.title}: ${m.content.slice(0, 180)}${m.content.length > 180 ? "..." : ""}`
+            (r) =>
+              `- [${r.candidate.kind}:${r.candidate.verificationStatus}] ${r.candidate.title}: ${r.candidate.content.slice(0, 180)}${r.candidate.content.length > 180 ? "..." : ""} (Sumber: ${r.candidate.sourceLabel})`
           )
           .join("\n");
 
@@ -103,12 +104,12 @@ export async function buildRelevantContext(
     `Owner timezone: ${timezone}`,
     `Active/Recent Projects: ${projectsLine}`,
     `Open Tasks:\n${tasksLines}`,
-    `Relevant Non-Sensitive Memories (${memoryResult.excludedSensitiveCount} sensitive excluded):\n${memoryLines}`,
+    `Relevant Knowledge & Non-Sensitive Memories (${knowledgeResult.excludedSensitiveCount} sensitive excluded, ${knowledgeResult.excludedPermissionCount} permission-restricted):\n${knowledgeLines}`,
     `Recent GitHub Activity (Read-only):\n${githubLines}`,
   ].join("\n\n");
 
   return {
     promptBlock,
-    excludedSensitiveCount: memoryResult.excludedSensitiveCount,
+    excludedSensitiveCount: knowledgeResult.excludedSensitiveCount,
   };
 }

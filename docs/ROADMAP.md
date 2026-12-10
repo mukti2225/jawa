@@ -85,6 +85,9 @@
 ### Phase 08E — AI Model & Dynamic Budget Optimization *(Completed)*
 - **Deliverables:** Default model upgraded to `gemini-3.5-flash-lite` (`AI_MODEL` / `GEMINI_MODEL`), centralized AI Budget Manager (`src/core/ai/budget-pure.ts` & `src/core/ai/budget-manager.ts`) with RPD/RPM/TPM enforcement, `America/Los_Angeles` quota reset window, manual chat reserve (`20`), concurrency queue (`max 2`), bounded exponential backoff + jitter retry on HTTP 429/503, per-agent & automation usage accounting (`agent_id`, `execution_mode`), `/settings` **Model & Penggunaan AI** panel, `drizzle/0013_superb_punisher.sql`, `docs/AI_BUDGET_MANAGER.md`, and `docs/MODEL_CONFIGURATION.md`.
 
+### Phase 09 — Personal Knowledge Graph & Intelligent Memory *(Completed)*
+- **Deliverables:** Extended `memories` + 6 Knowledge Graph tables (`knowledge_entities`, `knowledge_aliases`, `knowledge_relationships`, `knowledge_sources`, `knowledge_suggestions`, `knowledge_embeddings`, `drizzle/0014_red_moonstone.sql`), `src/core/knowledge/` (deterministic extraction, optional Zod-validated Gemini suggestions, entity resolution with manual review for ambiguous `person`/`organization`/`project` matches, temporal history, bounded hybrid retrieval, per-agent isolation, secure deletion), Context Engine & Background Jobs integration, `/memory` **Peta Pengetahuan** UI, and `docs/PERSONAL_KNOWLEDGE_GRAPH.md`, `docs/MEMORY_ARCHITECTURE.md`, `docs/ENTITY_RELATIONSHIPS.md`, `docs/KNOWLEDGE_RETRIEVAL.md`, `docs/KNOWLEDGE_PRIVACY.md`, `docs/SEMANTIC_SEARCH.md`.
+
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 

@@ -104,6 +104,17 @@ export const memories = pgTable(
       .default(sql`'{}'::text[]`),
     source: text("source").notNull().default("Manual"),
     isSensitive: boolean("is_sensitive").notNull().default(false),
+    memoryType: text("memory_type").notNull().default("semantic"),
+    provenance: text("provenance").notNull().default("Input manual pemilik"),
+    verificationStatus: text("verification_status").notNull().default("confirmed"),
+    accessScope: text("access_scope").notNull().default("agents_allowed"),
+    aiProcessingAllowed: boolean("ai_processing_allowed").notNull().default(true),
+    retentionPolicy: text("retention_policy").notNull().default("permanent"),
+    validFrom: timestamp("valid_from", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    supersededBy: uuid("superseded_by"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -111,7 +122,11 @@ export const memories = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("memories_owner_idx").on(table.ownerId)]
+  (table) => [
+    index("memories_owner_idx").on(table.ownerId),
+    index("memories_owner_type_idx").on(table.ownerId, table.memoryType),
+    index("memories_owner_status_idx").on(table.ownerId, table.verificationStatus),
+  ]
 );
 
 export const activityLogs = pgTable(
@@ -1858,3 +1873,206 @@ export type CollaborationMemberRow = typeof collaborationMembers.$inferSelect;
 export type CollaborationTaskRow = typeof collaborationTasks.$inferSelect;
 export type AgentHandoffRow = typeof agentHandoffs.$inferSelect;
 export type CollaborationArtifactRow = typeof collaborationArtifacts.$inferSelect;
+
+export const knowledgeEntities = pgTable(
+  "knowledge_entities",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    entityType: text("entity_type").notNull(),
+    canonicalName: text("canonical_name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    description: text("description").notNull().default(""),
+    linkedResourceType: text("linked_resource_type"),
+    linkedResourceId: text("linked_resource_id"),
+    verificationStatus: text("verification_status").notNull().default("source_backed"),
+    sensitivity: text("sensitivity").notNull().default("normal"),
+    accessScope: text("access_scope").notNull().default("agents_allowed"),
+    aiProcessingAllowed: boolean("ai_processing_allowed").notNull().default(true),
+    mergedIntoId: uuid("merged_into_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("knowledge_entities_owner_type_idx").on(table.ownerId, table.entityType),
+    index("knowledge_entities_owner_norm_idx").on(table.ownerId, table.normalizedName),
+    uniqueIndex("knowledge_entities_owner_resource_uidx").on(
+      table.ownerId,
+      table.linkedResourceType,
+      table.linkedResourceId
+    ),
+  ]
+);
+
+export const knowledgeAliases = pgTable(
+  "knowledge_aliases",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    entityId: uuid("entity_id")
+      .notNull()
+      .references(() => knowledgeEntities.id, { onDelete: "cascade" }),
+    alias: text("alias").notNull(),
+    normalizedAlias: text("normalized_alias").notNull(),
+    sourceType: text("source_type").notNull().default("manual"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("knowledge_aliases_entity_idx").on(table.entityId),
+    uniqueIndex("knowledge_aliases_owner_entity_norm_uidx").on(
+      table.ownerId,
+      table.entityId,
+      table.normalizedAlias
+    ),
+  ]
+);
+
+export const knowledgeRelationships = pgTable(
+  "knowledge_relationships",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    sourceEntityId: uuid("source_entity_id")
+      .notNull()
+      .references(() => knowledgeEntities.id, { onDelete: "cascade" }),
+    targetEntityId: uuid("target_entity_id")
+      .notNull()
+      .references(() => knowledgeEntities.id, { onDelete: "cascade" }),
+    relationshipType: text("relationship_type").notNull(),
+    evidence: text("evidence").notNull().default(""),
+    generationMethod: text("generation_method").notNull().default("deterministic"),
+    verificationStatus: text("verification_status").notNull().default("source_backed"),
+    accessScope: text("access_scope").notNull().default("agents_allowed"),
+    aiProcessingAllowed: boolean("ai_processing_allowed").notNull().default(true),
+    validFrom: timestamp("valid_from", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    supersededBy: uuid("superseded_by"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("knowledge_rel_owner_src_idx").on(table.ownerId, table.sourceEntityId),
+    index("knowledge_rel_owner_tgt_idx").on(table.ownerId, table.targetEntityId),
+    uniqueIndex("knowledge_rel_active_triple_uidx").on(
+      table.ownerId,
+      table.sourceEntityId,
+      table.targetEntityId,
+      table.relationshipType
+    ),
+  ]
+);
+
+export const knowledgeSources = pgTable(
+  "knowledge_sources",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    entityId: uuid("entity_id").references(() => knowledgeEntities.id, {
+      onDelete: "cascade",
+    }),
+    relationshipId: uuid("relationship_id").references(
+      () => knowledgeRelationships.id,
+      { onDelete: "cascade" }
+    ),
+    memoryId: uuid("memory_id").references(() => memories.id, {
+      onDelete: "cascade",
+    }),
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    sourceTitle: text("source_title").notNull(),
+    excerpt: text("excerpt").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("knowledge_sources_entity_idx").on(table.entityId),
+    index("knowledge_sources_rel_idx").on(table.relationshipId),
+    index("knowledge_sources_memory_idx").on(table.memoryId),
+  ]
+);
+
+export const knowledgeSuggestions = pgTable(
+  "knowledge_suggestions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    suggestionType: text("suggestion_type").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    payload: jsonb("payload")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    sourceAgentId: text("source_agent_id"),
+    confidenceNote: text("confidence_note").notNull().default("Saran deterministik"),
+    status: text("status").notNull().default("pending"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("knowledge_suggestions_owner_status_idx").on(
+      table.ownerId,
+      table.status
+    ),
+  ]
+);
+
+export const knowledgeEmbeddings = pgTable(
+  "knowledge_embeddings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    memoryId: uuid("memory_id").references(() => memories.id, {
+      onDelete: "cascade",
+    }),
+    entityId: uuid("entity_id").references(() => knowledgeEntities.id, {
+      onDelete: "cascade",
+    }),
+    modelIdentifier: text("model_identifier").notNull(),
+    dimensions: integer("dimensions").notNull(),
+    contentHash: text("content_hash").notNull(),
+    vectorData: jsonb("vector_data").$type<number[] | null>(),
+    aiProcessingAllowed: boolean("ai_processing_allowed").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("knowledge_embeddings_memory_idx").on(table.memoryId),
+    index("knowledge_embeddings_entity_idx").on(table.entityId),
+  ]
+);
+
+export type KnowledgeEntityRow = typeof knowledgeEntities.$inferSelect;
+export type KnowledgeAliasRow = typeof knowledgeAliases.$inferSelect;
+export type KnowledgeRelationshipRow = typeof knowledgeRelationships.$inferSelect;
+export type KnowledgeSourceRow = typeof knowledgeSources.$inferSelect;
+export type KnowledgeSuggestionRow = typeof knowledgeSuggestions.$inferSelect;
+export type KnowledgeEmbeddingRow = typeof knowledgeEmbeddings.$inferSelect;

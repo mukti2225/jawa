@@ -44,7 +44,8 @@ import {
   executeCollaborationWorkflow,
   getCollaborationWorkspaceData,
 } from "@/core/collaboration/orchestrator";
-import { goals } from "@/db/schema";
+import { goals, memories } from "@/db/schema";
+import { syncDeterministicKnowledgeGraph } from "@/core/knowledge/extractor";
 
 export interface JobExecutionContext {
   ownerId: string;
@@ -918,6 +919,55 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
       return {
         status: "completed",
         summary: `Membersihkan ${res.deletedArtifacts} artefak kolaborasi kedaluwarsa.`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "process_pending_knowledge",
+    name: "Proses Pengetahuan & Ekstraksi Entitas Deterministik",
+    description:
+      "Mengekstrak entitas dan relasi deterministik dari proyek, tugas, tujuan, dan ingatan tanpa konsumsi AI.",
+    defaultIntervalMinutes: 360,
+    defaultEnabled: true,
+    timeoutMs: 12000,
+    maxRetries: 1,
+    priority: 300,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const res = await syncDeterministicKnowledgeGraph(ctx.ownerId);
+      return {
+        status: "completed",
+        summary: `Knowledge Graph tersinkronisasi: ${res.entitiesCreated} entitas baru, ${res.relationshipsCreated} relasi, ${res.suggestionsCreated} saran tinjauan (0 panggilan AI).`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "cleanup_expired_knowledge",
+    name: "Bersihkan Ingatan Kedaluwarsa",
+    description:
+      "Mengarsipkan ingatan yang melewati batas valid_until secara deterministik.",
+    defaultIntervalMinutes: 1440,
+    defaultEnabled: true,
+    timeoutMs: 8000,
+    maxRetries: 1,
+    priority: 305,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const updated = await db
+        .update(memories)
+        .set({ verificationStatus: "outdated", updatedAt: ctx.now })
+        .where(
+          and(
+            eq(memories.ownerId, ctx.ownerId),
+            lt(memories.validUntil, ctx.now)
+          )
+        )
+        .returning({ id: memories.id });
+      return {
+        status: "completed",
+        summary: `Memperbarui ${updated.length} ingatan yang melewati batas valid_until.`,
         aiCallsUsed: 0,
       };
     },

@@ -11,6 +11,13 @@ import {
   tasks,
 } from "@/db/schema";
 import { requireOwnerForAction } from "@/lib/auth/owner";
+import { secureDeleteMemory } from "@/core/knowledge/lifecycle";
+import {
+  ACCESS_SCOPES,
+  MEMORY_TYPES,
+  type KnowledgeAccessScope,
+  type MemoryType,
+} from "@/core/knowledge/types";
 import {
   isValidUuid,
   MEMORY_SOURCES,
@@ -319,6 +326,9 @@ export async function createMemoryAction(input: {
   source?: string;
   projectId?: string | null;
   isSensitive?: boolean;
+  memoryType?: string;
+  aiProcessingAllowed?: boolean;
+  accessScope?: string;
 }): Promise<ActionResult<{ id: string }>> {
   try {
     const owner = await requireOwnerForAction();
@@ -330,6 +340,20 @@ export async function createMemoryAction(input: {
     )
       ? (input.source as MemorySource)
       : "Manual";
+    const memoryType: MemoryType = MEMORY_TYPES.includes(
+      input.memoryType as MemoryType
+    )
+      ? (input.memoryType as MemoryType)
+      : "semantic";
+    const isSensitive = Boolean(input.isSensitive);
+    const accessScope: KnowledgeAccessScope = isSensitive
+      ? "owner"
+      : ACCESS_SCOPES.includes(input.accessScope as KnowledgeAccessScope)
+        ? (input.accessScope as KnowledgeAccessScope)
+        : "agents_allowed";
+    const aiProcessingAllowed = isSensitive
+      ? false
+      : input.aiProcessingAllowed !== false;
 
     let verifiedProjectId: string | null = null;
     if (input.projectId) {
@@ -360,7 +384,12 @@ export async function createMemoryAction(input: {
         content,
         tags,
         source,
-        isSensitive: Boolean(input.isSensitive),
+        isSensitive,
+        memoryType,
+        provenance: "Input manual pemilik",
+        verificationStatus: "confirmed",
+        accessScope,
+        aiProcessingAllowed,
       })
       .returning({ id: memories.id });
 
@@ -407,7 +436,12 @@ export async function toggleMemorySensitivityAction(input: {
     const nextSensitive = !existing.isSensitive;
     await db
       .update(memories)
-      .set({ isSensitive: nextSensitive, updatedAt: new Date() })
+      .set({
+        isSensitive: nextSensitive,
+        aiProcessingAllowed: !nextSensitive,
+        accessScope: nextSensitive ? "owner" : "agents_allowed",
+        updatedAt: new Date(),
+      })
       .where(
         and(eq(memories.id, input.memoryId), eq(memories.ownerId, owner.userId))
       );
@@ -440,20 +474,10 @@ export async function deleteMemoryAction(input: {
       return { ok: false, error: "Invalid memory ID." };
     }
 
-    const [deleted] = await db
-      .delete(memories)
-      .where(
-        and(eq(memories.id, input.memoryId), eq(memories.ownerId, owner.userId))
-      )
-      .returning({ id: memories.id, title: memories.title });
-
-    if (!deleted) {
-      return { ok: false, error: "Memory not found." };
+    const res = await secureDeleteMemory(owner.userId, input.memoryId);
+    if (!res.ok) {
+      return { ok: false, error: res.error ?? "Ingatan tidak ditemukan." };
     }
-
-    await recordActivity(owner.userId, {
-      title: `Deleted memory "${deleted.title}"`,
-    });
 
     revalidateWorkspace();
     return { ok: true, data: undefined };

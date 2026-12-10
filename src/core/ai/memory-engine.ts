@@ -1,6 +1,12 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { memories, type MemoryRow } from "@/db/schema";
+import {
+  retrieveHybridKnowledge,
+  type HybridRetrievalOutput,
+} from "@/core/knowledge/retrieval";
+import { isTemporallyActive } from "@/core/knowledge/pure";
+import type { KnowledgeVerificationStatus } from "@/core/knowledge/types";
 
 export interface MemorySearchResult {
   items: MemoryRow[];
@@ -20,8 +26,9 @@ function extractKeywords(query: string): string[] {
 }
 
 /**
- * Retrieves relevant non-sensitive memories for AI context.
- * Memories marked `isSensitive = true` are strictly excluded from external AI processing.
+ * Retrieves relevant non-sensitive, active, AI-permitted memories for AI context.
+ * Memories marked `isSensitive = true`, `aiProcessingAllowed = false`, or `outdated`/`superseded`
+ * are strictly excluded from external AI processing.
  */
 export async function retrieveRelevantMemories(
   ownerId: string,
@@ -32,24 +39,46 @@ export async function retrieveRelevantMemories(
     db
       .select()
       .from(memories)
-      .where(and(eq(memories.ownerId, ownerId), eq(memories.isSensitive, false)))
-      .orderBy(desc(memories.createdAt))
-      .limit(30),
+      .where(
+        and(
+          eq(memories.ownerId, ownerId),
+          eq(memories.isSensitive, false),
+          eq(memories.aiProcessingAllowed, true),
+          isNull(memories.supersededBy)
+        )
+      )
+      .orderBy(desc(memories.updatedAt))
+      .limit(40),
     db
       .select({ id: memories.id })
       .from(memories)
       .where(and(eq(memories.ownerId, ownerId), eq(memories.isSensitive, true))),
   ]);
 
+  const now = new Date();
+  const active = nonSensitive.filter(
+    (m) =>
+      m.accessScope === "agents_allowed" &&
+      isTemporallyActive(
+        {
+          validFrom: m.validFrom,
+          validUntil: m.validUntil,
+          supersededBy: m.supersededBy,
+          verificationStatus: m.verificationStatus as KnowledgeVerificationStatus,
+        },
+        now
+      )
+  );
+
   const keywords = extractKeywords(query);
   if (keywords.length === 0) {
     return {
-      items: nonSensitive.slice(0, limitCount),
+      items: active.slice(0, limitCount),
       excludedSensitiveCount: sensitiveRows.length,
     };
   }
 
-  const scored = nonSensitive
+  const scored = active
     .map((item) => {
       const haystack = `${item.title} ${item.content} ${item.tags.join(" ")}`.toLowerCase();
       let score = 0;
@@ -64,10 +93,26 @@ export async function retrieveRelevantMemories(
   const selected =
     matched.length > 0
       ? matched.slice(0, limitCount).map((e) => e.item)
-      : nonSensitive.slice(0, Math.min(3, limitCount));
+      : active.slice(0, Math.min(3, limitCount));
 
   return {
     items: selected,
     excludedSensitiveCount: sensitiveRows.length,
   };
+}
+
+/**
+ * Per-agent hybrid Knowledge Graph & memory retrieval with least-privilege isolation.
+ */
+export async function retrieveAgentKnowledgeContext(
+  ownerId: string,
+  query: string,
+  agentId: string | null = null,
+  limit = 6
+): Promise<HybridRetrievalOutput> {
+  return retrieveHybridKnowledge(ownerId, query, {
+    agentId,
+    forExternalAi: true,
+    limit,
+  });
 }
