@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { asc, count } from "drizzle-orm";
 import { db } from "@/db";
@@ -19,6 +20,7 @@ export class ForbiddenError extends Error {
 }
 
 export async function hasOwnerProfile(): Promise<boolean> {
+  await cookies();
   const [row] = await db.select({ total: count() }).from(profiles);
   return (row?.total ?? 0) > 0;
 }
@@ -40,6 +42,7 @@ export interface OwnerContext {
  * Returns null if unauthenticated, throws ForbiddenError if another account attempts access.
  */
 export async function getOwnerContext(): Promise<OwnerContext | null> {
+  await cookies();
   const { data: session } = await auth.getSession();
   const user = session?.user;
 
