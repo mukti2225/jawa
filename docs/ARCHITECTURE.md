@@ -1,7 +1,7 @@
 # JARVIS — System Architecture
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 03, 04, 05, and 07) and `docs/decisions/001-neon-database.md` (ADR-001).  
-> Status: **Phase 06E Complete** — includes Neon PostgreSQL, Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler/Background Jobs, Daily Intelligence (`docs/DAILY_INTELLIGENCE.md`), Proactive Recommendations (`docs/PROACTIVE_INTELLIGENCE.md`), and Notification Engine & Web Push (`docs/NOTIFICATION_ENGINE.md`).
+> Status: **Phase 07A Production Prepared** — verified for Vercel Hobby (`nodejs` runtime pinned on `/api/cron/dispatch`, `/api/notifications/subscriptions`, and `/api/export`), Neon PostgreSQL (`33` tables), Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler/Background Jobs, Daily Intelligence, Proactive Recommendations, and Notification Engine & Web Push.
 
 ## 1. Architectural Principles
 

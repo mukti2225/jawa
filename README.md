@@ -14,20 +14,14 @@ A single-user, mobile-first, proactive **Personal Intelligence System** designed
 
 ## Technology Stack
 
-### Active (Phase 01–02)
+### Active Stack (Phase 01 – Phase 07A Prepared)
 - **Framework:** Next.js App Router (`16.5.x`, `src/` directory)
 - **Language:** TypeScript (`strict: true`)
-- **Styling:** Tailwind CSS v4
-- **UI Components:** shadcn/ui (`base-nova` preset) + Base UI (`@base-ui/react`)
-- **Typography & Icons:** Geist (`Geist`, `Geist_Mono`) + Lucide React
-
-### Planned Backend & Infrastructure (Phase 03+, per ADR-001)
-- **Database:** Neon Serverless PostgreSQL (`pgvector` ready for future semantic memory)
-- **ORM & Migrations:** Drizzle ORM + Drizzle Kit
-- **Authentication:** Neon Auth / Managed Better Auth
-- **Hosting & Backend:** Vercel (Next.js Route Handlers & Server Actions)
-- **Future Scheduling:** External scheduler calling secured Route Handlers
-- **Future AI Layer:** Provider-agnostic AI adapter with daily quota limits and template fallbacks
+- **Styling:** Tailwind CSS v4 + shadcn/ui (`base-nova`) + Base UI + Geist + Lucide
+- **Database & Auth:** Neon Serverless PostgreSQL (`33` tables) + Drizzle ORM + Neon Auth
+- **AI & Integrations:** Google Gemini (`gemini-2.5-flash` via Vercel AI SDK), GitHub, Google Calendar, Gmail, Google Drive (read-only)
+- **Proactive Core:** Observer, Rule Engine, Job Dispatcher, Daily Intelligence, Recommendation Engine, Notification Engine & Web Push (VAPID)
+- **Deployment Target:** Vercel Hobby + Neon + external scheduler (Phase 07B)
 
 ## Getting Started
 
@@ -46,7 +40,7 @@ Open `http://localhost:3000` in your browser.
 - `npm run build` — Build production bundle
 - `npm run start` — Start production server
 
-> **Environment Variables:** Copy `.env.example` to `.env.local` when starting Phase 03 (database/auth setup). Phase 01–02 runs entirely with local typed mock data and requires no secrets.
+> **Environment Variables:** Copy `.env.example` to `.env.local` and configure required values per [docs/ENVIRONMENT_VARIABLES.md](file:///Users/apple/Project%20Web/jarvis/docs/ENVIRONMENT_VARIABLES.md) and [docs/DEPLOYMENT.md](file:///Users/apple/Project%20Web/jarvis/docs/DEPLOYMENT.md).
 
 ## Documentation Map
 
@@ -55,5 +49,8 @@ Open `http://localhost:3000` in your browser.
 - `docs/DESIGN_SYSTEM.md` — Mobile-first monochrome + lavender design system
 - `docs/ROADMAP.md` — Phased delivery plan and MVP Definition of Done
 - `docs/decisions/001-neon-database.md` — ADR-001: Neon PostgreSQL + Drizzle + Neon Auth
+- `docs/DEPLOYMENT.md` — Vercel Hobby deployment, OAuth updates, backup & rollback
+- `docs/PRODUCTION_CHECKLIST.md` — Production readiness verification checklist
+- `docs/ENVIRONMENT_VARIABLES.md` — Complete environment variable reference
 - `DEVELOPMENT_STATUS.md` — Current progress, QA status, and next steps
 - `AGENTS.md` — Coding agent governance and instructions

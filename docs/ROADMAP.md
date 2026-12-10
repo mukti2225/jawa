@@ -55,8 +55,11 @@
 ### Phase 06E — Notification Engine & Web Push *(Completed)*
 - **Deliverables:** `src/core/notifications/` (`notifications`, `notification_preferences`, `push_subscriptions`, `notification_deliveries`), standards-based VAPID Web Push (`web-push`), service worker `push`/`notificationclick` handlers (`public/sw.js`), SSRF endpoint validation, cross-midnight `Asia/Jakarta` quiet hours (`23:00–07:00`), Notification Bell + `/notifications` inbox, Settings Web Push controls, and 4 registered notification jobs.
 
-### Phase 07 — Full PWA & Offline Experience *(Next — Not Started)*
-- **Deliverables:** Rich offline caching strategy, installability polish, and final mobile device verification.
+### Phase 07A — Production Deployment Preparation *(Completed — Awaiting Manual Vercel Deploy)*
+- **Deliverables:** Production readiness audit, `.env.example` & `docs/ENVIRONMENT_VARIABLES.md`, `docs/DEPLOYMENT.md`, `docs/PRODUCTION_CHECKLIST.md`, Node.js runtime pinning on serverless endpoints, and full local validation.
+
+### Phase 07B — Cloud Scheduler Activation & Live Production Verification *(Next — Not Started)*
+- **Deliverables:** Verify deployed Vercel HTTPS app, re-register Web Push on production origin, and activate `cron-job.org` against `POST https://<domain>/api/cron/dispatch`.
 
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.

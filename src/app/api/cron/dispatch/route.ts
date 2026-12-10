@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+
+export const maxDuration = 30;
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
