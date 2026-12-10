@@ -1,13 +1,16 @@
-// JAWIR App-Shell & Web Push Service Worker
-// Privacy-first: never caches /api/*, /auth/*, or private HTML responses.
-const STATIC_CACHE = "jarvis-static-v1";
+// JAWIR App-Shell & Web Push Service Worker (v2)
+// Privacy-first: NEVER caches /api/*, /auth/*, or authenticated HTML responses.
+const STATIC_CACHE = "jawir-static-v2";
+const PRECACHE_ASSETS = [
+  "/offline.html",
+  "/icons/icon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(["/icons/icon.svg"]))
-      .then(() => self.skipWaiting())
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_ASSETS))
   );
 });
 
@@ -26,6 +29,12 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -33,12 +42,35 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/auth/") ||
-    (!url.pathname.startsWith("/_next/static/") &&
-      !url.pathname.startsWith("/icons/"))
-  ) {
+  // Never intercept API or auth endpoints
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) {
+    return;
+  }
+
+  // Top-level navigation: network-first, generic offline fallback only (never cached HTML)
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cachedOffline = await caches.match("/offline.html");
+        return (
+          cachedOffline ||
+          new Response("Offline", {
+            status: 503,
+            headers: { "Content-Type": "text/plain" },
+          })
+        );
+      })
+    );
+    return;
+  }
+
+  // Only cache explicitly approved public static assets
+  const isApprovedStatic =
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname === "/offline.html";
+
+  if (!isApprovedStatic) {
     return;
   }
 
@@ -69,7 +101,7 @@ self.addEventListener("push", (event) => {
     title: "JAWIR",
     body: "You have a new notification in your inbox.",
     url: "/notifications",
-    tag: "jarvis-general",
+    tag: "jawir-general",
   };
 
   if (event.data) {
@@ -101,8 +133,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icons/icon.svg",
-      badge: "/icons/icon.svg",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
       tag: payload.tag,
       data: { url: payload.url },
     })

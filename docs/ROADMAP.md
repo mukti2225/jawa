@@ -58,8 +58,11 @@
 ### Phase 07A — Production Deployment Preparation *(Completed — Awaiting Manual Vercel Deploy)*
 - **Deliverables:** Production readiness audit, `.env.example` & `docs/ENVIRONMENT_VARIABLES.md`, `docs/DEPLOYMENT.md`, `docs/PRODUCTION_CHECKLIST.md`, Node.js runtime pinning on serverless endpoints, and full local validation.
 
-### Phase 07B — Cloud Scheduler Activation & Live Production Verification *(Next — Not Started)*
-- **Deliverables:** Verify deployed Vercel HTTPS app, re-register Web Push on production origin, and activate `cron-job.org` against `POST https://<domain>/api/cron/dispatch`.
+### Phase 07B — Live Production & Cloud Scheduler Activation *(Completed)*
+- **Deliverables:** Deployed on `https://ai-jawir.vercel.app`, Neon Auth trusted domain registered, `cron-job.org` configured and verified against `POST https://ai-jawir.vercel.app/api/cron/dispatch` (`200 OK`).
+
+### Phase 07C — PWA & Mobile Experience *(Completed — Physical Device Testing Pending)*
+- **Deliverables:** Native Next.js manifest (`src/app/manifest.ts`) with safe shortcuts, PNG + maskable + Apple touch icons (`public/icons/`), `jawir-static-v2` Service Worker with `/offline.html` fallback (`public/sw.js`), `PwaStatusBanner` (offline + SW update), `InstallCard`, `/?capture=task|note|idea` shortcut handling, and `docs/PWA_ARCHITECTURE.md`, `docs/MOBILE_EXPERIENCE.md`, `docs/DEVICE_TESTING.md`.
 
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.

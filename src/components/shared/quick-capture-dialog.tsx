@@ -20,6 +20,7 @@ type CaptureKind = "note" | "task" | "idea";
 interface QuickCaptureDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialKind?: CaptureKind;
   onCapture?: (entry: { kind: CaptureKind; text: string }) => void;
 }
 
@@ -32,16 +33,29 @@ const CAPTURE_KINDS: { value: CaptureKind; label: string }[] = [
 export function QuickCaptureDialog({
   open,
   onOpenChange,
+  initialKind,
   onCapture,
 }: QuickCaptureDialogProps) {
-  const [kind, setKind] = React.useState<CaptureKind>("note");
+  const [kindOverride, setKindOverride] = React.useState<CaptureKind | null>(
+    null
+  );
+  const kind: CaptureKind = kindOverride ?? initialKind ?? "note";
+  const setKind = (next: CaptureKind) => setKindOverride(next);
   const [text, setText] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [savedNotice, setSavedNotice] = React.useState(false);
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setKindOverride(null);
+    }
+    onOpenChange(nextOpen);
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) return;
     const trimmed = text.trim();
     if (!trimmed) return;
 
@@ -65,7 +79,7 @@ export function QuickCaptureDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Quick Capture</DialogTitle>

@@ -1,7 +1,7 @@
 # JAWIR — System Architecture
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 03, 04, 05, and 07) and `docs/decisions/001-neon-database.md` (ADR-001).  
-> Status: **Phase 07A Production Prepared** — verified for Vercel Hobby (`nodejs` runtime pinned on `/api/cron/dispatch`, `/api/notifications/subscriptions`, and `/api/export`), Neon PostgreSQL (`33` tables), Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler/Background Jobs, Daily Intelligence, Proactive Recommendations, and Notification Engine & Web Push.
+> Status: **Phase 07C Complete** — deployed on `https://ai-jawir.vercel.app` with Vercel Hobby, Neon PostgreSQL (`33` tables), Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler/Background Jobs (`cron-job.org`), Daily Intelligence, Proactive Recommendations, Notification Engine & Web Push, and standalone PWA (`docs/PWA_ARCHITECTURE.md`).
 
 ## 1. Architectural Principles
 

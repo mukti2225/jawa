@@ -24,6 +24,7 @@ import { StatusBanner } from "@/components/shared/status-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/components/theme/theme-provider";
+import { InstallCard } from "@/components/pwa/install-card";
 import { authClient } from "@/lib/auth/client";
 import { updateProfileSettingsAction } from "@/lib/workspace/actions";
 import {
@@ -2123,8 +2124,9 @@ export function SettingsView({
       </section>
 
       {/* Data & Backup */}
-      <section aria-labelledby="backup-heading">
-        <SectionHeader title="Data & Backup" />
+      <section aria-labelledby="backup-heading" className="space-y-4">
+        <SectionHeader title="App & Data" />
+        <InstallCard />
         <div
           id="backup-heading"
           className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"

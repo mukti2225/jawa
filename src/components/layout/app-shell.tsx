@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FolderKanban, Plus } from "lucide-react";
 import {
   DesktopSidebar,
@@ -11,7 +11,9 @@ import {
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { PwaStatusBanner } from "@/components/pwa/pwa-status-banner";
 import { QuickCaptureDialog } from "@/components/shared/quick-capture-dialog";
+import { parseCaptureShortcut } from "@/lib/pwa/shortcuts";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -27,8 +29,11 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [lastCaptured, setLastCaptured] = React.useState<string | null>(null);
+  const shortcutKind = parseCaptureShortcut(searchParams.get("capture"));
 
   const isAuthRoute = pathname.startsWith("/auth");
   const isProjectsActive = pathname.startsWith("/projects");
@@ -108,6 +113,7 @@ export function AppShell({
 
       {/* Main workspace area */}
       <main className="min-w-0 pb-24 md:pl-60 md:pb-12 lg:pl-64">
+        <PwaStatusBanner />
         {lastCaptured && (
           <div
             role="status"
@@ -124,8 +130,14 @@ export function AppShell({
 
       {/* Global quick capture modal */}
       <QuickCaptureDialog
-        open={captureOpen}
-        onOpenChange={setCaptureOpen}
+        open={captureOpen || Boolean(shortcutKind)}
+        onOpenChange={(nextOpen) => {
+          setCaptureOpen(nextOpen);
+          if (!nextOpen && shortcutKind) {
+            router.replace(pathname, { scroll: false });
+          }
+        }}
+        initialKind={shortcutKind ?? "note"}
         onCapture={handleCapture}
       />
     </div>
