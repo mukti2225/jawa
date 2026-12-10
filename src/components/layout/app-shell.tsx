@@ -4,27 +4,38 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FolderKanban, Plus } from "lucide-react";
-import { DesktopSidebar } from "@/components/layout/desktop-sidebar";
+import {
+  DesktopSidebar,
+  type ShellOwner,
+} from "@/components/layout/desktop-sidebar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { QuickCaptureDialog } from "@/components/shared/quick-capture-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 interface AppShellProps {
+  owner: ShellOwner | null;
+  unreadNotifications?: number;
   children: React.ReactNode;
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({
+  owner,
+  unreadNotifications = 0,
+  children,
+}: AppShellProps) {
   const pathname = usePathname();
   const [captureOpen, setCaptureOpen] = React.useState(false);
   const [lastCaptured, setLastCaptured] = React.useState<string | null>(null);
 
+  const isAuthRoute = pathname.startsWith("/auth");
   const isProjectsActive = pathname.startsWith("/projects");
 
   const handleCapture = React.useCallback(
     (entry: { kind: string; text: string }) => {
-      setLastCaptured(`Captured ${entry.kind}: "${entry.text}"`);
+      setLastCaptured(`Saved ${entry.kind}: "${entry.text}"`);
       window.setTimeout(() => {
         setLastCaptured(null);
       }, 4000);
@@ -32,10 +43,18 @@ export function AppShell({ children }: AppShellProps) {
     []
   );
 
+  if (isAuthRoute || !owner) {
+    return <div className="min-h-dvh bg-background text-foreground">{children}</div>;
+  }
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
       {/* Desktop persistent command sidebar */}
-      <DesktopSidebar onOpenCapture={() => setCaptureOpen(true)} />
+      <DesktopSidebar
+        owner={owner}
+        unreadNotifications={unreadNotifications}
+        onOpenCapture={() => setCaptureOpen(true)}
+      />
 
       {/* Mobile compact header */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-3 backdrop-blur-md md:hidden">
@@ -81,6 +100,8 @@ export function AppShell({ children }: AppShellProps) {
             <Plus className="size-4" />
           </Button>
 
+          <NotificationBell unreadCount={unreadNotifications} compact />
+
           <ThemeToggle compact />
         </div>
       </header>
@@ -92,7 +113,7 @@ export function AppShell({ children }: AppShellProps) {
             role="status"
             className="border-b border-lavender/30 bg-lavender-soft px-4 py-2 text-center font-mono text-xs text-foreground"
           >
-            {lastCaptured} (local session mock)
+            {lastCaptured}
           </div>
         )}
         {children}

@@ -1,0 +1,220 @@
+"use client";
+
+import * as React from "react";
+import { Lock } from "lucide-react";
+import { authClient } from "@/lib/auth/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "cn";
+
+interface SignInFormProps {
+  hasOwner: boolean;
+}
+
+export function SignInForm({ hasOwner }: SignInFormProps) {
+  const [mode, setMode] = React.useState<"sign-in" | "sign-up">(
+    hasOwner ? "sign-in" : "sign-up"
+  );
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+
+    try {
+      if (mode === "sign-up") {
+        const result = await authClient.signUp.email({
+          email: email.trim(),
+          password,
+          name: name.trim() || email.trim().split("@")[0] || "Owner",
+        });
+
+        if (result.error) {
+          setError(result.error.message || "Unable to create owner account.");
+          setPending(false);
+          return;
+        }
+      } else {
+        const result = await authClient.signIn.email({
+          email: email.trim(),
+          password,
+        });
+
+        if (result.error) {
+          setError(
+            result.error.message || "Invalid email or password. Please retry."
+          );
+          setPending(false);
+          return;
+        }
+      }
+
+      // Full navigation ensures proxy.ts validates the newly minted session cookie
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
+    } catch {
+      setError("Authentication request failed. Please try again.");
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-12">
+      <div className="space-y-6 rounded-xl border border-border bg-surface p-6 sm:p-8">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <span aria-hidden="true" className="size-2 rounded-full bg-lavender" />
+            <span className="font-mono uppercase tracking-wider">JARVIS</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {mode === "sign-in" ? "Sign in" : "Initialize owner account"}
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {hasOwner
+              ? "Personal Intelligence System · Single-owner workspace."
+              : "Create your single-owner account to initialize your Neon workspace."}
+          </p>
+        </div>
+
+        {!hasOwner && (
+          <div
+            className="flex gap-1.5"
+            role="tablist"
+            aria-label="Authentication mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "sign-up"}
+              onClick={() => {
+                setMode("sign-up");
+                setError(null);
+              }}
+              className={cn(
+                "min-h-11 flex-1 rounded-lg border px-3 text-sm font-medium transition-colors",
+                mode === "sign-up"
+                  ? "border-lavender/50 bg-lavender-soft text-foreground"
+                  : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Create Owner
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "sign-in"}
+              onClick={() => {
+                setMode("sign-in");
+                setError(null);
+              }}
+              className={cn(
+                "min-h-11 flex-1 rounded-lg border px-3 text-sm font-medium transition-colors",
+                mode === "sign-in"
+                  ? "border-lavender/50 bg-lavender-soft text-foreground"
+                  : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Sign In
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === "sign-up" && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="auth-name"
+                className="text-xs font-medium text-foreground"
+              >
+                Display name
+              </label>
+              <Input
+                id="auth-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Alex"
+                autoComplete="name"
+                className="min-h-11 bg-background"
+              />
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="auth-email"
+              className="text-xs font-medium text-foreground"
+            >
+              Email
+            </label>
+            <Input
+              id="auth-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="owner@example.com"
+              autoComplete="email"
+              className="min-h-11 bg-background"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="auth-password"
+              className="text-xs font-medium text-foreground"
+            >
+              Password
+            </label>
+            <Input
+              id="auth-password"
+              type="password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimum 8 characters"
+              autoComplete={
+                mode === "sign-in" ? "current-password" : "new-password"
+              }
+              className="min-h-11 bg-background"
+            />
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+            >
+              {error}
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            disabled={pending || !email.trim() || password.length < 8}
+            className="min-h-11 w-full gap-2"
+          >
+            <Lock className="size-4" />
+            <span>
+              {pending
+                ? "Authenticating..."
+                : mode === "sign-in"
+                  ? "Sign in to JARVIS"
+                  : "Create Owner Account"}
+            </span>
+          </Button>
+        </form>
+
+        <p className="border-t border-border pt-4 font-mono text-[11px] text-muted-foreground">
+          Protected by Neon Auth · Single-owner access only
+        </p>
+      </div>
+    </div>
+  );
+}

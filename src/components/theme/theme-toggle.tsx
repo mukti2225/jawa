@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -10,9 +11,17 @@ interface ThemeToggleProps {
   className?: string;
 }
 
+const emptySubscribe = () => () => {};
+
 export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const isDark = mounted ? theme === "dark" : true;
 
   if (compact) {
     return (
@@ -22,7 +31,10 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
         size="icon"
         onClick={toggleTheme}
         aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-        className={cn("min-h-11 min-w-11 text-muted-foreground hover:text-foreground", className)}
+        className={cn(
+          "min-h-11 min-w-11 text-muted-foreground hover:text-foreground",
+          className
+        )}
       >
         {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
       </Button>
@@ -40,7 +52,11 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
         className
       )}
     >
-      {isDark ? <Sun className="size-4 shrink-0" /> : <Moon className="size-4 shrink-0" />}
+      {isDark ? (
+        <Sun className="size-4 shrink-0" />
+      ) : (
+        <Moon className="size-4 shrink-0" />
+      )}
       <span>{isDark ? "Light mode" : "Dark mode"}</span>
     </Button>
   );

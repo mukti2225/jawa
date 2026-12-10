@@ -1,7 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { ServiceWorkerRegister } from "@/components/pwa/sw-register";
+import { getUnreadNotificationCount } from "@/core/notifications/engine";
+import { getOwnerContext } from "@/lib/auth/owner";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,12 +21,23 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "JARVIS",
   description: "Your life, connected. Single-user Personal Intelligence System.",
+  applicationName: "JARVIS",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "JARVIS",
+  },
+  icons: {
+    icon: "/icons/icon.svg",
+    apple: "/icons/icon.svg",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#101010",
 };
 
 const THEME_INIT_SCRIPT = `
@@ -38,6 +53,33 @@ const THEME_INIT_SCRIPT = `
 })();
 `;
 
+async function AuthenticatedShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  let owner: { displayName: string; email: string } | null = null;
+  let unreadNotifications = 0;
+  try {
+    const context = await getOwnerContext();
+    if (context) {
+      owner = {
+        displayName: context.profile.displayName,
+        email: context.profile.email,
+      };
+      unreadNotifications = await getUnreadNotificationCount(context.userId);
+    }
+  } catch {
+    owner = null;
+  }
+
+  return (
+    <AppShell owner={owner} unreadNotifications={unreadNotifications}>
+      {children}
+    </AppShell>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -49,8 +91,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        <ServiceWorkerRegister />
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <Suspense
+            fallback={
+              <div className="min-h-dvh bg-background text-foreground">
+                {children}
+              </div>
+            }
+          >
+            <AuthenticatedShell>{children}</AuthenticatedShell>
+          </Suspense>
         </ThemeProvider>
       </body>
     </html>

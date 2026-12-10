@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { quickCaptureAction } from "@/lib/workspace/actions";
 import { cn } from "cn";
 
 type CaptureKind = "note" | "task" | "idea";
@@ -35,19 +36,32 @@ export function QuickCaptureDialog({
 }: QuickCaptureDialogProps) {
   const [kind, setKind] = React.useState<CaptureKind>("note");
   const [text, setText] = React.useState("");
+  const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const [savedNotice, setSavedNotice] = React.useState(false);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = text.trim();
     if (!trimmed) return;
+
+    setPending(true);
+    setError(null);
+    const result = await quickCaptureAction({ kind, text: trimmed });
+    setPending(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
     onCapture?.({ kind, text: trimmed });
     setText("");
     setSavedNotice(true);
     window.setTimeout(() => {
       setSavedNotice(false);
       onOpenChange(false);
-    }, 650);
+    }, 550);
   };
 
   return (
@@ -56,8 +70,8 @@ export function QuickCaptureDialog({
         <DialogHeader>
           <DialogTitle>Quick Capture</DialogTitle>
           <DialogDescription>
-            Capture a note, task, or idea in seconds. Stored in local session
-            state only (mock preview).
+            Save a note, task, or idea directly to your Neon PostgreSQL
+            workspace.
           </DialogDescription>
         </DialogHeader>
 
@@ -102,24 +116,30 @@ export function QuickCaptureDialog({
             />
           </div>
 
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          )}
+
           <DialogFooter className="sm:justify-between">
             <span className="self-center font-mono text-[11px] text-muted-foreground">
-              Mock session · 0 AI calls
+              Persisted · 0 AI calls
             </span>
             <Button
               type="submit"
-              disabled={!text.trim() || savedNotice}
+              disabled={!text.trim() || pending || savedNotice}
               className="min-h-11 gap-2 px-4"
             >
               {savedNotice ? (
                 <>
                   <Check className="size-4" />
-                  Captured
+                  Saved
                 </>
               ) : (
                 <>
                   <Plus className="size-4" />
-                  Save {kind}
+                  {pending ? "Saving..." : `Save ${kind}`}
                 </>
               )}
             </Button>

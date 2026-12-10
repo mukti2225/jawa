@@ -1,8 +1,17 @@
 import { cn } from "cn";
-import type { ActivityEvent } from "@/lib/mock-data";
+
+export interface ActivityItemData {
+  id: string;
+  title: string;
+  detail: string;
+  timestamp: string;
+  engine: string;
+  aiCallsUsed: number;
+  status: string;
+}
 
 interface ActivityItemProps {
-  event: ActivityEvent;
+  event: ActivityItemData;
   compact?: boolean;
   className?: string;
 }
@@ -37,7 +46,7 @@ export function ActivityItem({
             {event.timestamp}
           </span>
         </div>
-        {!compact && (
+        {!compact && event.detail && (
           <p className="text-sm leading-relaxed text-muted-foreground">
             {event.detail}
           </p>

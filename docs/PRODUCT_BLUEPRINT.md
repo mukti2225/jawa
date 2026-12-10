@@ -95,7 +95,7 @@ Manifest, ikon, HTTPS, service worker untuk shell aplikasi; cache data pribadi s
 
 ## Stack awal (usulan)
 
-Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui (Base UI, Nova preset); Neon PostgreSQL + Drizzle ORM / Drizzle Kit + pgvector (untuk memori semantik di masa depan); Neon Auth / Managed Better Auth; Next.js Route Handlers di Vercel; scheduler eksternal untuk otomatisasi terjadwal; arsitektur adapter AI yang provider-agnostic. Validasi paket, kuota dan ketentuan aktual sebelum deployment. Lihat `docs/decisions/001-neon-database.md`.
+Next.js App Router + TypeScript + Tailwind CSS + shadcn/ui (Base UI, Nova preset); Neon PostgreSQL + Drizzle ORM / Drizzle Kit + pgvector (untuk memori semantik di masa depan); Neon Auth / Managed Better Auth; Next.js Route Handlers di Vercel; scheduler eksternal untuk otomatisasi terjadwal; arsitektur adapter AI yang provider-agnostic dengan **Google Gemini** (via Vercel AI SDK) sebagai satu-satunya provider awal. Validasi paket, kuota dan ketentuan aktual sebelum deployment. Lihat `docs/decisions/001-neon-database.md`.
 
 ## Komponen inti
 
@@ -148,7 +148,7 @@ GitHub: event commit yang valid memperbarui timeline tanpa AI. Commit ganda diab
 
 - Sediakan hapus/export memory, disconnect integrasi, backup, dan log tanpa token rahasia.
 
-Data sensitif tidak otomatis dikirim ke provider AI. Tampilkan sumber dan waktu sinkronisasi; bedakan fakta, inferensi, dan saran.
+Data sensitif tidak otomatis dikirim ke provider AI; memori yang ditandai sensitif dikecualikan dari pemrosesan AI eksternal. (Catatan kebijakan Gemini API Free Tier: prompt, konteks, dan respons dapat ditinjau serta digunakan oleh Google untuk melatih dan meningkatkan modelnya, sehingga hindari mengirim data sensitif atau rahasia pada tier gratis.) Tampilkan sumber dan waktu sinkronisasi; bedakan fakta, inferensi, dan saran.
 
 05 / ECONOMICS
 
@@ -160,7 +160,7 @@ Data sensitif tidak otomatis dikirim ke provider AI. Tampilkan sumber dan waktu 
 
 - Kirim konteks ringkas dan relevan; cache briefing berdasarkan periode dan perubahan data.
 
-- Mulai satu provider; adapter memungkinkan fallback yang kompatibel. Jangan pindah provider untuk mengakali batas layanan.
+- Mulai dengan satu provider (**Google Gemini** via Vercel AI SDK); interface adapter disiapkan untuk ekspansi di masa depan tanpa mengaktifkan provider lain atau fallback multi-provider terlebih dahulu. Jangan pindah provider untuk mengakali batas layanan.
 
 - Batas awal usulan: 20 request AI/hari, maksimum 3 langkah per tugas agent; dapat dikonfigurasi. Batasi juga token, timeout dan concurrency.
 
@@ -181,7 +181,7 @@ Jika kuota habis, tampilkan status yang jelas, hentikan panggilan baru, gunakan 
 
 ## Batas operasional
 
-Rp0 adalah target, bukan jaminan. Hosting, database, dan scheduler gratis memiliki batas, kemungkinan jeda layanan, serta kebijakan yang dapat berubah. Tidak ada upgrade berbayar otomatis. Dokumentasi resmi untuk pengecekan: neon.com/pricing, vercel.com/pricing, serta dokumentasi rate-limit resmi provider AI dan scheduler eksternal yang dipilih.
+Rp0 adalah target, bukan jaminan. Hosting, database, dan scheduler gratis memiliki batas, kemungkinan jeda layanan, serta kebijakan yang dapat berubah. Tidak ada upgrade berbayar otomatis. Dokumentasi resmi untuk pengecekan: neon.com/pricing, vercel.com/pricing, ai.google.dev/gemini-api/docs/rate-limits, serta dokumentasi scheduler eksternal yang dipilih.
 
 06 / DELIVERY
 

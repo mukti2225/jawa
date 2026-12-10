@@ -1,333 +1,262 @@
-"use client";
-
-import * as React from "react";
-import { Moon, Shield, Sun } from "lucide-react";
-import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/shared/page-header";
-import { SectionHeader } from "@/components/shared/section-header";
-import { LoadingState } from "@/components/shared/loading-state";
-import { EmptyState } from "@/components/shared/empty-state";
-import { StatusBanner } from "@/components/shared/status-banner";
-import { Button } from "@/components/ui/button";
-import { useTheme } from "@/components/theme/theme-provider";
+import { Suspense } from "react";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { integrations, pushSubscriptions } from "@/db/schema";
+import { getAIConfig } from "@/core/ai/provider";
+import { getDailyAiUsage } from "@/core/ai/usage";
 import {
-  MOCK_INTEGRATIONS,
-  MOCK_QUOTA,
-  OWNER_PROFILE,
-} from "@/lib/mock-data";
-import { cn } from "cn";
+  ensureDefaultJobs,
+  getRecentJobExecutions,
+} from "@/core/jobs/dispatcher";
+import {
+  ensureDefaultRules,
+  getLastRuleExecution,
+} from "@/core/rules/engine";
+import { ensureDefaultBriefingSchedules } from "@/core/intelligence/engine";
+import { ensureRecommendationPreferences } from "@/core/proactive/recommendation-engine";
+import { ensureNotificationPreferences } from "@/core/notifications/engine";
+import { getVapidConfigStatus } from "@/core/notifications/web-push";
+import {
+  BRIEFING_SPEC_MAP,
+  type BriefingType,
+} from "@/core/intelligence/types";
+import {
+  isGitHubConfigured,
+  listAccessibleRepositories,
+  type GitHubRepoSummary,
+} from "@/core/integrations/github";
+import {
+  GOOGLE_SERVICE_CONFIG,
+  GOOGLE_SERVICE_IDS,
+  isGoogleOAuthConfigured,
+  type GoogleServiceId,
+} from "@/core/integrations/google-oauth";
+import { PageContainer } from "@/components/layout/page-container";
+import { LoadingState } from "@/components/shared/loading-state";
+import {
+  SettingsView,
+  type GoogleServiceCardData,
+} from "@/components/settings/settings-view";
+import { requireOwnerForPage } from "@/lib/auth/owner";
+import { formatJakartaTimestamp } from "@/lib/workspace/queries";
 
-type PreviewState = "none" | "loading" | "empty" | "offline" | "error" | "quota";
+async function SettingsContent() {
+  const owner = await requireOwnerForPage();
+  const config = getAIConfig(owner.profile.aiDailyLimit);
 
-export default function SettingsPage() {
-  const { theme, setTheme } = useTheme();
-  const [previewState, setPreviewState] = React.useState<PreviewState>("none");
+  const [
+    quota,
+    allIntegrations,
+    rules,
+    lastRuleExecution,
+    jobs,
+    jobHistory,
+    briefingSchedules,
+    proactivePrefs,
+    notifPrefs,
+    pushSubs,
+  ] = await Promise.all([
+    getDailyAiUsage(owner.userId, owner.profile.timezone, config.dailyLimit),
+    db
+      .select()
+      .from(integrations)
+      .where(eq(integrations.ownerId, owner.userId)),
+    ensureDefaultRules(owner.userId),
+    getLastRuleExecution(owner.userId),
+    ensureDefaultJobs(owner.userId),
+    getRecentJobExecutions(owner.userId, 12),
+    ensureDefaultBriefingSchedules(owner.userId),
+    ensureRecommendationPreferences(owner.userId),
+    ensureNotificationPreferences(owner.userId, owner.profile.timezone),
+    db
+      .select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.ownerId, owner.userId)),
+  ]);
+  const vapidStatus = getVapidConfigStatus();
 
-  const quotaPercent = Math.round(
-    (MOCK_QUOTA.usedToday / MOCK_QUOTA.dailyLimit) * 100
+  const integrationMap = new Map(allIntegrations.map((i) => [i.provider, i]));
+  const githubIntegration = integrationMap.get("github");
+
+  const githubTokenConfigured = isGitHubConfigured();
+  let accessibleRepos: GitHubRepoSummary[] = [];
+  if (githubTokenConfigured) {
+    try {
+      accessibleRepos = await listAccessibleRepositories(20);
+    } catch {
+      accessibleRepos = [];
+    }
+  }
+
+  const googleOAuthReady = isGoogleOAuthConfigured();
+  const googleServices: GoogleServiceCardData[] = GOOGLE_SERVICE_IDS.map(
+    (id: GoogleServiceId) => {
+      const row = integrationMap.get(id);
+      return {
+        id,
+        label: GOOGLE_SERVICE_CONFIG[id].label,
+        requiredScope: GOOGLE_SERVICE_CONFIG[id].scope,
+        status: row?.status ?? "disconnected",
+        accountLabel: row?.accountLabel || null,
+        grantedScopes: row?.scopes ?? [],
+        lastSyncAt: row?.lastSyncAt
+          ? formatJakartaTimestamp(row.lastSyncAt, owner.profile.timezone)
+          : null,
+        lastError: row?.lastError ?? null,
+      };
+    }
   );
 
   return (
-    <PageContainer size="narrow" className="space-y-10">
-      <PageHeader
-        meta={OWNER_PROFILE.timezone}
-        badge="Mixed: Live Theme + Mock Settings"
-        title="Settings"
-        description="Manage appearance, free-first quota guardrails, read-only integrations, and privacy controls."
-      />
+    <SettingsView
+      profile={{
+        displayName: owner.profile.displayName,
+        email: owner.profile.email,
+        timezone: owner.profile.timezone,
+        themePreference: owner.profile.themePreference,
+        aiDailyLimit: owner.profile.aiDailyLimit,
+      }}
+      aiMonitoring={{
+        model: config.model,
+        maxSteps: config.maxSteps,
+        usedToday: quota.usedToday,
+        dailyLimit: quota.dailyLimit,
+        tokensToday: quota.tokensToday,
+      }}
+      github={{
+        tokenConfigured: githubTokenConfigured,
+        configuredUsername: process.env.GITHUB_USERNAME?.trim() || null,
+        status: githubIntegration?.status ?? "disconnected",
+        accountLabel: githubIntegration?.accountLabel || null,
+        selectedRepos: githubIntegration?.selectedRepos ?? [],
+        lastSyncAt: githubIntegration?.lastSyncAt
+          ? formatJakartaTimestamp(
+              githubIntegration.lastSyncAt,
+              owner.profile.timezone
+            )
+          : null,
+        lastError: githubIntegration?.lastError ?? null,
+        accessibleRepos,
+      }}
+      googleOAuthReady={googleOAuthReady}
+      googleServices={googleServices}
+      rules={rules.map((r) => ({
+        ruleId: r.ruleId,
+        name: r.name,
+        description: r.description,
+        source: r.source,
+        priority: r.priority,
+        enabled: r.enabled,
+        threshold: r.config?.threshold,
+        thresholdUnit: r.config?.thresholdUnit,
+      }))}
+      lastExecution={
+        lastRuleExecution
+          ? {
+              executedAt: formatJakartaTimestamp(
+                lastRuleExecution.executedAt,
+                owner.profile.timezone
+              ),
+              rulesEvaluated: lastRuleExecution.rulesEvaluated,
+              eventsObserved: lastRuleExecution.eventsObserved,
+              insightsCreated: lastRuleExecution.insightsCreated,
+              insightsResolved: lastRuleExecution.insightsResolved,
+              status: lastRuleExecution.status,
+            }
+          : null
+      }
+      jobs={jobs.map((j) => ({
+        jobId: j.jobId,
+        name: j.name,
+        description: j.description,
+        intervalMinutes: j.intervalMinutes,
+        enabled: j.enabled,
+        status: j.status,
+        lastRunAt: j.lastRunAt
+          ? formatJakartaTimestamp(j.lastRunAt, owner.profile.timezone)
+          : null,
+        lastSuccessAt: j.lastSuccessAt
+          ? formatJakartaTimestamp(j.lastSuccessAt, owner.profile.timezone)
+          : null,
+        nextRunAt: formatJakartaTimestamp(j.nextRunAt, owner.profile.timezone),
+        lastErrorCode: j.lastErrorCode,
+        lastSummary: j.lastSummary,
+      }))}
+      jobExecutions={jobHistory.map((ex) => ({
+        id: ex.id,
+        jobId: ex.jobId,
+        trigger: ex.trigger,
+        status: ex.status,
+        durationMs: ex.durationMs,
+        sanitizedSummary: ex.sanitizedSummary,
+        errorCode: ex.errorCode,
+        startedAt: formatJakartaTimestamp(ex.startedAt, owner.profile.timezone),
+      }))}
+      briefingSchedules={briefingSchedules.map((s) => {
+        const spec = BRIEFING_SPEC_MAP.get(s.briefingType as BriefingType);
+        return {
+          briefingType: s.briefingType,
+          label: spec?.label ?? s.briefingType,
+          description: spec?.description ?? "",
+          enabled: s.enabled,
+          aiEnabled: s.aiEnabled,
+          localTime: s.localTime,
+          timezone: owner.profile.timezone,
+          dayOfWeek: s.dayOfWeek,
+          dailyAiBudget: s.dailyAiBudget,
+          lastGeneratedAt: s.lastGeneratedAt
+            ? formatJakartaTimestamp(s.lastGeneratedAt, owner.profile.timezone)
+            : null,
+        };
+      })}
+      proactivePreferences={{
+        disabledCategories: proactivePrefs.disabledCategories,
+        proactiveAiEnabled: proactivePrefs.proactiveAiEnabled,
+        proactiveAiDailyBudget: proactivePrefs.proactiveAiDailyBudget,
+        minPatternSampleSize: proactivePrefs.minPatternSampleSize,
+        inactivityThresholdDays: proactivePrefs.inactivityThresholdDays,
+        maxHomeRecommendations: proactivePrefs.maxHomeRecommendations,
+      }}
+      notificationPreferences={{
+        inAppEnabled: notifPrefs.inAppEnabled,
+        webPushEnabled: notifPrefs.webPushEnabled,
+        timezone: notifPrefs.timezone,
+        quietHoursStart: notifPrefs.quietHoursStart,
+        quietHoursEnd: notifPrefs.quietHoursEnd,
+        minPushPriority: notifPrefs.minPushPriority,
+        maxNonUrgentPushPerDay: notifPrefs.maxNonUrgentPushPerDay,
+        disabledCategories: notifPrefs.disabledCategories,
+        dailyBriefingEnabled: notifPrefs.dailyBriefingEnabled,
+        deadlineRemindersEnabled: notifPrefs.deadlineRemindersEnabled,
+        calendarRemindersEnabled: notifPrefs.calendarRemindersEnabled,
+        recommendationNotificationsEnabled:
+          notifPrefs.recommendationNotificationsEnabled,
+        systemAlertsEnabled: notifPrefs.systemAlertsEnabled,
+      }}
+      pushDevices={pushSubs.map((s) => ({
+        id: s.id,
+        deviceLabel: s.deviceLabel,
+        status: s.status,
+        lastSuccessAt: s.lastSuccessAt
+          ? formatJakartaTimestamp(s.lastSuccessAt, owner.profile.timezone)
+          : null,
+        lastError: s.lastError,
+      }))}
+      vapidConfig={vapidStatus}
+    />
+  );
+}
 
-      {/* 1. Appearance — REAL working UI control */}
-      <section aria-labelledby="appearance-heading">
-        <SectionHeader
-          title="Appearance"
-          action={
-            <span className="font-mono text-[11px] text-lavender">
-              Active control
-            </span>
-          }
-        />
-        <div
-          id="appearance-heading"
-          className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-        >
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-foreground">Color theme</p>
-            <p className="text-xs text-muted-foreground">
-              Dark mode is the Blueprint default; light mode preserves the same
-              monochrome + lavender contrast hierarchy.
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-2" role="radiogroup" aria-label="Color theme">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={theme === "dark"}
-              onClick={() => setTheme("dark")}
-              className={cn(
-                "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors",
-                theme === "dark"
-                  ? "border-lavender/50 bg-lavender-soft text-foreground"
-                  : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Moon className="size-4" />
-              Dark
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={theme === "light"}
-              onClick={() => setTheme("light")}
-              className={cn(
-                "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors",
-                theme === "light"
-                  ? "border-lavender/50 bg-lavender-soft text-foreground"
-                  : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Sun className="size-4" />
-              Light
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. AI Quota & Free-First Policy — Mock Preview */}
-      <section aria-labelledby="quota-heading">
-        <SectionHeader
-          title="Free-First AI Quota"
-          action={
-            <span className="font-mono text-[11px] text-muted-foreground">
-              Mock preview · Phase 04
-            </span>
-          }
-        />
-        <div
-          id="quota-heading"
-          className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Daily AI request cap
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {MOCK_QUOTA.provider} · {MOCK_QUOTA.fallbackMode}
-              </p>
-            </div>
-            <span className="font-mono text-sm font-medium text-foreground">
-              {MOCK_QUOTA.usedToday} / {MOCK_QUOTA.dailyLimit}
-            </span>
-          </div>
-
-          <div
-            role="progressbar"
-            aria-valuenow={quotaPercent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Mock daily AI quota usage"
-            className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle"
-          >
-            <div
-              className="h-full rounded-full bg-lavender"
-              style={{ width: `${quotaPercent}%` }}
-            />
-          </div>
-
-          <div className="grid gap-3 border-t border-border pt-3 text-xs text-muted-foreground sm:grid-cols-3">
-            <div>
-              <p className="font-mono text-[11px]">Max agent steps</p>
-              <p className="mt-0.5 text-foreground">
-                {MOCK_QUOTA.maxStepsPerTask} steps / task
-              </p>
-            </div>
-            <div>
-              <p className="font-mono text-[11px]">Cost policy</p>
-              <p className="mt-0.5 text-foreground">Rp0 · No auto-upgrade</p>
-            </div>
-            <div>
-              <p className="font-mono text-[11px]">When exhausted</p>
-              <p className="mt-0.5 text-foreground">Template fallback + CRUD</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Integrations — Mock Preview */}
-      <section aria-labelledby="integrations-heading">
-        <SectionHeader
-          title="Integrations"
-          action={
-            <span className="font-mono text-[11px] text-muted-foreground">
-              Mock preview · Phase 05
-            </span>
-          }
-        />
-        <div
-          id="integrations-heading"
-          className="divide-y divide-border rounded-xl border border-border bg-surface"
-        >
-          {MOCK_INTEGRATIONS.map((integration) => (
-            <div
-              key={integration.id}
-              className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-            >
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium text-foreground">
-                  {integration.name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {integration.scope}
-                </p>
-                <p className="font-mono text-[11px] text-muted-foreground">
-                  Last sync: {integration.lastSync}
-                </p>
-              </div>
-              <span
-                className={cn(
-                  "w-fit rounded-md border px-2.5 py-1 font-mono text-[11px]",
-                  integration.status === "Mock Connected"
-                    ? "border-lavender/40 bg-lavender-soft text-foreground"
-                    : "border-border bg-surface-subtle text-muted-foreground"
-                )}
-              >
-                {integration.status}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 4. Privacy & Single-Owner Controls — Mock Preview */}
-      <section aria-labelledby="privacy-heading">
-        <SectionHeader
-          title="Privacy & Control"
-          action={
-            <span className="font-mono text-[11px] text-muted-foreground">
-              Planned · Phase 01B / 06
-            </span>
-          }
-        />
-        <div
-          id="privacy-heading"
-          className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5"
-        >
-          <div className="flex items-start gap-3">
-            <Shield className="mt-0.5 size-4 shrink-0 text-lavender" />
-            <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
-              <p className="text-sm font-medium text-foreground">
-                Single-owner isolation &amp; explicit confirmations
-              </p>
-              <p>
-                Authentication, PostgreSQL Row-Level Security (RLS), encrypted
-                OAuth token storage, and data export/deletion will be wired in
-                dedicated backend phases. No personal data is sent to external
-                APIs in Phase 02.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-            <Button type="button" variant="outline" disabled className="min-h-11">
-              Export Memory (Phase 06)
-            </Button>
-            <Button type="button" variant="outline" disabled className="min-h-11">
-              Manage Auth &amp; RLS (Next)
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Mandatory UI States Preview (Blueprint QA Verification) */}
-      <section aria-labelledby="states-preview-heading">
-        <SectionHeader
-          title="System State Previews"
-          action={
-            <span className="font-mono text-[11px] text-muted-foreground">
-              UI Foundation QA
-            </span>
-          }
-        />
-        <div id="states-preview-heading" className="space-y-4">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { id: "none", label: "Hidden" },
-                { id: "loading", label: "Loading" },
-                { id: "empty", label: "Empty" },
-                { id: "offline", label: "Offline" },
-                { id: "error", label: "Error" },
-                { id: "quota", label: "Quota Exhausted" },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setPreviewState(item.id)}
-                className={cn(
-                  "min-h-10 rounded-lg border px-3 text-xs font-medium transition-colors",
-                  previewState === item.id
-                    ? "border-lavender/50 bg-lavender-soft text-foreground"
-                    : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {previewState === "loading" && <LoadingState variant="briefing" />}
-          {previewState === "empty" && (
-            <EmptyState
-              title="No items captured yet"
-              description="Capture a quick note or task to start building your personal memory."
-              action={
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPreviewState("none")}
-                  className="min-h-11"
-                >
-                  Dismiss preview
-                </Button>
-              }
-            />
-          )}
-          {previewState === "offline" && (
-            <StatusBanner
-              kind="offline"
-              title="You are currently offline"
-              description="Showing cached app shell and last synced snapshot. Changes will pause until connection returns."
-              meta="Last sync: 07:00 WIB"
-            />
-          )}
-          {previewState === "error" && (
-            <StatusBanner
-              kind="error"
-              title="Unable to refresh calendar sync"
-              description="Last known events are preserved. Retry safely or continue managing local tasks."
-              meta="Source: Google Calendar · Last valid sync 06:45 WIB"
-              action={
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPreviewState("none")}
-                  className="min-h-11"
-                >
-                  Retry
-                </Button>
-              }
-            />
-          )}
-          {previewState === "quota" && (
-            <StatusBanner
-              kind="quota-exhausted"
-              title="Daily AI quota reached (20 / 20)"
-              description="New AI calls are paused until tomorrow. Briefings use deterministic templates and all CRUD features remain active."
-              meta="Cost policy: Rp0 · No automatic paid upgrades"
-            />
-          )}
-        </div>
-      </section>
-    </PageContainer>
+export default function SettingsPage() {
+  return (
+    <Suspense
+      fallback={
+        <PageContainer size="narrow" className="space-y-8">
+          <LoadingState variant="briefing" />
+        </PageContainer>
+      }
+    >
+      <SettingsContent />
+    </Suspense>
   );
 }

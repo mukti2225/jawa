@@ -24,7 +24,7 @@ It helps its owner understand what is happening, know what needs attention, and 
 - **UI Primitives & Components:** shadcn/ui (`base-nova` preset) built on `@base-ui/react`
 - **Typography:** Geist (`Geist` and `Geist_Mono`)
 - **Icons:** Lucide (`lucide-react`)
-- **Planned Infrastructure (Phase 03+, per `docs/decisions/001-neon-database.md`):** Neon PostgreSQL (with `pgvector` for future semantic memory), Drizzle ORM + Drizzle Kit, Neon Auth / Managed Better Auth, Vercel hosting, external scheduler for future automations, and a provider-agnostic AI adapter.
+- **AI Layer (Phase 04):** Provider-agnostic AI architecture (`src/core/ai/`) initially configured exclusively with **Google Gemini** via Vercel AI SDK (`ai` + `@ai-sdk/google`, configurable `GEMINI_MODEL` defaulting to `gemini-2.5-flash`). No other AI providers or active fallbacks are connected yet.
 
 Do not add new dependencies, external integrations, or alternative UI libraries without explicit justification and owner approval.
 
@@ -45,7 +45,7 @@ Derived from `docs/PRODUCT_BLUEPRINT.md` (Section 07 — Governance):
   - Enforce Row-Level Security (RLS) on all personal tables once database work begins.
   - Keep AI API keys, OAuth tokens, and service role keys strictly server-side; never commit secrets to Git.
   - Require explicit owner confirmation for external mutations, messages, deletions, or sharing.
-  - Maintain audit logs without exposing secret tokens.
+  - Never send sensitive memories (`isSensitive = true`) or unnecessary personal data to external AI providers. (Note: Gemini API Free Tier inputs/outputs may be reviewed and used by Google to improve products.)
 - **Verification Gate:** Never declare work complete until relevant checks pass (`npm run lint`, `npm run typecheck`, `npm run build`, and tests/migrations when applicable). Always report modified files, risks, and remaining work.
 - **Change Control:** Record major architectural, stack, or scope decisions in `docs/decisions/` with date, problem, alternatives, decision, and cost/privacy impact.
 
@@ -56,6 +56,8 @@ Derived from `docs/PRODUCT_BLUEPRINT.md` (Section 07 — Governance):
 - `docs/DESIGN_SYSTEM.md` — Mobile-first visual, layout, and component standards
 - `docs/ROADMAP.md` — Phased delivery plan, MVP scope, and Definition of Done
 - `docs/decisions/001-neon-database.md` — ADR replacing Supabase with Neon PostgreSQL + Drizzle ORM + Neon Auth
+- `docs/OBSERVER_ENGINE.md` & `docs/RULE_ENGINE.md` — Deterministic Observer and Rule Engine
+- `docs/SCHEDULER.md`, `docs/BACKGROUND_JOBS.md`, `docs/JOB_SECURITY.md` — Scheduler endpoint, job registry, and security
 - `DEVELOPMENT_STATUS.md` — Current phase progress, verification status, and next steps
 
 ---

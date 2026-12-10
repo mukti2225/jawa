@@ -1,20 +1,46 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Plus } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut, Plus } from "lucide-react";
 import { NAV_ITEMS } from "@/lib/navigation";
-import { OWNER_PROFILE } from "@/lib/mock-data";
+import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { cn } from "cn";
 
+export interface ShellOwner {
+  displayName: string;
+  email: string;
+}
+
 interface DesktopSidebarProps {
+  owner: ShellOwner | null;
+  unreadNotifications?: number;
   onOpenCapture: () => void;
 }
 
-export function DesktopSidebar({ onOpenCapture }: DesktopSidebarProps) {
+export function DesktopSidebar({
+  owner,
+  unreadNotifications = 0,
+  onOpenCapture,
+}: DesktopSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = React.useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await authClient.signOut();
+      router.replace("/auth/sign-in");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <aside
@@ -33,9 +59,7 @@ export function DesktopSidebar({ onOpenCapture }: DesktopSidebarProps) {
           />
           <span>JARVIS</span>
         </Link>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          v0.2
-        </span>
+        <NotificationBell unreadCount={unreadNotifications} compact />
       </div>
 
       {/* Quick Capture CTA */}
@@ -51,7 +75,7 @@ export function DesktopSidebar({ onOpenCapture }: DesktopSidebarProps) {
             Quick capture
           </span>
           <span className="font-mono text-[11px] text-muted-foreground">
-            Mock
+            Save
           </span>
         </Button>
       </div>
@@ -89,22 +113,32 @@ export function DesktopSidebar({ onOpenCapture }: DesktopSidebarProps) {
         })}
       </nav>
 
-      {/* Footer: theme + owner preview metadata */}
-      <div className="border-t border-sidebar-border p-3 space-y-2">
+      {/* Footer: theme + owner metadata + sign out */}
+      <div className="space-y-2 border-t border-sidebar-border p-3">
         <ThemeToggle />
-        <div className="rounded-lg bg-surface-subtle px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-foreground">
-              {OWNER_PROFILE.name}
-            </span>
-            <span className="font-mono text-[10px] text-muted-foreground">
-              Single User
-            </span>
+        {owner && (
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-foreground">
+                {owner.displayName}
+              </p>
+              <p className="truncate font-mono text-[10px] text-muted-foreground">
+                {owner.email}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={signingOut}
+              onClick={handleSignOut}
+              aria-label="Sign out"
+              className="min-h-11 min-w-11 shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="size-4" />
+            </Button>
           </div>
-          <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-            Preview · Mock data
-          </p>
-        </div>
+        )}
       </div>
     </aside>
   );

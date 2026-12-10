@@ -32,17 +32,31 @@
 - **Deliverables:** Neon PostgreSQL connection (`DATABASE_URL` pooled + `DATABASE_URL_UNPOOLED` direct), Drizzle ORM schema (`src/db/`) and Drizzle Kit SQL migrations (`drizzle/`), single-owner authentication via Neon Auth / Managed Better Auth, route protection, PostgreSQL RLS policies, and real persisted CRUD for Projects, Tasks, Quick Capture, and Memory (replacing mock data).
 - **Acceptance Criteria:** Single owner can sign in on mobile and desktop; unauthenticated and cross-account access are blocked; tasks, projects, and memories persist consistently across devices.
 
-### Phase 04 — Proactive Core *(Planned)*
-- **Deliverables:** External scheduler calling secured Next.js Route Handlers (`CRON_SECRET`), deterministic H-1 deadline rule engine, real Activity timeline, and idempotent `jobs` / `action_logs` persistence in Neon PostgreSQL.
+### Phase 04 — Intelligence (Gemini-Only Scope) *(Current)*
+- **Deliverables:** Provider-agnostic AI architecture (`src/core/ai/`) powered initially by **Google Gemini** via Vercel AI SDK (`ai` + `@ai-sdk/google`, configurable `GEMINI_MODEL`), AI Router (deterministic-first), Context Engine, Memory Engine (with `isSensitive` exclusion), Conversation Engine (persistent `conversations` & `messages` in Neon), Tool Calling, Permission Engine (explicit owner confirmation before mutations), and AI Usage Monitoring (`ai_usage`, configurable daily limit & step cap).
+- **Acceptance Criteria:** AI calls respect configured daily limits and step caps, sensitive memories are excluded, mutating actions require explicit owner confirmation, and non-AI features remain functional when Gemini is unavailable or quota-exhausted.
+
+### Phase 05 — Proactive Core & Automation *(Planned)*
+- **Deliverables:** External scheduler calling secured Next.js Route Handlers (`CRON_SECRET`), deterministic H-1 deadline rule engine, scheduled morning briefing generation with template fallback, and idempotent `jobs` / `action_logs` persistence in Neon PostgreSQL.
 - **Acceptance Criteria:** Scheduled jobs execute while the browser is closed, honor `Asia/Jakarta` timezone, and never emit duplicate events or notifications.
 
-### Phase 05 — Intelligence *(Planned)*
-- **Deliverables:** Provider-agnostic AI adapter (starting with one free-tier provider), contextual Jarvis command interface, morning briefing generation, daily quota tracking (`ai_usage`, default 20 requests/day), and deterministic template fallbacks.
-- **Acceptance Criteria:** AI calls respect configured limits, output is schema-validated, sensitive actions require explicit owner confirmation, and template fallbacks are tested when AI fails or quota is exhausted.
+### Phase 06A — Proactive Core: Observer & Rule Engine *(Completed)*
+- **Deliverables:** `src/core/observer/` (`observer_events`), `src/core/rules/` (`intelligence_rules`, `intelligence_insights`, `rule_execution_logs`), 19 deterministic rules across Tasks, Projects, Calendar, GitHub, Gmail, Drive, and System (`0` AI calls), automatic insight resolution, snooze/dismiss/read actions, and rule configuration UI in Settings.
 
-### Phase 06 — Integration & Polish *(Planned)*
-- **Deliverables:** One read-only external integration (Calendar **or** GitHub first) with minimum OAuth scopes and server-side token storage, PWA manifest/icons/app-shell service worker, optional push notifications, JSON backup/export and memory deletion controls, and full mobile + error/offline/quota-exhausted verification.
-- **Acceptance Criteria:** Synced items display source and last sync time; disconnect clears integration cleanly; sync failures preserve last known data; PWA installs cleanly on mobile.
+### Phase 06B — Proactive Core: Scheduler & Background Jobs *(Completed — Local Verified; Cloud Scheduler Pending Deploy)*
+- **Deliverables:** `src/core/jobs/` (`background_jobs`, `job_executions`, `job_locks`), `POST /api/cron/dispatch` (`CRON_SECRET`), 9 deterministic jobs (`0` AI calls), exponential backoff, and Settings Automation & Jobs UI.
+
+### Phase 06C — Daily Intelligence *(Completed)*
+- **Deliverables:** `src/core/intelligence/` (`briefing_schedules`, `briefings`), 5 briefing types (`morning_briefing`, `midday_check`, `progress_review`, `daily_recap`, `weekly_review`), deterministic-first templates with optional quota-guarded Gemini summary, Home Daily Intelligence switcher, `/briefings` archive, Settings schedule controls, and 5 registered briefing background jobs.
+
+### Phase 06D — Proactive Insights & Recommendation Engine *(Completed)*
+- **Deliverables:** `src/core/proactive/` (`goals`, `goal_relationships`, `detected_patterns`, `recommendations`, `recommendation_feedback`, `recommendation_preferences`, `action_proposals`), deterministic pattern & context connection engines, 10 recommendation categories, transparent ranking, confirmation-gated action proposals, `/recommendations` archive, Home & Settings integration, and 4 registered background jobs.
+
+### Phase 06E — Notification Engine & Web Push *(Completed)*
+- **Deliverables:** `src/core/notifications/` (`notifications`, `notification_preferences`, `push_subscriptions`, `notification_deliveries`), standards-based VAPID Web Push (`web-push`), service worker `push`/`notificationclick` handlers (`public/sw.js`), SSRF endpoint validation, cross-midnight `Asia/Jakarta` quiet hours (`23:00–07:00`), Notification Bell + `/notifications` inbox, Settings Web Push controls, and 4 registered notification jobs.
+
+### Phase 07 — Full PWA & Offline Experience *(Next — Not Started)*
+- **Deliverables:** Rich offline caching strategy, installability polish, and final mobile device verification.
 
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.

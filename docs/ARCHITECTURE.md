@@ -1,7 +1,7 @@
 # JARVIS — System Architecture
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 03, 04, 05, and 07) and `docs/decisions/001-neon-database.md` (ADR-001).  
-> Status: **Phase 01 & Phase 02 Complete** — documents the verified frontend foundation and the updated Neon PostgreSQL target architecture for Phase 03+.
+> Status: **Phase 06E Complete** — includes Neon PostgreSQL, Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler/Background Jobs, Daily Intelligence (`docs/DAILY_INTELLIGENCE.md`), Proactive Recommendations (`docs/PROACTIVE_INTELLIGENCE.md`), and Notification Engine & Web Push (`docs/NOTIFICATION_ENGINE.md`).
 
 ## 1. Architectural Principles
 
@@ -36,7 +36,7 @@
 | Future Semantic Memory | PostgreSQL `pgvector` extension | Post-MVP (P1/P2) | Native on Neon Free tier; shares 1 GB per-project storage budget |
 | App Backend & Hosting | Next.js Route Handlers / Server Actions on Vercel | Phase 03+ | Single TypeScript codebase; replaces separate edge function runtime |
 | Background Scheduling | External scheduler → secured Next.js Route Handlers | Phase 04 | Exact scheduler provider pending; authenticated via `CRON_SECRET` |
-| AI Adapter | Provider-agnostic AI adapter | Phase 05 | Starts with one free-tier provider + deterministic template fallback |
+| AI Adapter | Provider-agnostic interface (`Google Gemini` via Vercel AI SDK) | Phase 04 | `ai` + `@ai-sdk/google`, configurable `GEMINI_MODEL` (default `gemini-2.5-flash`); no other providers yet |
 | External Integrations | Read-only Calendar or GitHub first | Phase 06 | OAuth with minimum scopes and server-side token storage |
 | Object / File Storage | Deferred (none bundled in Neon) | Pending / Post-MVP | MVP uses PostgreSQL + JSON exports |
 
@@ -115,13 +115,13 @@ Minimum entities defined by the Blueprint (to be authored in `src/db/schema.ts` 
 - **Access Control:** Disable public signups or restrict authentication strictly to the single owner account via Neon Auth / Better Auth. Enforce server-side `owner_id` checks and PostgreSQL RLS policies; test anonymous and cross-account denial.
 - **Connection Separation:** Use `DATABASE_URL` (Neon `-pooler`) for runtime queries and `DATABASE_URL_UNPOOLED` (direct connection) strictly for Drizzle Kit migrations and schema pushes.
 - **Secret Handling:** Database URLs, auth secrets, `CRON_SECRET`, AI API keys, and OAuth tokens stay strictly on the server. Never commit `.env*` files or secrets to Git.
-- **Prompt Injection Defense:** Treat external content (calendar descriptions, commits, emails) as untrusted data, never executable instructions. Validate AI output against strict schemas and tool allowlists.
+- **Sensitive Memory Exclusion & Gemini Free-Tier Policy:** Memories marked `isSensitive = true` are strictly excluded from external AI context retrieval. Under Google's Gemini API Free Tier terms, prompts, tool schemas, context, and responses may be reviewed by human reviewers and used to improve Google products/models—never send secrets, credentials, or sensitive personal records to Gemini on the Free Tier.
 - **Human-in-the-Loop:** Any external action that modifies data, sends messages, deletes records, or shares information requires explicit owner confirmation.
 - **Quota & Resilience:** Default initial budget of 20 AI requests/day and max 3 steps per agent task (configurable), plus token/timeout/concurrency limits. Respect Neon Free tier limits (100 CU-hours/month, 1 GB storage/project, 5 GB egress/month) with scale-to-zero and zero automatic paid upgrades.
 
 ## 8. Pending Technical Decisions
 
-1. **Auth integration mode (Phase 03):** Neon Managed Auth (Managed Better Auth) vs. self-hosted Better Auth with Drizzle PostgreSQL adapter.
+1. **Auth integration mode (Resolved in Phase 03):** Selected **Neon Auth (Managed Better Auth)** via `@neon/auth` with single-owner profile locking (`src/lib/auth/owner.ts`).
 2. **External scheduler provider (Phase 04):** Vercel Cron vs. GitHub Actions vs. Cloudflare Workers Cron.
 3. **Binary backup/file storage (Phase 06 / Post-MVP):** Whether JSON export endpoints suffice for MVP or if a separate free-tier object store is needed later.
-4. **Initial AI provider (Phase 05):** Primary free-tier provider behind the provider-agnostic adapter.
+4. **Initial AI provider (Resolved for Phase 04):** **Google Gemini** (`gemini-2.5-flash` configurable via `GEMINI_MODEL`) using Vercel AI SDK (`ai` + `@ai-sdk/google`) behind a provider-agnostic interface. No other AI providers or active multi-provider fallback yet.
