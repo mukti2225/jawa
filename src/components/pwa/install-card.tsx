@@ -49,7 +49,7 @@ export function InstallCard() {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-lavender/30 bg-lavender/10 px-3.5 py-2.5 text-xs text-foreground">
         <Smartphone className="size-4 text-lavender" />
-        <span>JAWIR is running in installed standalone PWA mode.</span>
+        <span>JAWIR sedang berjalan dalam mode PWA terpasang (standalone).</span>
       </div>
     );
   }
@@ -58,15 +58,15 @@ export function InstallCard() {
     <div className="space-y-3 rounded-xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-0.5">
-          <p className="text-sm font-medium text-foreground">Install JAWIR</p>
+          <p className="text-sm font-medium text-foreground">Pasang JAWIR</p>
           <p className="text-xs text-muted-foreground">
             {platformHint === "ios"
-              ? "On iPhone/iPad Safari, tap Share and choose 'Add to Home Screen'."
+              ? "Di Safari iPhone/iPad, ketuk Bagikan lalu pilih 'Tambah ke Layar Utama'."
               : platformHint === "macos-safari"
-                ? "On macOS Safari, choose File -> Add to Dock."
+                ? "Di Safari macOS, pilih menu File -> Tambah ke Dock."
                 : deferredPrompt
-                  ? "Install JAWIR as a standalone app for quick launch and Web Push."
-                  : "Use your browser menu ('Install app' or 'Add to Home Screen') if the install prompt is unavailable."}
+                  ? "Pasang JAWIR sebagai aplikasi mandiri untuk akses cepat dan Web Push."
+                  : "Gunakan menu browser ('Pasang aplikasi' atau 'Tambah ke Layar Utama') bila tombol pasang belum muncul."}
           </p>
         </div>
 
@@ -79,15 +79,15 @@ export function InstallCard() {
               const choice = await deferredPrompt.userChoice;
               setInstallNotice(
                 choice.outcome === "accepted"
-                  ? "JAWIR installation accepted."
-                  : "Installation dismissed."
+                  ? "Pemasangan JAWIR disetujui."
+                  : "Pemasangan dibatalkan."
               );
               setDeferredPrompt(null);
             }}
             className="min-h-11 shrink-0 gap-2 text-xs"
           >
             <Download className="size-4 text-lavender" />
-            <span>Install JAWIR</span>
+            <span>Pasang JAWIR</span>
           </Button>
         )}
       </div>

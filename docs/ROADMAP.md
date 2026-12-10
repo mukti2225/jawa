@@ -64,6 +64,27 @@
 ### Phase 07C — PWA & Mobile Experience *(Completed — Physical Device Testing Pending)*
 - **Deliverables:** Native Next.js manifest (`src/app/manifest.ts`) with safe shortcuts, PNG + maskable + Apple touch icons (`public/icons/`), `jawir-static-v2` Service Worker with `/offline.html` fallback (`public/sw.js`), `PwaStatusBanner` (offline + SW update), `InstallCard`, `/?capture=task|note|idea` shortcut handling, and `docs/PWA_ARCHITECTURE.md`, `docs/MOBILE_EXPERIENCE.md`, `docs/DEVICE_TESTING.md`.
 
+### Phase 07D — Security, Performance & Optimization *(Completed)*
+- **Deliverables:** HTTP security headers & CSP (`next.config.ts`), `src/core/ai/agent-safety.ts` (default-deny tool capability policy, prompt-injection `frameUntrustedData`, `verifyApprovalBinding`), server-side emergency pause controls (`src/lib/workspace/safety-actions.ts`), Settings **System Health & Emergency Controls**, Neon `EXPLAIN ANALYZE` & `npm audit` verification, and `docs/SECURITY_AUDIT.md`, `docs/THREAT_MODEL.md`, `docs/PERFORMANCE_REPORT.md`, `docs/AGENT_SAFETY.md`, `docs/BACKUP_AND_RECOVERY.md`, `docs/PRODUCTION_READINESS.md`.
+
+### Phase 08A — Agent Orchestrator *(Completed)*
+- **Deliverables:** `src/core/agent/` (`agent_definitions`, `agent_runs`, `agent_plans`, `agent_steps`, `agent_approvals`, `agent_execution_events`), `JAWIR General Agent` (default disabled), deterministic intent & DAG plan validation, bounded execution loop, parameter-bound & expiring approvals, `/assistant` **Agent Mode**, Settings **Agent Orchestrator** controls, and `docs/AGENT_*.md`.
+
+### Phase 08A.1 — Full Indonesian Localization & JAWIR Personality *(Completed)*
+- **Deliverables:** Centralized `src/lib/i18n/` (`id-ID`, `Asia/Jakarta`, `IDR`), `src/core/ai/personality.ts` ("aku"/"kamu"), `lang="id"` layout/manifest/offline fallback, localized UI views, notifications, briefings, recommendations, and Agent Orchestrator outputs, plus `docs/LOCALIZATION.md` and `docs/JAWIR_PERSONALITY.md`.
+
+### Phase 08B — Specialized Personal Agents *(Completed)*
+- **Deliverables:** 6 specialized agents (`planning_agent`, `creative_agent`, `coding_agent`, `research_agent`, `analyst_agent`, `memory_agent`) + `jawir_general` fallback in `src/core/agent/`, deterministic-first `selectAgentForObjective` router (`auto`/`manual`), 6 read-only specialized tools, `DisabledWebSearchAdapter`, `drizzle/0010_busy_epoch.sql`, `/assistant` & `/settings` per-agent controls, and `docs/SPECIALIZED_AGENTS.md`, `docs/AGENT_ROUTING.md`, `docs/AGENT_CAPABILITIES.md`.
+
+### Phase 08C — Goal-Oriented Agent Execution *(Completed)*
+- **Deliverables:** Extended `goals` + 6 tables (`goal_milestones`, `goal_work_items`, `goal_plan_versions`, `goal_execution_policies`, `goal_execution_checkpoints`, `goal_deliverables`), deterministic goal decomposition & DAG validation (`src/core/goals/`), 3 execution policies (`manual`, `semi_automatic`, `scheduled_proactive`), checkpointed durable execution, deliverables, 6 goal background jobs (`src/core/jobs/registry.ts`), `/recommendations` Goal Workspace UI, and `docs/GOAL_*.md`, `docs/AGENT_CHECKPOINTS.md`, `docs/DELIVERABLE_MANAGEMENT.md`.
+
+### Phase 08D — Multi-Agent Collaboration *(Completed)*
+- **Deliverables:** 5 collaboration tables (`collaboration_workflows`, `collaboration_members`, `collaboration_tasks`, `agent_handoffs`, `collaboration_artifacts`), `src/core/collaboration/` (Team Formation, DAG validator, Sequential & Bounded Parallel `max 2` Team Orchestrator, Handoff Sanitizer, Result Aggregator, Conflict Detector, Quality Evaluator), 4 collaboration background jobs, `/assistant` **Kolaborasi Tim** workspace, and `docs/MULTI_AGENT_*.md`, `docs/AGENT_COLLABORATION.md`, `docs/AGENT_HANDOFF_PROTOCOL.md`, `docs/SHARED_WORKSPACE.md`, `docs/COLLABORATION_SECURITY.md`.
+
+### Phase 08E — AI Model & Dynamic Budget Optimization *(Completed)*
+- **Deliverables:** Default model upgraded to `gemini-3.5-flash-lite` (`AI_MODEL` / `GEMINI_MODEL`), centralized AI Budget Manager (`src/core/ai/budget-pure.ts` & `src/core/ai/budget-manager.ts`) with RPD/RPM/TPM enforcement, `America/Los_Angeles` quota reset window, manual chat reserve (`20`), concurrency queue (`max 2`), bounded exponential backoff + jitter retry on HTTP 429/503, per-agent & automation usage accounting (`agent_id`, `execution_mode`), `/settings` **Model & Penggunaan AI** panel, `drizzle/0013_superb_punisher.sql`, `docs/AI_BUDGET_MANAGER.md`, and `docs/MODEL_CONFIGURATION.md`.
+
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 

@@ -1,7 +1,7 @@
 # JAWIR — Development Status
 
-**Last Updated:** 2026-12-10  
-**Current Phase:** Phase 07C — PWA & Mobile Experience (**Completed — Physical Device Testing Pending**)  
+**Last Updated:** 2026-12-11  
+**Current Phase:** Phase 08E — AI Model & Dynamic Budget Optimization (**Completed — Phase 08 Complete**)  
 **Primary Source of Truth:** `docs/PRODUCT_BLUEPRINT.md`  
 **Latest Architecture Decision:** `docs/decisions/001-neon-database.md`
 
@@ -11,27 +11,22 @@
 
 | Phase | Name | Status | Notes |
 | --- | --- | --- | --- |
-| 01–02 | Foundation & UI/UX Shell | **Completed** | Monochrome + lavender design system, 6 core routes, responsive `360–1440px` |
-| 03 | Neon PostgreSQL, Drizzle ORM & Auth | **Completed** | Single-owner Neon Auth isolation and persistent workspace CRUD |
-| 04 | Intelligence (Gemini-Only AI Layer) | **Completed** | `gemini-2.5-flash` via Vercel AI SDK, tools, confirmation gate, `ai_usage` |
-| 05A–05B | GitHub, Google Calendar, Gmail & Drive | **Completed** | Read-only integrations, AES-256-GCM encrypted tokens, AI-excluded Gmail/Drive |
-| 06A–06B | Observer, Rule Engine & Scheduler | **Completed** | 19 rules, 22 registered jobs, `POST /api/cron/dispatch` (`CRON_SECRET`) |
-| 06C | Daily Intelligence | **Completed** | 5 briefing types, deterministic-first + optional Gemini, `/briefings` |
-| 06D | Proactive Insights & Recommendations | **Completed** | Patterns, context connections, goals, 10 categories, `/recommendations` |
-| 06E | Notification Engine & Web Push | **Completed** | `web-push` + VAPID, Service Worker, quiet hours, `/notifications` |
-| 07A–07B | Production Deployment & Cloud Scheduler | **Completed (`https://ai-jawir.vercel.app`)** | Vercel Hobby deployed, Neon Auth trusted domain active, `cron-job.org` verified `200 OK` |
-| 07C | PWA & Mobile Experience | **Completed (Local Browser Verified; Physical Device Pending)** | Native manifest + shortcuts, PNG/maskable/Apple icons, `jawir-static-v2` SW + `/offline.html`, `PwaStatusBanner`, `InstallCard`, `/?capture=task\|note\|idea` |
-| 07D | Future Enhancements | Pending | Requires owner approval before starting |
+| 01–07D | Foundation through Security, Performance & PWA | **Completed** | `https://ai-jawir.vercel.app` deployed, `cron-job.org` active, `33` -> `39` Neon tables |
+| 08A | Agent Orchestrator (`JAWIR General Agent`) | **Completed (Local & Live Gemini Verified)** | `agent_definitions`, `agent_runs`, `agent_plans`, `agent_steps`, `agent_approvals`, `agent_execution_events` |
+| 08A.1 | Full Indonesian Localization & JAWIR Personality | **Completed** | Centralized `src/lib/i18n/` (`id-ID`, `Asia/Jakarta`, `IDR`), `src/core/ai/personality.ts`, `lang="id"` |
+| 08B | Specialized Personal Agents | **Completed** | 6 specialized agents + `jawir_general` fallback; deterministic-first Agent Router (`auto` / `manual`) |
+| 08C | Goal-Oriented Agent Execution | **Completed** | `goal_milestones`, `goal_work_items`, `goal_plan_versions`, `goal_execution_policies`, `goal_execution_checkpoints`, `goal_deliverables` |
+| 08D | Multi-Agent Collaboration | **Completed** | `collaboration_workflows`, `collaboration_members`, `collaboration_tasks`, `agent_handoffs`, `collaboration_artifacts` (`50` tables total); Team Formation, Sequential & Bounded Parallel (`max 2`), Handoff Sanitizer, Aggregator & Evaluator, 4 collaboration jobs, `/assistant` Kolaborasi Tim UI |
+| 08E | AI Model & Dynamic Budget Optimization | **Completed** | Default model `gemini-3.5-flash-lite` (verified live tool calling & JSON output); centralized AI Budget Manager (`400` RPD, `12` RPM, `200000` TPM, `2` concurrent, `5` tool steps, reset `America/Los_Angeles`, manual reserve `20`, bounded backoff+jitter on `429`/`503`); `drizzle/0013_superb_punisher.sql` applied; `/settings` **Model & Penggunaan AI** panel; `62/62` unit tests, lint, typecheck, and production build passed |
+| 09 | Next Planned Phase | Pending | Requires explicit owner approval before starting |
 
 ---
 
-## 2. Phase 07C Verification & Test Results
+## 2. Phase 08D Verification & Test Results
 
 | Check | Scope | Result |
 | --- | --- | --- |
-| Automated Unit Tests | `tests/phase06b-jobs.test.ts` through `phase07c-pwa.test.ts` | **Passed** (`27/27` tests) |
-| Linting & Typecheck | `npm run lint && npm run typecheck` | **Passed** (0 errors) |
+| Drizzle Migration | `drizzle/0012_skinny_kang.sql` | **Passed** (`50` tables active in Neon `production`) |
+| Automated Unit & Security Tests | `tests/*.test.ts` (including `tests/phase08d-multi-agent.test.ts`) | **Passed** (`58/58` tests) |
+| Linting & Typecheck | `npm run lint && npm run typecheck` | **Passed** (0 errors, 0 warnings) |
 | Production Build | `npm run build` | **Passed** (all 19 routes compiled cleanly) |
-| PWA Public Endpoints | `/manifest.webmanifest`, `/offline.html`, `/sw.js`, `/icons/*.png` | **Passed** (all HTTP `200` without auth redirect) |
-| Browser E2E QA (`localhost:3010`) | `/`, `/?capture=task`, `/offline.html`, `/briefings`, `/notifications`, `/settings` | **Passed** (`/?capture=task` opened Quick Capture without mutations; `Update JAWIR` banner verified; `Install JAWIR` card verified; `0px` overflow at `390x844` & `1440x900`) |
-| Physical Device Install & Push | Android Chrome / iOS Safari / macOS Safari | **Pending** (manual testing guide in `docs/DEVICE_TESTING.md`) |

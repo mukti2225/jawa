@@ -66,8 +66,8 @@ export function PwaStatusBanner() {
         <span className="flex items-center gap-2">
           <WifiOff className="size-3.5 shrink-0 text-amber-500" />
           <span>
-            Offline — AI, sync, and live workspace updates are paused until
-            connection returns.
+            Luring — AI, sinkronisasi, dan pembaruan langsung ruang kerja dijeda
+            sampai koneksi kembali.
           </span>
         </span>
         <Button
@@ -77,7 +77,7 @@ export function PwaStatusBanner() {
           onClick={() => window.location.reload()}
           className="min-h-8 text-xs"
         >
-          Retry connection
+          Coba Lagi
         </Button>
       </div>
     );
@@ -91,7 +91,7 @@ export function PwaStatusBanner() {
       >
         <span className="flex items-center gap-2">
           <RefreshCw className="size-3.5 shrink-0 text-lavender" />
-          <span>A new version of JAWIR is ready.</span>
+          <span>Versi baru JAWIR sudah siap.</span>
         </span>
         <Button
           type="button"
@@ -103,7 +103,7 @@ export function PwaStatusBanner() {
           }}
           className="min-h-8 text-xs"
         >
-          Update JAWIR
+          Perbarui JAWIR
         </Button>
       </div>
     );

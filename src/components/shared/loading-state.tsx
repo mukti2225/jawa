@@ -16,7 +16,7 @@ export function LoadingState({
     return (
       <div
         aria-busy="true"
-        aria-label="Loading briefing"
+        aria-label="Memuat ringkasan"
         className={cn(
           "space-y-4 rounded-xl border border-border bg-surface p-5",
           className
@@ -37,7 +37,7 @@ export function LoadingState({
     return (
       <div
         aria-busy="true"
-        aria-label="Loading content"
+        aria-label="Memuat konten"
         className={cn("grid gap-4 sm:grid-cols-2", className)}
       >
         {Array.from({ length: rows }).map((_, index) => (
@@ -57,7 +57,7 @@ export function LoadingState({
   return (
     <div
       aria-busy="true"
-      aria-label="Loading list"
+      aria-label="Memuat daftar"
       className={cn("divide-y divide-border", className)}
     >
       {Array.from({ length: rows }).map((_, index) => (

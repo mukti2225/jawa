@@ -92,7 +92,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
     setNewProjectName("");
     setNewProjectSummary("");
     setComposerOpen(false);
-    setFeedback({ type: "ok", message: "Project created." });
+    setFeedback({ type: "ok", message: "Proyek berhasil dibuat." });
   };
 
   const handleAddTask = async (
@@ -159,17 +159,17 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
     if (!result.ok) {
       setFeedback({ type: "error", message: result.error });
     } else {
-      setFeedback({ type: "ok", message: "Project deleted." });
+      setFeedback({ type: "ok", message: "Proyek dihapus." });
     }
   };
 
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        meta={`${projects.length} projects · ${totalOpenTasks} open tasks`}
-        badge="Neon Connected"
-        title="Projects"
-        description="Track personal workstreams, tasks, and deterministic deadline thresholds."
+        meta={`${projects.length} proyek · ${totalOpenTasks} tugas terbuka`}
+        badge="Neon Terhubung"
+        title="Proyek"
+        description="Pantau proyek personal, tugas, dan ambang tenggat deterministik."
         actions={
           <Button
             type="button"
@@ -180,12 +180,12 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
             {composerOpen ? (
               <>
                 <X className="size-4" />
-                Close
+                Tutup
               </>
             ) : (
               <>
                 <Plus className="size-4" />
-                New project
+                Proyek Baru
               </>
             )}
           </Button>
@@ -212,20 +212,20 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
           className="space-y-3 rounded-xl border border-border bg-surface p-4 sm:p-5"
         >
           <p className="font-mono text-[11px] text-muted-foreground">
-            New project · Persisted to Neon PostgreSQL
+            Proyek baru · Tersimpan di Neon PostgreSQL
           </p>
           <Input
             value={newProjectName}
             onChange={(e) => setNewProjectName(e.target.value)}
-            placeholder="Project name"
-            aria-label="Project name"
+            placeholder="Nama proyek"
+            aria-label="Nama proyek"
             className="min-h-11 bg-background"
           />
           <Input
             value={newProjectSummary}
             onChange={(e) => setNewProjectSummary(e.target.value)}
-            placeholder="Brief summary (optional)"
-            aria-label="Project summary"
+            placeholder="Ringkasan singkat (opsional)"
+            aria-label="Ringkasan proyek"
             className="min-h-11 bg-background"
           />
           <div className="flex justify-end gap-2">
@@ -235,14 +235,14 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
               onClick={() => setComposerOpen(false)}
               className="min-h-11"
             >
-              Cancel
+              Batalkan
             </Button>
             <Button
               type="submit"
               disabled={creatingProject || !newProjectName.trim()}
               className="min-h-11 px-4"
             >
-              {creatingProject ? "Creating..." : "Create project"}
+              {creatingProject ? "Membuat..." : "Buat proyek"}
             </Button>
           </div>
         </form>
@@ -255,25 +255,25 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
         >
           <TabsList className="h-auto flex-nowrap gap-1 bg-surface-subtle p-1">
             <TabsTrigger value="all" className="min-h-10 px-3 text-xs sm:text-sm">
-              All
+              Semua
             </TabsTrigger>
             <TabsTrigger
               value="Active"
               className="min-h-10 px-3 text-xs sm:text-sm"
             >
-              Active
+              Aktif
             </TabsTrigger>
             <TabsTrigger
               value="Monitoring"
               className="min-h-10 px-3 text-xs sm:text-sm"
             >
-              Monitoring
+              Dipantau
             </TabsTrigger>
             <TabsTrigger
               value="Paused"
               className="min-h-10 px-3 text-xs sm:text-sm"
             >
-              Paused
+              Dijeda
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -284,13 +284,13 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
           icon={FolderKanban}
           title={
             projects.length === 0
-              ? "No projects yet"
-              : "No projects in this view"
+              ? "Belum ada proyek"
+              : "Tidak ada proyek di tampilan ini"
           }
           description={
             projects.length === 0
-              ? "Create your first personal project to organize tasks and deadlines."
-              : "Switch back to All to inspect your projects."
+              ? "Buat proyek pertamamu untuk mengatur tugas dan tenggat waktu."
+              : "Kembali ke Semua untuk melihat seluruh proyekmu."
           }
           action={
             projects.length === 0 ? (
@@ -300,7 +300,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                 className="min-h-11 gap-2"
               >
                 <Plus className="size-4" />
-                Create first project
+                Buat proyek pertama
               </Button>
             ) : (
               <Button
@@ -309,7 +309,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                 onClick={() => setFilter("all")}
                 className="min-h-11"
               >
-                Show all projects
+                Tampilkan semua proyek
               </Button>
             )
           }
@@ -322,8 +322,16 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
             return (
               <section key={project.id} aria-labelledby={`proj-${project.id}`}>
                 <SectionHeader
-                  title={project.status}
-                  count={`${doneCount}/${project.tasks.length} done`}
+                  title={
+                    project.status === "Active"
+                      ? "Aktif"
+                      : project.status === "Monitoring"
+                        ? "Dipantau"
+                        : project.status === "Paused"
+                          ? "Dijeda"
+                          : project.status
+                  }
+                  count={`${doneCount}/${project.tasks.length} selesai`}
                   action={
                     <span className="font-mono text-[11px] text-muted-foreground">
                       {project.lastActivity}
@@ -354,12 +362,12 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                         onChange={(e) =>
                           handleStatusChange(project.id, e.target.value)
                         }
-                        aria-label={`Status for ${project.name}`}
+                        aria-label={`Status untuk ${project.name}`}
                         className="min-h-11 rounded-lg border border-input bg-background px-2.5 font-mono text-xs text-foreground"
                       >
-                        <option value="Active">Active</option>
-                        <option value="Monitoring">Monitoring</option>
-                        <option value="Paused">Paused</option>
+                        <option value="Active">Aktif</option>
+                        <option value="Monitoring">Dipantau</option>
+                        <option value="Paused">Dijeda</option>
                       </select>
 
                       <Button
@@ -368,7 +376,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                         size="icon"
                         disabled={busyId === `del-${project.id}`}
                         onClick={() => handleDeleteProject(project.id)}
-                        aria-label={`Delete project ${project.name}`}
+                        aria-label={`Hapus proyek ${project.name}`}
                         className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="size-4" />
@@ -380,7 +388,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                   <div className="divide-y divide-border">
                     {project.tasks.length === 0 ? (
                       <p className="px-4 py-4 text-xs text-muted-foreground sm:px-5">
-                        No tasks in this project yet.
+                        Belum ada tugas di proyek ini.
                       </p>
                     ) : (
                       project.tasks.map((task) => (
@@ -430,7 +438,13 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                                       : "border-border bg-surface-subtle text-muted-foreground"
                                 )}
                               >
-                                {task.threshold}
+                                {task.threshold === "Overdue"
+                                  ? "Terlambat"
+                                  : task.threshold === "Today"
+                                    ? "Hari ini"
+                                    : task.threshold === "H-1"
+                                      ? "Besok"
+                                      : "Mendatang"}
                               </span>
                             )}
                             <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
@@ -442,7 +456,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                               size="icon"
                               disabled={busyId === task.id}
                               onClick={() => handleDeleteTask(task.id)}
-                              aria-label={`Delete task ${task.title}`}
+                              aria-label={`Hapus tugas ${task.title}`}
                               className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
                             >
                               <Trash2 className="size-3.5" />
@@ -466,8 +480,8 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                           [project.id]: e.target.value,
                         }))
                       }
-                      placeholder="Add a task..."
-                      aria-label={`New task for ${project.name}`}
+                      placeholder="Tambah tugas..."
+                      aria-label={`Tugas baru untuk ${project.name}`}
                       className="min-h-11 flex-1 bg-background"
                     />
                     <div className="flex gap-2">
@@ -480,7 +494,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                             [project.id]: e.target.value,
                           }))
                         }
-                        aria-label={`Due date for ${project.name}`}
+                        aria-label={`Tanggal tenggat untuk ${project.name}`}
                         className="min-h-11 w-full bg-background sm:w-40"
                       />
                       <Button
@@ -492,7 +506,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                         className="min-h-11 shrink-0 gap-1.5 px-3.5"
                       >
                         <Plus className="size-4" />
-                        <span>Add</span>
+                        <span>Tambah</span>
                       </Button>
                     </div>
                   </form>

@@ -20,45 +20,45 @@ export const RECOMMENDATION_CATEGORY_META: Record<
   { label: string; description: string; isCriticalOperational?: boolean }
 > = {
   task_prioritization: {
-    label: "Task Prioritization",
-    description: "Focus on high-leverage or overdue tasks.",
+    label: "Prioritas Tugas",
+    description: "Fokus pada tugas berdampak tinggi atau yang sudah terlambat.",
   },
   deadline_risk: {
-    label: "Deadline Risk",
-    description: "Tasks or goals approaching target dates with open work.",
+    label: "Risiko Tenggat",
+    description: "Tugas atau tujuan yang mendekati tanggal target namun masih terbuka.",
   },
   focus_window: {
-    label: "Focus Window",
-    description: "Available calendar blocks for deep work.",
+    label: "Jendela Fokus",
+    description: "Slot waktu kosong di kalender untuk kerja mendalam.",
   },
   project_continuation: {
-    label: "Project Continuation",
-    description: "Active projects with recent momentum or next steps.",
+    label: "Kelanjutan Proyek",
+    description: "Proyek aktif dengan momentum terbaru atau langkah lanjutan.",
   },
   project_review: {
-    label: "Project Review",
-    description: "Inactive projects or stale targets needing review.",
+    label: "Evaluasi Proyek",
+    description: "Proyek tidak aktif atau target lama yang perlu ditinjau.",
   },
   goal_progress: {
-    label: "Goal Progress",
-    description: "Progress updates and blockers on personal goals.",
+    label: "Progres Tujuan",
+    description: "Pembaruan progres dan hambatan pada tujuan personal.",
   },
   memory_organization: {
-    label: "Memory Organization",
-    description: "Untagged or unlinked personal notes worth organizing.",
+    label: "Penataan Ingatan",
+    description: "Catatan personal tanpa tag atau tautan proyek yang layak dirapikan.",
   },
   schedule_preparation: {
-    label: "Schedule Preparation",
-    description: "Upcoming calendar workload and preparation cues.",
+    label: "Persiapan Jadwal",
+    description: "Beban agenda kalender mendatang dan persiapan terkait.",
   },
   integration_maintenance: {
-    label: "Integration Maintenance",
-    description: "Expired tokens, sync errors, or stale external data.",
+    label: "Pemeliharaan Integrasi",
+    description: "Token kedaluwarsa, galat sinkronisasi, atau data eksternal yang usang.",
     isCriticalOperational: true,
   },
   ai_budget_management: {
-    label: "AI Budget Management",
-    description: "Daily Gemini quota pressure or deterministic fallback notices.",
+    label: "Pengelolaan Kuota AI",
+    description: "Tekanan kuota harian Gemini atau pemberitahuan mode deterministik.",
     isCriticalOperational: true,
   },
 };

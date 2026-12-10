@@ -30,7 +30,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
         variant="ghost"
         size="icon"
         onClick={toggleTheme}
-        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        aria-label={isDark ? "Beralih ke mode terang" : "Beralih ke mode gelap"}
         className={cn(
           "min-h-11 min-w-11 text-muted-foreground hover:text-foreground",
           className
@@ -46,7 +46,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
       type="button"
       variant="ghost"
       onClick={toggleTheme}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={isDark ? "Beralih ke mode terang" : "Beralih ke mode gelap"}
       className={cn(
         "min-h-11 w-full justify-start gap-3 px-3 text-sm font-normal text-muted-foreground hover:text-foreground",
         className
@@ -57,7 +57,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
       ) : (
         <Moon className="size-4 shrink-0" />
       )}
-      <span>{isDark ? "Light mode" : "Dark mode"}</span>
+      <span>{isDark ? "Mode Terang" : "Mode Gelap"}</span>
     </Button>
   );
 }

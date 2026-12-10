@@ -606,8 +606,8 @@ export async function sendTestPushToOwner(ownerId: string): Promise<{
   const { notification } = await createNotification({
     ownerId,
     category: "system_alert",
-    title: "JAWIR Notification Test",
-    message: "Test notification verified from your owner workspace.",
+    title: "Uji Notifikasi JAWIR",
+    message: "Notifikasi uji terverifikasi dari ruang kerja pemilik.",
     priority: "high",
     sourceType: "system",
     relatedUrl: "/notifications",
@@ -651,8 +651,8 @@ export async function sendTestPushToOwner(ownerId: string): Promise<{
 
   await db.insert(activityLogs).values({
     ownerId,
-    title: "Sent test notification",
-    detail: `In-app created · Web Push accepted by ${sent} subscription(s), ${failed} failed.`,
+    title: "Mengirim notifikasi uji",
+    detail: `Dalam aplikasi dibuat · Web Push diterima oleh ${sent} langganan, ${failed} gagal.`,
     category: "automation",
     engine: "Notification Engine",
     status: "ok",

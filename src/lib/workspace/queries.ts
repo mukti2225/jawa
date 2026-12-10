@@ -86,82 +86,33 @@ export interface HomeDashboardData {
   activeGoals: GoalRow[];
 }
 
+import {
+  formatJakartaDate as formatJakartaDateId,
+  formatJakartaTimestamp as formatJakartaTimestampId,
+  getDueThresholdId,
+  getGreetingId,
+} from "@/lib/i18n/format";
+
 export function formatJakartaDate(date: Date, timeZone = "Asia/Jakarta"): string {
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone,
-    }).format(date);
-  } catch {
-    return date.toDateString();
-  }
+  return formatJakartaDateId(date, timeZone);
 }
 
 export function formatJakartaTimestamp(
   date: Date,
   timeZone = "Asia/Jakarta"
 ): string {
-  try {
-    return (
-      new Intl.DateTimeFormat("en-GB", {
-        day: "2-digit",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone,
-      }).format(date) + " WIB"
-    );
-  } catch {
-    return date.toISOString();
-  }
+  return formatJakartaTimestampId(date, timeZone);
 }
 
 function getGreeting(timeZone = "Asia/Jakarta"): string {
-  try {
-    const hourStr = new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      hour12: false,
-      timeZone,
-    }).format(new Date());
-    const hour = Number.parseInt(hourStr, 10);
-    if (hour < 12) return "Good morning";
-    if (hour < 17) return "Good afternoon";
-    return "Good evening";
-  } catch {
-    return "Hello";
-  }
+  return getGreetingId(new Date(), timeZone);
 }
 
 export function getDueThreshold(dueAt: Date | null): {
   label: string;
   threshold: "Overdue" | "Today" | "H-1" | "Upcoming" | null;
 } {
-  if (!dueAt) return { label: "No due date", threshold: null };
-
-  const now = new Date();
-  const diffHours = (dueAt.getTime() - now.getTime()) / (1000 * 60 * 60);
-
-  if (diffHours < 0) {
-    return { label: "Overdue", threshold: "Overdue" };
-  }
-  if (diffHours <= 24) {
-    return { label: "Today", threshold: "Today" };
-  }
-  if (diffHours <= 48) {
-    return { label: "H-1", threshold: "H-1" };
-  }
-  return {
-    label: new Intl.DateTimeFormat("en-GB", {
-      day: "2-digit",
-      month: "short",
-      timeZone: "Asia/Jakarta",
-    }).format(dueAt),
-    threshold: "Upcoming",
-  };
+  return getDueThresholdId(dueAt);
 }
 
 export async function getProjectsWithTasks(

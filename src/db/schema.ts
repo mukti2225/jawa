@@ -27,7 +27,10 @@ export const profiles = pgTable("profiles", {
   displayName: text("display_name").notNull(),
   timezone: text("timezone").notNull().default("Asia/Jakarta"),
   themePreference: text("theme_preference").notNull().default("dark"),
-  aiDailyLimit: integer("ai_daily_limit").notNull().default(20),
+  aiDailyLimit: integer("ai_daily_limit").notNull().default(400),
+  aiRequestsPerMinute: integer("ai_requests_per_minute").notNull().default(12),
+  aiTokensPerMinute: integer("ai_tokens_per_minute").notNull().default(200000),
+  aiMaxConcurrentRequests: integer("ai_max_concurrent_requests").notNull().default(2),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -186,6 +189,8 @@ export const aiUsage = pgTable(
     provider: text("provider").notNull(),
     model: text("model").notNull(),
     route: text("route").notNull().default("assistant"),
+    agentId: text("agent_id"),
+    executionMode: text("execution_mode").notNull().default("manual"), // manual | scheduled | collaboration
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     totalTokens: integer("total_tokens").notNull().default(0),
@@ -691,9 +696,21 @@ export const goals = pgTable(
       .references(() => profiles.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description").notNull().default(""),
+    contextReason: text("context_reason").notNull().default(""),
+    priority: text("priority").notNull().default("medium"), // high | medium | low
+    successCriteria: text("success_criteria")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    selectedAgentId: text("selected_agent_id").notNull().default("jawir_general"),
+    executionPolicyMode: text("execution_policy_mode").notNull().default("manual"), // manual | semi_automatic | scheduled_proactive
+    planApproved: boolean("plan_approved").notNull().default(false),
+    planVersion: integer("plan_version").notNull().default(1),
+    configVersion: text("config_version").notNull().default("1.0.0"),
     targetDate: timestamp("target_date", { withTimezone: true }),
-    status: text("status").notNull().default("active"),
+    status: text("status").notNull().default("active"), // draft | active | paused | blocked | awaiting_approval | completed | cancelled | archived
     progressPercent: integer("progress_percent").notNull().default(0),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
     lastEvaluatedAt: timestamp("last_evaluated_at", { withTimezone: true }),
     reviewNotes: jsonb("review_notes")
       .$type<{ evaluatedAt: string; progressPercent: number; summary: string }[]>()
@@ -1130,3 +1147,714 @@ export type NotificationPreferenceRow =
   typeof notificationPreferences.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type NotificationDeliveryRow = typeof notificationDeliveries.$inferSelect;
+
+export const agentDefinitions = pgTable(
+  "agent_definitions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    agentId: text("agent_id").notNull(), // e.g. "jawir_general"
+    name: text("name").notNull(),
+    description: text("description").notNull(),
+    version: text("version").notNull().default("1.0.0"),
+    enabled: boolean("enabled").notNull().default(false), // Disabled by default until owner activation
+    dailyRunLimit: integer("daily_run_limit").notNull().default(3),
+    perRunAiLimit: integer("per_run_ai_limit").notNull().default(4),
+    maxSteps: integer("max_steps").notNull().default(5),
+    maxRetries: integer("max_retries").notNull().default(1),
+    maxReplans: integer("max_replans").notNull().default(1),
+    allowedCapabilities: text("allowed_capabilities")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    allowedTools: text("allowed_tools")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    contextPermissions: text("context_permissions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    supportedObjectives: text("supported_objectives")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    riskPolicy: text("risk_policy").notNull().default("read_and_confirm_mutations"),
+    approvalPolicy: text("approval_policy").notNull().default("confirm_mutations"),
+    emergencyPaused: boolean("emergency_paused").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_definitions_owner_agent_idx").on(
+      table.ownerId,
+      table.agentId
+    ),
+  ]
+);
+
+export const agentRuns = pgTable(
+  "agent_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    agentId: text("agent_id").notNull(),
+    agentVersion: text("agent_version").notNull().default("1.0.0"),
+    objective: text("objective").notNull(),
+    selectionMode: text("selection_mode").notNull().default("auto"),
+    selectionReason: text("selection_reason"),
+    intentType: text("intent_type").notNull(), // simple_question | deterministic_workflow | multi_step_objective | unsupported_request | needs_clarification | requires_approval
+    status: text("status").notNull().default("queued"), // queued | planning | running | awaiting_approval | paused | completed | partially_completed | failed | cancelled | budget_exhausted
+    aiCallsUsed: integer("ai_calls_used").notNull().default(0),
+    stepsExecuted: integer("steps_executed").notNull().default(0),
+    replanCount: integer("replan_count").notNull().default(0),
+    currentStepIndex: integer("current_step_index").notNull().default(0),
+    outcomeSummary: text("outcome_summary"),
+    failureReason: text("failure_reason"),
+    evaluationResult: jsonb("evaluation_result")
+      .$type<{
+        satisfied: boolean;
+        completedSteps: number;
+        totalSteps: number;
+        unresolvedWork: string[];
+        evidenceRefs: string[];
+      } | null>()
+      .default(null),
+    idempotencyKey: text("idempotency_key").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_runs_owner_idempotency_idx").on(
+      table.ownerId,
+      table.idempotencyKey
+    ),
+    index("agent_runs_owner_status_created_idx").on(
+      table.ownerId,
+      table.status,
+      table.createdAt
+    ),
+  ]
+);
+
+export const agentPlans = pgTable(
+  "agent_plans",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: "cascade" }),
+    successCriteria: text("success_criteria").array().notNull(),
+    requiredContext: text("required_context").array().notNull(),
+    steps: jsonb("steps")
+      .$type<
+        {
+          index: number;
+          title: string;
+          toolId: string;
+          dependsOn: number[];
+          requiresApproval: boolean;
+          expectedOutput: string;
+          params: Record<string, unknown>;
+        }[]
+      >()
+      .notNull(),
+    stopConditions: text("stop_conditions").array().notNull(),
+    planHash: text("plan_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("agent_plans_run_idx").on(table.runId)]
+);
+
+export const agentSteps = pgTable(
+  "agent_steps",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: "cascade" }),
+    stepIndex: integer("step_index").notNull(),
+    title: text("title").notNull(),
+    toolId: text("tool_id").notNull(),
+    status: text("status").notNull().default("pending"), // pending | running | awaiting_approval | completed | failed | skipped | cancelled
+    summary: text("summary").notNull().default(""),
+    sanitizedResultRef: jsonb("sanitized_result_ref")
+      .$type<Record<string, unknown> | null>()
+      .default(null),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    durationMs: integer("duration_ms").notNull().default(0),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_steps_run_index_idx").on(table.runId, table.stepIndex),
+  ]
+);
+
+export const agentApprovals = pgTable(
+  "agent_approvals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: "cascade" }),
+    stepIndex: integer("step_index").notNull(),
+    actionType: text("action_type").notNull(),
+    targetResource: text("target_resource").notNull(),
+    previewSummary: text("preview_summary").notNull(),
+    reason: text("reason").notNull(),
+    expectedSideEffects: text("expected_side_effects").notNull(),
+    params: jsonb("params").$type<Record<string, unknown>>().notNull(),
+    paramsHash: text("params_hash").notNull(),
+    planHash: text("plan_hash").notNull(),
+    status: text("status").notNull().default("pending"), // pending | approved | rejected | cancelled | executed | expired
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    executionResult: text("execution_result"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_approvals_owner_idempotency_idx").on(
+      table.ownerId,
+      table.idempotencyKey
+    ),
+    index("agent_approvals_run_status_idx").on(table.runId, table.status),
+  ]
+);
+
+export const agentExecutionEvents = pgTable(
+  "agent_execution_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: "cascade" }),
+    eventType: text("event_type").notNull(),
+    summary: text("summary").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("agent_execution_events_run_idx").on(table.runId)]
+);
+
+export type AgentDefinitionRow = typeof agentDefinitions.$inferSelect;
+export type AgentRunRow = typeof agentRuns.$inferSelect;
+export type AgentPlanRow = typeof agentPlans.$inferSelect;
+export type AgentStepRow = typeof agentSteps.$inferSelect;
+export type AgentApprovalRow = typeof agentApprovals.$inferSelect;
+export type AgentExecutionEventRow = typeof agentExecutionEvents.$inferSelect;
+
+// --- Phase 08C: Goal-Oriented Agent Execution ---
+
+export const goalMilestones = pgTable(
+  "goal_milestones",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    orderIndex: integer("order_index").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    successIndicator: text("success_indicator").notNull().default(""),
+    dependsOnIndices: integer("depends_on_indices")
+      .array()
+      .notNull()
+      .default(sql`'{}'::int[]`),
+    targetDate: timestamp("target_date", { withTimezone: true }),
+    priority: text("priority").notNull().default("medium"),
+    weight: integer("weight").notNull().default(1),
+    completionEvidence: text("completion_evidence"),
+    status: text("status").notNull().default("pending"), // pending | in_progress | awaiting_approval | completed | blocked | cancelled
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("goal_milestones_goal_order_idx").on(table.goalId, table.orderIndex),
+  ]
+);
+
+export const goalWorkItems = pgTable(
+  "goal_work_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    milestoneId: uuid("milestone_id")
+      .notNull()
+      .references(() => goalMilestones.id, { onDelete: "cascade" }),
+    orderIndex: integer("order_index").notNull(),
+    title: text("title").notNull(),
+    objective: text("objective").notNull(),
+    agentId: text("agent_id").notNull(),
+    requiredCapabilities: text("required_capabilities")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    allowedTools: text("allowed_tools")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    requiredInputs: jsonb("required_inputs")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    expectedOutput: text("expected_output").notNull().default(""),
+    deliverableType: text("deliverable_type").notNull().default("project_analysis"),
+    dependsOnIndices: integer("depends_on_indices")
+      .array()
+      .notNull()
+      .default(sql`'{}'::int[]`),
+    requiresApproval: boolean("requires_approval").notNull().default(false),
+    maxSteps: integer("max_steps").notNull().default(5),
+    estimatedAiBudget: integer("estimated_ai_budget").notNull().default(1),
+    stopConditions: text("stop_conditions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    idempotencyKey: text("idempotency_key").notNull(),
+    status: text("status").notNull().default("pending"), // pending | ready | running | awaiting_approval | paused | completed | failed | blocked | cancelled
+    lastRunId: uuid("last_run_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("goal_work_items_owner_idempotency_idx").on(
+      table.ownerId,
+      table.idempotencyKey
+    ),
+    index("goal_work_items_goal_status_idx").on(table.goalId, table.status),
+  ]
+);
+
+export const goalPlanVersions = pgTable(
+  "goal_plan_versions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    changeSummary: text("change_summary").notNull(),
+    planSnapshot: jsonb("plan_snapshot")
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    approvedByOwner: boolean("approved_by_owner").notNull().default(false),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("goal_plan_versions_goal_version_idx").on(
+      table.goalId,
+      table.version
+    ),
+  ]
+);
+
+export const goalExecutionPolicies = pgTable(
+  "goal_execution_policies",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    mode: text("mode").notNull().default("manual"), // manual | semi_automatic | scheduled_proactive
+    scheduledEnabled: boolean("scheduled_enabled").notNull().default(false),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    allowedCapabilities: text("allowed_capabilities")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    frequencyMinutes: integer("frequency_minutes").notNull().default(1440),
+    aiBudgetPerRun: integer("ai_budget_per_run").notNull().default(3),
+    maxRunCount: integer("max_run_count").notNull().default(5),
+    runsExecuted: integer("runs_executed").notNull().default(0),
+    maxReplansPerRun: integer("max_replans_per_run").notNull().default(1),
+    lastScheduledRunAt: timestamp("last_scheduled_run_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("goal_execution_policies_goal_idx").on(table.goalId),
+  ]
+);
+
+export const goalExecutionCheckpoints = pgTable(
+  "goal_execution_checkpoints",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    workItemId: uuid("work_item_id")
+      .notNull()
+      .references(() => goalWorkItems.id, { onDelete: "cascade" }),
+    agentRunId: uuid("agent_run_id").references(() => agentRuns.id, {
+      onDelete: "set null",
+    }),
+    lastCompletedStepIndex: integer("last_completed_step_index")
+      .notNull()
+      .default(-1),
+    nextStepIndex: integer("next_step_index").notNull().default(0),
+    collectedResults: jsonb("collected_results")
+      .$type<Record<string, unknown>[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    status: text("status").notNull().default("paused"), // active | paused | awaiting_approval | budget_exhausted | completed | cancelled
+    leaseOwner: text("lease_owner"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("goal_checkpoints_work_item_idx").on(table.workItemId),
+    index("goal_checkpoints_owner_status_idx").on(table.ownerId, table.status),
+  ]
+);
+
+export const goalDeliverables = pgTable(
+  "goal_deliverables",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    milestoneId: uuid("milestone_id").references(() => goalMilestones.id, {
+      onDelete: "set null",
+    }),
+    workItemId: uuid("work_item_id").references(() => goalWorkItems.id, {
+      onDelete: "set null",
+    }),
+    deliverableType: text("deliverable_type").notNull(),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    sourceReferences: jsonb("source_references")
+      .$type<{ source: string; label: string; syncedAt?: string | null }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    generationMethod: text("generation_method").notNull().default("deterministic"), // deterministic | ai_assisted
+    version: integer("version").notNull().default(1),
+    reviewStatus: text("review_status").notNull().default("pending_review"), // pending_review | reviewed | accepted | needs_revision
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("goal_deliverables_goal_created_idx").on(table.goalId, table.createdAt),
+  ]
+);
+
+export type GoalMilestoneRow = typeof goalMilestones.$inferSelect;
+export type GoalWorkItemRow = typeof goalWorkItems.$inferSelect;
+export type GoalPlanVersionRow = typeof goalPlanVersions.$inferSelect;
+export type GoalExecutionPolicyRow = typeof goalExecutionPolicies.$inferSelect;
+export type GoalExecutionCheckpointRow = typeof goalExecutionCheckpoints.$inferSelect;
+export type GoalDeliverableRow = typeof goalDeliverables.$inferSelect;
+
+// --- Phase 08D: Multi-Agent Collaboration ---
+
+export const collaborationWorkflows = pgTable(
+  "collaboration_workflows",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    goalId: uuid("goal_id").references(() => goals.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    objective: text("objective").notNull(),
+    scenario: text("scenario").notNull(), // creative_collaboration | project_collaboration | research_collaboration | parallel_collaboration | custom_team
+    executionMode: text("execution_mode").notNull().default("sequential"), // sequential | parallel_bounded
+    status: text("status").notNull().default("awaiting_approval"), // draft | awaiting_approval | running | paused | completed | partially_completed | blocked | failed | cancelled
+    planApproved: boolean("plan_approved").notNull().default(false),
+    planVersion: integer("plan_version").notNull().default(1),
+    successCriteria: text("success_criteria")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    maxAgents: integer("max_agents").notNull().default(3),
+    maxParallelTasks: integer("max_parallel_tasks").notNull().default(2),
+    maxAiBudget: integer("max_ai_budget").notNull().default(6),
+    aiCallsUsed: integer("ai_calls_used").notNull().default(0),
+    maxSteps: integer("max_steps").notNull().default(10),
+    stepsExecuted: integer("steps_executed").notNull().default(0),
+    refinementCount: integer("refinement_count").notNull().default(0),
+    replanCount: integer("replan_count").notNull().default(0),
+    aggregatedResult: text("aggregated_result"),
+    evaluationSummary: text("evaluation_summary"),
+    conflictsDetected: jsonb("conflicts_detected")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    idempotencyKey: text("idempotency_key").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("collaboration_workflows_owner_idemp_idx").on(
+      table.ownerId,
+      table.idempotencyKey
+    ),
+    index("collaboration_workflows_owner_status_idx").on(
+      table.ownerId,
+      table.status
+    ),
+  ]
+);
+
+export const collaborationMembers = pgTable(
+  "collaboration_members",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => collaborationWorkflows.id, { onDelete: "cascade" }),
+    agentId: text("agent_id").notNull(),
+    agentName: text("agent_name").notNull(),
+    roleSummary: text("role_summary").notNull(),
+    allowedTools: text("allowed_tools")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    allowedDataSources: text("allowed_data_sources")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    orderIndex: integer("order_index").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("collaboration_members_wf_idx").on(table.workflowId, table.orderIndex),
+  ]
+);
+
+export const collaborationTasks = pgTable(
+  "collaboration_tasks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => collaborationWorkflows.id, { onDelete: "cascade" }),
+    orderIndex: integer("order_index").notNull(),
+    assignedAgentId: text("assigned_agent_id").notNull(),
+    title: text("title").notNull(),
+    objective: text("objective").notNull(),
+    dependsOnIndices: integer("depends_on_indices")
+      .array()
+      .notNull()
+      .default(sql`'{}'::int[]`),
+    parallelGroup: text("parallel_group"),
+    allowedCapabilities: text("allowed_capabilities")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    allowedTools: text("allowed_tools")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    expectedOutput: text("expected_output").notNull(),
+    aiBudget: integer("ai_budget").notNull().default(2),
+    aiCallsUsed: integer("ai_calls_used").notNull().default(0),
+    status: text("status").notNull().default("pending"), // pending | running | paused | completed | blocked | failed | cancelled
+    attemptCount: integer("attempt_count").notNull().default(0),
+    checkpointStepIndex: integer("checkpoint_step_index").notNull().default(-1),
+    outputSummary: text("output_summary"),
+    sanitizedOutput: jsonb("sanitized_output")
+      .$type<Record<string, unknown> | null>()
+      .default(null),
+    sourceReferences: jsonb("source_references")
+      .$type<{ source: string; label: string; syncedAt?: string | null }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    errorMessage: text("error_message"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("collaboration_tasks_owner_idemp_idx").on(
+      table.ownerId,
+      table.idempotencyKey
+    ),
+    index("collaboration_tasks_wf_status_idx").on(table.workflowId, table.status),
+  ]
+);
+
+export const agentHandoffs = pgTable(
+  "agent_handoffs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => collaborationWorkflows.id, { onDelete: "cascade" }),
+    fromTaskId: uuid("from_task_id").references(() => collaborationTasks.id, {
+      onDelete: "set null",
+    }),
+    fromAgentId: text("from_agent_id").notNull(),
+    toAgentId: text("to_agent_id").notNull(),
+    relevantOutput: text("relevant_output").notNull(),
+    verifiedFacts: text("verified_facts")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    assumptions: text("assumptions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    remainingQuestions: text("remaining_questions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    knownLimitations: text("known_limitations")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    expectedNextAction: text("expected_next_action").notNull(),
+    sourceReferences: jsonb("source_references")
+      .$type<{ source: string; label: string; syncedAt?: string | null }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("agent_handoffs_wf_idx").on(table.workflowId)]
+);
+
+export const collaborationArtifacts = pgTable(
+  "collaboration_artifacts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => collaborationWorkflows.id, { onDelete: "cascade" }),
+    producingAgentId: text("producing_agent_id").notNull(),
+    accessScope: text("access_scope").notNull().default("workflow_members"),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    sourceReferences: jsonb("source_references")
+      .$type<{ source: string; label: string; syncedAt?: string | null }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    version: integer("version").notNull().default(1),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("collaboration_artifacts_wf_idx").on(table.workflowId)]
+);
+
+export type CollaborationWorkflowRow = typeof collaborationWorkflows.$inferSelect;
+export type CollaborationMemberRow = typeof collaborationMembers.$inferSelect;
+export type CollaborationTaskRow = typeof collaborationTasks.$inferSelect;
+export type AgentHandoffRow = typeof agentHandoffs.$inferSelect;
+export type CollaborationArtifactRow = typeof collaborationArtifacts.$inferSelect;

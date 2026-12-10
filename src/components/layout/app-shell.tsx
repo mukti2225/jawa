@@ -40,7 +40,15 @@ export function AppShell({
 
   const handleCapture = React.useCallback(
     (entry: { kind: string; text: string }) => {
-      setLastCaptured(`Saved ${entry.kind}: "${entry.text}"`);
+      const kindLabel =
+        entry.kind === "task"
+          ? "tugas"
+          : entry.kind === "idea"
+            ? "ide"
+            : entry.kind === "note"
+              ? "catatan"
+              : entry.kind;
+      setLastCaptured(`Tersimpan (${kindLabel}): "${entry.text}"`);
       window.setTimeout(() => {
         setLastCaptured(null);
       }, 4000);
@@ -91,7 +99,7 @@ export function AppShell({
                 isProjectsActive ? "text-lavender" : "text-muted-foreground"
               )}
             />
-            <span>Projects</span>
+            <span>Proyek</span>
           </Link>
 
           <Button
@@ -99,7 +107,7 @@ export function AppShell({
             variant="ghost"
             size="icon"
             onClick={() => setCaptureOpen(true)}
-            aria-label="Open quick capture"
+            aria-label="Buka catat cepat"
             className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
           >
             <Plus className="size-4" />

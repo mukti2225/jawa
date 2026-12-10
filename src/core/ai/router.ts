@@ -8,6 +8,11 @@ import {
 } from "@/core/ai/conversation-engine";
 import { getActiveAIProvider } from "@/core/ai/gemini-provider";
 import { getAIConfig, type AIMessageInput } from "@/core/ai/provider";
+import {
+  checkAtomicAiBudget,
+  runWithAiConcurrencyQueue,
+} from "@/core/ai/budget-manager";
+import { buildJawirPersonalityPrompt } from "@/core/ai/personality";
 import { createJarvisTools, type ToolContextCollector } from "@/core/ai/tools";
 import { getDailyAiUsage, recordAiUsage } from "@/core/ai/usage";
 
@@ -65,7 +70,7 @@ export async function routeAssistantCommand(input: {
       ownerId,
       conversationId: conversation.id,
       role: "jarvis",
-      content: `Ready, ${input.profile.displayName}. Ask about your projects, tasks, or non-sensitive memories, or tell me what you'd like to capture. (Quota: ${quota.usedToday}/${quota.dailyLimit} today)`,
+      content: `Siap, ${input.profile.displayName}. Tanyakan soal proyek, tugas, atau ingatan non-sensitifmu, atau beri tahu apa yang ingin dicatat. (Kuota AI: ${quota.usedToday}/${quota.dailyLimit} hari ini)`,
       provenance: "deterministic",
     });
 
@@ -82,7 +87,7 @@ export async function routeAssistantCommand(input: {
       ownerId,
       conversationId: conversation.id,
       role: "jarvis",
-      content: `Daily AI usage: ${quota.usedToday} / ${quota.dailyLimit} requests (${quota.tokensToday} tokens today). Provider: Gemini (${config.model}), max ${config.maxSteps} tool steps.`,
+      content: `Penggunaan AI harian: ${quota.usedToday} / ${quota.dailyLimit} permintaan (${quota.tokensToday} token hari ini). Penyedia: Gemini (${config.model}), maks ${config.maxSteps} langkah alat.`,
       provenance: "deterministic",
     });
 
@@ -94,22 +99,32 @@ export async function routeAssistantCommand(input: {
     };
   }
 
-  // 2. Enforce daily quota limit
-  if (quota.exhausted) {
+  // 2. Enforce centralized AI Budget Manager (daily, RPM, TPM, concurrency)
+  const budgetDecision = await checkAtomicAiBudget({
+    profile: input.profile,
+    callerMode: "manual",
+  });
+  if (!budgetDecision.allowed) {
     await recordAiUsage({
       ownerId,
       provider: config.provider,
       model: config.model,
+      route: "assistant",
+      executionMode: "manual",
       requestCount: 0,
-      status: "quota_exhausted",
-      errorMessage: "Daily request limit reached.",
+      status:
+        budgetDecision.code === "rpm_exceeded" ||
+        budgetDecision.code === "tpm_exceeded"
+          ? "rate_limited"
+          : "quota_exhausted",
+      errorMessage: budgetDecision.reason,
     });
 
     const jarvisMessage = await appendMessage({
       ownerId,
       conversationId: conversation.id,
       role: "jarvis",
-      content: `Daily AI limit reached (${quota.usedToday}/${quota.dailyLimit}). New Gemini requests are paused to preserve free-first limits. Projects, Tasks, Memory, and Quick Capture continue working normally.`,
+      content: `${budgetDecision.reason} Proyek, Tugas, Ingatan, dan Catat Cepat tetap berjalan normal.`,
       provenance: "deterministic",
     });
 
@@ -129,7 +144,7 @@ export async function routeAssistantCommand(input: {
       conversationId: conversation.id,
       role: "jarvis",
       content:
-        "Gemini API key is not configured on the server yet. Add GEMINI_API_KEY in .env.local to enable AI responses. All non-AI workspace features remain active.",
+        "Kunci API Gemini belum dikonfigurasi di server. Tambahkan GEMINI_API_KEY di .env.local untuk mengaktifkan respons AI. Semua fitur ruang kerja non-AI tetap aktif.",
       provenance: "deterministic",
     });
 
@@ -158,40 +173,46 @@ export async function routeAssistantCommand(input: {
   const tools = createJarvisTools(ownerId, collector);
 
   const systemPrompt = [
-    `You are JAWIR, a concise single-user personal intelligence assistant for ${input.profile.displayName}.`,
-    `Be brief, calm, and actionable. Distinguish facts from suggestions.`,
-    `Never invent tasks, projects, or memories. Sensitive memories are excluded from your context.`,
-    `For creating/completing tasks or saving memories, use the propose* tool so the owner can confirm explicitly.`,
-    `Workspace context:\n${context.promptBlock}`,
+    buildJawirPersonalityPrompt("chat"),
+    `Nama pemilik: ${input.profile.displayName}.`,
+    `Bedakan fakta dari saran. Jangan pernah mengarang tugas, proyek, atau ingatan. Ingatan sensitif dan data Gmail/Drive dikecualikan dari konteks ini.`,
+    `Untuk membuat/menyelesaikan tugas atau menyimpan ingatan, gunakan alat propose* agar pemilik dapat menyetujuinya secara eksplisit.`,
+    `Konteks ruang kerja:\n${context.promptBlock}`,
   ].join("\n\n");
 
   try {
-    const response = await provider.generate({
-      system: systemPrompt,
-      messages: recentMessages,
-      tools,
-      maxSteps: config.maxSteps,
-      maxOutputTokens: config.maxOutputTokens,
-    });
+    const response = await runWithAiConcurrencyQueue(
+      config.maxConcurrentRequests,
+      () =>
+        provider.generate({
+          system: systemPrompt,
+          messages: recentMessages,
+          tools,
+          maxSteps: config.maxSteps,
+          maxOutputTokens: config.maxOutputTokens,
+        })
+    );
 
     await recordAiUsage({
       ownerId,
       provider: provider.id,
       model: provider.model,
+      route: "assistant",
+      executionMode: "manual",
       inputTokens: response.inputTokens,
       outputTokens: response.outputTokens,
       totalTokens: response.totalTokens,
-      requestCount: 1,
+      requestCount: response.attempts,
       status: "ok",
     });
 
     await db.insert(activityLogs).values({
       ownerId,
-      title: "Jawir processed command",
+      title: "JAWIR memproses perintah",
       detail:
         response.toolCalls.length > 0
-          ? `Model: ${provider.model} · Tools: ${response.toolCalls.join(", ")}`
-          : `Model: ${provider.model} · ${response.totalTokens} tokens`,
+          ? `Model: ${provider.model} · Alat: ${response.toolCalls.join(", ")}`
+          : `Model: ${provider.model} · ${response.totalTokens} token`,
       category: "automation",
       engine: "Gemini",
       status: "ok",
@@ -201,8 +222,8 @@ export async function routeAssistantCommand(input: {
     const replyText =
       response.text ||
       (collector.pendingAction
-        ? `I prepared "${collector.pendingAction.actionLabel}" for your confirmation.`
-        : "Done.");
+        ? `Aku sudah menyiapkan "${collector.pendingAction.actionLabel}" untuk persetujuanmu.`
+        : "Selesai.");
 
     const jarvisMessage = await appendMessage({
       ownerId,
@@ -237,9 +258,9 @@ export async function routeAssistantCommand(input: {
     await db.insert(activityLogs).values({
       ownerId,
       title: rateLimited
-        ? "Gemini rate limit reached"
-        : "Gemini request unavailable",
-      detail: "Workspace CRUD remains active; no paid fallback triggered.",
+        ? "Batas laju Gemini tercapai"
+        : "Permintaan Gemini tidak tersedia",
+      detail: "CRUD ruang kerja tetap aktif; tidak ada fallback berbayar.",
       category: "error",
       engine: "Gemini",
       status: "warning",
@@ -247,8 +268,8 @@ export async function routeAssistantCommand(input: {
     });
 
     const fallbackText = rateLimited
-      ? "Gemini free-tier rate limit reached right now. Please wait a moment and retry, or continue using Projects, Tasks, and Memory directly."
-      : "Gemini is temporarily unavailable. Your workspace data is safe and all non-AI features continue working normally.";
+      ? "Batas laju paket gratis Gemini sedang tercapai. Tunggu sebentar lalu coba lagi, atau lanjutkan mengelola Proyek, Tugas, dan Ingatan secara langsung."
+      : "Gemini sedang tidak tersedia sementara. Data ruang kerjamu aman dan semua fitur non-AI tetap berjalan normal.";
 
     const jarvisMessage = await appendMessage({
       ownerId,

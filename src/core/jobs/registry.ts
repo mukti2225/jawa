@@ -29,9 +29,22 @@ import {
 import {
   cleanupExpiredNotifications,
   cleanupExpiredSubscriptions,
+  createNotification,
   processNotificationQueue,
   retryFailedNotifications,
 } from "@/core/notifications/engine";
+import {
+  executeNextGoalWorkItem,
+  generateDeterministicGoalReview,
+  getGoalsWorkspaceBundles,
+} from "@/core/goals/executor";
+import { evaluateScheduledPolicyEligibility } from "@/core/goals/types";
+import {
+  cleanupExpiredCollaborationStates,
+  executeCollaborationWorkflow,
+  getCollaborationWorkspaceData,
+} from "@/core/collaboration/orchestrator";
+import { goals } from "@/db/schema";
 
 export interface JobExecutionContext {
   ownerId: string;
@@ -575,6 +588,336 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
       return {
         status: "completed",
         summary: `Marked ${res.expiredCount} expired notification(s).`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "evaluate_active_goals",
+    name: "Evaluasi Tujuan Aktif",
+    description: "Mengevaluasi progres deterministik seluruh tujuan aktif.",
+    defaultIntervalMinutes: 120,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 230,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const res = await evaluateAllGoals(ctx.ownerId);
+      return {
+        status: "completed",
+        summary: `Mengevaluasi ${res.evaluatedCount} tujuan aktif secara deterministik.`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "dispatch_goal_tasks",
+    name: "Jalankan Pekerjaan Tujuan Terotorisasi",
+    description: "Menjalankan maksimal 1 work item tujuan yang memiliki izin scheduled_proactive valid.",
+    defaultIntervalMinutes: 240,
+    defaultEnabled: true,
+    timeoutMs: 25000,
+    maxRetries: 1,
+    priority: 240,
+    dependsOn: ["evaluate_active_goals"],
+    handler: async (ctx) => {
+      const [profile] = await db
+        .select()
+        .from(profiles)
+        .where(eq(profiles.id, ctx.ownerId))
+        .limit(1);
+      if (!profile) {
+        return { status: "skipped", summary: "Profil pemilik tidak ditemukan.", aiCallsUsed: 0 };
+      }
+
+      const bundles = await getGoalsWorkspaceBundles(ctx.ownerId);
+      const eligibleBundle = bundles.find(
+        (b) =>
+          b.policy &&
+          evaluateScheduledPolicyEligibility({
+            goalStatus: b.goal.status,
+            planApproved: b.goal.planApproved,
+            mode: b.policy.mode,
+            scheduledEnabled: b.policy.scheduledEnabled,
+            expiresAt: b.policy.expiresAt,
+            revokedAt: b.policy.revokedAt,
+            frequencyMinutes: b.policy.frequencyMinutes,
+            lastScheduledRunAt: b.policy.lastScheduledRunAt,
+            runsExecuted: b.policy.runsExecuted,
+            maxRunCount: b.policy.maxRunCount,
+            now: ctx.now,
+          }).eligible
+      );
+
+      if (!eligibleBundle) {
+        return {
+          status: "skipped",
+          summary: "Tidak ada tujuan terjadwal yang memenuhi syarat otorisasi.",
+          aiCallsUsed: 0,
+        };
+      }
+
+      const res = await executeNextGoalWorkItem({
+        profile,
+        goalId: eligibleBundle.goal.id,
+        trigger: "scheduled",
+      });
+
+      if (!res.ok) {
+        return { status: "skipped", summary: res.error, aiCallsUsed: 0 };
+      }
+
+      return {
+        status: "completed",
+        summary: `Work item "${res.workItemTitle}" selesai (progres ${res.goalProgressPercent}%).`,
+        aiCallsUsed: res.aiCallsUsed,
+      };
+    },
+  },
+  {
+    jobId: "resume_agent_execution",
+    name: "Lanjutkan Eksekusi Checkpoint",
+    description: "Memeriksa checkpoint tujuan yang dijeda dan siap dilanjutkan secara deterministik.",
+    defaultIntervalMinutes: 180,
+    defaultEnabled: true,
+    timeoutMs: 12000,
+    maxRetries: 1,
+    priority: 245,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const bundles = await getGoalsWorkspaceBundles(ctx.ownerId);
+      const pausedCount = bundles.filter((b) => b.checkpointsCount > 0 && b.goal.status === "active").length;
+      return {
+        status: "completed",
+        summary: `Memeriksa ${pausedCount} tujuan aktif yang memiliki checkpoint tersimpan.`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "evaluate_goal_deadlines",
+    name: "Evaluasi Tenggat Tujuan",
+    description: "Mengirim notifikasi bila tujuan aktif mendekati target waktu.",
+    defaultIntervalMinutes: 360,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 250,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const bundles = await getGoalsWorkspaceBundles(ctx.ownerId);
+      let alerted = 0;
+      for (const b of bundles) {
+        if (b.goal.status !== "active" || !b.goal.targetDate) continue;
+        const daysLeft = Math.ceil(
+          (b.goal.targetDate.getTime() - ctx.now.getTime()) / 86400_000
+        );
+        if (daysLeft <= 3) {
+          await createNotification({
+            ownerId: ctx.ownerId,
+            category: "task_deadline",
+            title: `Tenggat Tujuan Mendekat: ${b.goal.title}`,
+            message:
+              daysLeft < 0
+                ? `Tujuan "${b.goal.title}" melewati target waktu (${b.goal.progressPercent}%).`
+                : `Tujuan "${b.goal.title}" tersisa ${daysLeft} hari (${b.goal.progressPercent}%).`,
+            priority: "high",
+            sourceType: "goal",
+            sourceId: b.goal.id,
+            relatedUrl: "/recommendations",
+            deduplicationKey: `goal:deadline:${b.goal.id}:${ctx.now.toISOString().slice(0, 10)}`,
+          });
+          alerted++;
+        }
+      }
+      return {
+        status: "completed",
+        summary: `Mengevaluasi tenggat tujuan (${alerted} pengingat dibuat).`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "generate_goal_review",
+    name: "Ringkasan Evaluasi Tujuan",
+    description: "Menyusun ringkasan deterministik status tujuan aktif dan deliverable terbaru.",
+    defaultIntervalMinutes: 1440,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 260,
+    dependsOn: ["evaluate_active_goals"],
+    handler: async (ctx) => {
+      const rev = await generateDeterministicGoalReview(ctx.ownerId);
+      return {
+        status: "completed",
+        summary: `Evaluasi ${rev.activeCount} tujuan aktif selesai (0 panggilan AI).`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "resolve_completed_goals",
+    name: "Selesaikan Tujuan Terverifikasi",
+    description: "Memastikan tujuan dengan seluruh kriteria terpenuhi tercatat selesai.",
+    defaultIntervalMinutes: 360,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 270,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const bundles = await getGoalsWorkspaceBundles(ctx.ownerId);
+      let resolved = 0;
+      for (const b of bundles) {
+        if (
+          b.goal.status === "active" &&
+          b.goal.progressPercent >= 100 &&
+          b.milestones.length > 0 &&
+          b.milestones.every((m) => m.status === "completed") &&
+          b.deliverables.length > 0
+        ) {
+          await db
+            .update(goals)
+            .set({ status: "completed", completedAt: ctx.now, updatedAt: ctx.now })
+            .where(eq(goals.id, b.goal.id));
+          resolved++;
+        }
+      }
+      return {
+        status: "completed",
+        summary: `Memverifikasi ${resolved} tujuan selesai.`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "dispatch_collaboration_tasks",
+    name: "Jalankan Kolaborasi Tim Terotorisasi",
+    description: "Menjalankan workflow kolaborasi yang terikat tujuan berizin scheduled_proactive valid.",
+    defaultIntervalMinutes: 360,
+    defaultEnabled: true,
+    timeoutMs: 25000,
+    maxRetries: 1,
+    priority: 280,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const [profile] = await db
+        .select()
+        .from(profiles)
+        .where(eq(profiles.id, ctx.ownerId))
+        .limit(1);
+      if (!profile) {
+        return { status: "skipped", summary: "Profil pemilik tidak ditemukan.", aiCallsUsed: 0 };
+      }
+
+      const [workflows, goalBundles] = await Promise.all([
+        getCollaborationWorkspaceData(ctx.ownerId),
+        getGoalsWorkspaceBundles(ctx.ownerId),
+      ]);
+
+      const goalPolicyMap = new Map(goalBundles.map((b) => [b.goal.id, b]));
+      const eligible = workflows.find((w) => {
+        if (!w.workflow.planApproved || !w.workflow.goalId) return false;
+        if (w.workflow.status !== "draft" && w.workflow.status !== "paused") return false;
+        const gb = goalPolicyMap.get(w.workflow.goalId);
+        if (!gb?.policy) return false;
+        return evaluateScheduledPolicyEligibility({
+          goalStatus: gb.goal.status,
+          planApproved: gb.goal.planApproved,
+          mode: gb.policy.mode,
+          scheduledEnabled: gb.policy.scheduledEnabled,
+          expiresAt: gb.policy.expiresAt,
+          revokedAt: gb.policy.revokedAt,
+          frequencyMinutes: gb.policy.frequencyMinutes,
+          lastScheduledRunAt: gb.policy.lastScheduledRunAt,
+          runsExecuted: gb.policy.runsExecuted,
+          maxRunCount: gb.policy.maxRunCount,
+          now: ctx.now,
+        }).eligible;
+      });
+
+      if (!eligible) {
+        return {
+          status: "skipped",
+          summary: "Tidak ada workflow kolaborasi terjadwal yang memenuhi syarat otorisasi.",
+          aiCallsUsed: 0,
+        };
+      }
+
+      const res = await executeCollaborationWorkflow({
+        profile,
+        workflowId: eligible.workflow.id,
+        trigger: "scheduled",
+      });
+      if (!res.ok) {
+        return { status: "skipped", summary: res.error, aiCallsUsed: 0 };
+      }
+      return {
+        status: "completed",
+        summary: `Kolaborasi "${eligible.workflow.title}" selesai (${res.status}).`,
+        aiCallsUsed: res.aiCallsUsed,
+      };
+    },
+  },
+  {
+    jobId: "resume_collaboration_workflows",
+    name: "Pantau Workflow Kolaborasi Dijeda",
+    description: "Memeriksa workflow kolaborasi yang menunggu kelanjutan dari checkpoint.",
+    defaultIntervalMinutes: 360,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 285,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const workflows = await getCollaborationWorkspaceData(ctx.ownerId);
+      const paused = workflows.filter((w) => w.workflow.status === "paused").length;
+      return {
+        status: "completed",
+        summary: `Memeriksa ${paused} workflow kolaborasi berstatus dijeda.`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "evaluate_collaboration_results",
+    name: "Evaluasi Hasil Kolaborasi",
+    description: "Meringkas status kelengkapan dan konflik workflow kolaborasi secara deterministik.",
+    defaultIntervalMinutes: 720,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 290,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const workflows = await getCollaborationWorkspaceData(ctx.ownerId);
+      const completed = workflows.filter(
+        (w) => w.workflow.status === "completed" || w.workflow.status === "partially_completed"
+      ).length;
+      return {
+        status: "completed",
+        summary: `Mengevaluasi ${completed} hasil workflow kolaborasi (0 panggilan AI).`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "cleanup_expired_collaboration_states",
+    name: "Bersihkan Artefak Kolaborasi Kedaluwarsa",
+    description: "Menghapus artefak ruang kerja kolaborasi yang melewati batas retensi.",
+    defaultIntervalMinutes: 1440,
+    defaultEnabled: true,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 295,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const res = await cleanupExpiredCollaborationStates(ctx.ownerId);
+      return {
+        status: "completed",
+        summary: `Membersihkan ${res.deletedArtifacts} artefak kolaborasi kedaluwarsa.`,
         aiCallsUsed: 0,
       };
     },

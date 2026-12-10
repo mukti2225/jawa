@@ -98,15 +98,15 @@ type FilterValue =
   | "error";
 
 const FILTERS: { value: FilterValue; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "intelligence", label: "Intelligence" },
+  { value: "all", label: "Semua" },
+  { value: "intelligence", label: "Kecerdasan" },
   { value: "gmail", label: "Gmail" },
   { value: "drive", label: "Drive" },
   { value: "github", label: "GitHub" },
-  { value: "automation", label: "Automations" },
-  { value: "update", label: "Updates" },
-  { value: "alert", label: "Alerts" },
-  { value: "error", label: "Errors" },
+  { value: "automation", label: "Otomatisasi" },
+  { value: "update", label: "Pembaruan" },
+  { value: "alert", label: "Peringatan" },
+  { value: "error", label: "Galat" },
 ];
 
 export function ActivityView({
@@ -185,10 +185,10 @@ export function ActivityView({
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        meta={`${deterministicCount} deterministic · ${aiCount} AI-assisted · ${gmailMessages.length} Gmail · ${driveFiles.length} Drive · ${githubEvents.length} GitHub`}
-        badge="Neon Logs"
-        title="Activity"
-        description="Normalized external signals (Gmail metadata, Drive metadata, Calendar, GitHub) and system audit logs."
+        meta={`${deterministicCount} deterministik · ${aiCount} berbantuan AI · ${gmailMessages.length} Gmail · ${driveFiles.length} Drive · ${githubEvents.length} GitHub`}
+        badge="Log Neon"
+        title="Aktivitas"
+        description="Sinyal eksternal ternormalisasi (metadata Gmail, Drive, Calendar, GitHub) dan log audit sistem."
       />
 
       <div className="space-y-6">
@@ -213,15 +213,15 @@ export function ActivityView({
 
         {filter === "intelligence" && (
           <div className="space-y-8">
-            <section aria-label="Rule engine executions">
+            <section aria-label="Eksekusi mesin aturan">
               <SectionHeader
-                title="Rule Execution Runs"
+                title="Riwayat Eksekusi Aturan"
                 count={ruleExecutions.length}
               />
               {ruleExecutions.length === 0 ? (
                 <EmptyState
-                  title="No rule executions recorded"
-                  description="Run an intelligence check from Home or Settings to evaluate all deterministic rules."
+                  title="Belum ada eksekusi aturan"
+                  description="Jalankan pemeriksaan kecerdasan dari Beranda atau Pengaturan untuk mengevaluasi seluruh aturan deterministik."
                 />
               ) : (
                 <div className="divide-y divide-border border-y border-border">
@@ -232,13 +232,13 @@ export function ActivityView({
                     >
                       <div className="space-y-0.5">
                         <p className="text-sm font-medium text-foreground">
-                          {run.trigger} check · {run.rulesEvaluated} rules
-                          evaluated
+                          Pemeriksaan {run.trigger} · {run.rulesEvaluated} aturan
+                          dievaluasi
                         </p>
                         <p className="font-mono text-xs text-muted-foreground">
-                          {run.eventsObserved} observed · {run.insightsCreated}{" "}
-                          new · {run.insightsResolved} resolved ·{" "}
-                          {run.aiCallsUsed} AI calls · {run.durationMs}ms
+                          {run.eventsObserved} diamati · {run.insightsCreated}{" "}
+                          baru · {run.insightsResolved} selesai ·{" "}
+                          {run.aiCallsUsed} panggilan AI · {run.durationMs} md
                         </p>
                       </div>
                       <span className="font-mono text-xs text-muted-foreground">
@@ -250,15 +250,15 @@ export function ActivityView({
               )}
             </section>
 
-            <section aria-label="Observer snapshots">
+            <section aria-label="Snapshot pengamat">
               <SectionHeader
-                title="Observer Events"
+                title="Peristiwa Pengamat"
                 count={observerEvents.length}
               />
               {observerEvents.length === 0 ? (
                 <EmptyState
-                  title="No observer events yet"
-                  description="Normalized observations from tasks, projects, and integrations will appear here."
+                  title="Belum ada peristiwa pengamat"
+                  description="Pengamatan ternormalisasi dari tugas, proyek, dan integrasi akan muncul di sini."
                 />
               ) : (
                 <div className="divide-y divide-border border-y border-border">
@@ -299,25 +299,25 @@ export function ActivityView({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
                 filter === "gmail"
-                  ? "Search synced email subjects or senders..."
-                  : "Search synced Drive filenames..."
+                  ? "Cari subjek atau pengirim email tersinkron..."
+                  : "Cari nama berkas Drive tersinkron..."
               }
-              aria-label="Search synced metadata"
+              aria-label="Cari metadata tersinkron"
               className="min-h-11 bg-surface pl-10"
             />
           </div>
         )}
 
         {filter === "gmail" && (
-          <section aria-label="Synced Gmail metadata">
+          <section aria-label="Metadata Gmail tersinkron">
             <SectionHeader
-              title="Gmail Metadata"
+              title="Metadata Gmail"
               count={filteredEmails.length}
             />
             {filteredEmails.length === 0 ? (
               <EmptyState
-                title="No Gmail metadata synced"
-                description="Connect and sync Gmail in Settings to view unread and important email metadata."
+                title="Belum ada metadata Gmail tersinkron"
+                description="Hubungkan dan sinkronkan Gmail di Pengaturan untuk melihat metadata email belum dibaca dan penting."
               />
             ) : (
               <div className="divide-y divide-border border-y border-border">
@@ -330,12 +330,12 @@ export function ActivityView({
                       <div className="flex flex-wrap items-center gap-2">
                         {msg.isUnread && (
                           <span className="rounded-md border border-lavender/40 bg-lavender-soft px-2 py-0.5 font-mono text-[10px] text-foreground">
-                            UNREAD
+                            BELUM DIBACA
                           </span>
                         )}
                         {(msg.isImportant || msg.isStarred) && (
                           <span className="rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                            IMPORTANT
+                            PENTING
                           </span>
                         )}
                         <p className="text-sm font-medium text-foreground">
@@ -359,7 +359,7 @@ export function ActivityView({
                         href={msg.webUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Open ${msg.subject} in Gmail`}
+                        aria-label={`Buka ${msg.subject} di Gmail`}
                         className="text-muted-foreground hover:text-foreground"
                       >
                         <ExternalLink className="size-3.5" />
@@ -373,15 +373,15 @@ export function ActivityView({
         )}
 
         {filter === "drive" && (
-          <section aria-label="Synced Google Drive metadata">
+          <section aria-label="Metadata Google Drive tersinkron">
             <SectionHeader
-              title="Drive File Metadata"
+              title="Metadata Berkas Drive"
               count={filteredDrive.length}
             />
             {filteredDrive.length === 0 ? (
               <EmptyState
-                title="No Drive files synced"
-                description="Connect and sync Google Drive in Settings to index recent document metadata."
+                title="Belum ada berkas Drive tersinkron"
+                description="Hubungkan dan sinkronkan Google Drive di Pengaturan untuk mengindeks metadata dokumen terbaru."
               />
             ) : (
               <div className="divide-y divide-border border-y border-border">
@@ -405,10 +405,10 @@ export function ActivityView({
                         onChange={(e) =>
                           handleLinkProject(file.id, e.target.value)
                         }
-                        aria-label={`Link ${file.name} to project`}
+                        aria-label={`Tautkan ${file.name} ke proyek`}
                         className="min-h-10 rounded-lg border border-input bg-background px-2.5 font-mono text-xs text-foreground"
                       >
-                        <option value="">No project</option>
+                        <option value="">Tanpa proyek</option>
                         {projects.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -419,7 +419,7 @@ export function ActivityView({
                         href={file.webUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Open ${file.name} in Drive`}
+                        aria-label={`Buka ${file.name} di Drive`}
                         className="text-muted-foreground hover:text-foreground"
                       >
                         <ExternalLink className="size-3.5" />
@@ -434,9 +434,9 @@ export function ActivityView({
 
         {(filter === "github" || filter === "all") &&
           githubEvents.length > 0 && (
-            <section aria-label="Synced GitHub activity">
+            <section aria-label="Aktivitas GitHub tersinkron">
               <SectionHeader
-                title="Synced GitHub Events"
+                title="Aktivitas GitHub Tersinkron"
                 count={githubEvents.length}
               />
               <div className="divide-y divide-border border-y border-border">
@@ -467,7 +467,7 @@ export function ActivityView({
                           href={evt.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Open ${evt.title} on GitHub`}
+                          aria-label={`Buka ${evt.title} di GitHub`}
                           className="text-muted-foreground hover:text-foreground"
                         >
                           <ExternalLink className="size-3.5" />
@@ -481,9 +481,9 @@ export function ActivityView({
           )}
 
         {filter === "all" && calendarEvents.length > 0 && (
-          <section aria-label="Synced Calendar events">
+          <section aria-label="Agenda Calendar tersinkron">
             <SectionHeader
-              title="Upcoming Calendar Events"
+              title="Agenda Calendar Mendatang"
               count={calendarEvents.length}
             />
             <div className="divide-y divide-border border-y border-border">
@@ -510,23 +510,23 @@ export function ActivityView({
           </section>
         )}
 
-        <section aria-label="Activity events">
+        <section aria-label="Peristiwa aktivitas">
           <SectionHeader
             title={
               filter === "all"
-                ? "System & Workspace Logs"
-                : `${filter} logs`
+                ? "Log Sistem & Ruang Kerja"
+                : `Log ${FILTERS.find((f) => f.value === filter)?.label ?? filter}`
             }
             count={filteredLogs.length}
           />
           {filteredLogs.length === 0 ? (
             <EmptyState
               icon={ActivityIcon}
-              title="No matching events"
+              title="Tidak ada aktivitas yang cocok"
               description={
                 events.length === 0
-                  ? "Workspace actions will be logged here automatically."
-                  : "There are no recorded events in this category."
+                  ? "Tindakan di ruang kerja akan dicatat di sini secara otomatis."
+                  : "Belum ada aktivitas tercatat pada kategori ini."
               }
               action={
                 filter !== "all" ? (
@@ -536,7 +536,7 @@ export function ActivityView({
                     onClick={() => setFilter("all")}
                     className="min-h-11"
                   >
-                    Show all activity
+                    Tampilkan semua aktivitas
                   </Button>
                 ) : undefined
               }

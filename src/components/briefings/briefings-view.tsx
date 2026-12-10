@@ -18,11 +18,11 @@ import {
 import { cn } from "cn";
 
 const BRIEFING_SHORT_LABELS: Record<BriefingType, string> = {
-  morning_briefing: "Morning",
-  midday_check: "Midday",
-  progress_review: "Progress",
-  daily_recap: "Recap",
-  weekly_review: "Weekly",
+  morning_briefing: "Pagi",
+  midday_check: "Siang",
+  progress_review: "Progres",
+  daily_recap: "Harian",
+  weekly_review: "Mingguan",
 };
 
 export interface BriefingsHistoryItem {
@@ -72,32 +72,32 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
     }
     const spec = BRIEFING_SPEC_MAP.get(type);
     const modeLabel =
-      res.data.briefing.mode === "ai_assisted" ? "AI-assisted" : "Deterministic";
+      res.data.briefing.mode === "ai_assisted" ? "Berbantuan AI" : "Deterministik";
     setNotice(
       res.data.reusedCache
-        ? `Reused cached ${modeLabel} ${spec?.label ?? type}.`
-        : `Generated ${modeLabel} ${spec?.label ?? type}.`
+        ? `Menggunakan cache ${modeLabel}: ${spec?.label ?? type}.`
+        : `Berhasil membuat ${modeLabel}: ${spec?.label ?? type}.`
     );
   };
 
   return (
     <PageContainer size="wide" className="space-y-8">
       <PageHeader
-        meta={`Briefing Archive · ${timezone}`}
-        title="Daily Intelligence"
-        description="Deterministic and AI-assisted briefings persisted across your schedule."
+        meta={`Arsip Ringkasan · ${timezone}`}
+        title="Kecerdasan Harian"
+        description="Ringkasan deterministik dan berbantuan AI yang tersimpan sesuai jadwal."
         actions={
           <Link
             href="/"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             <ArrowLeft className="size-4 text-muted-foreground" />
-            <span>Back to Home</span>
+            <span>Kembali ke Beranda</span>
           </Link>
         }
       />
 
-      <section aria-label="Generate or filter briefings" className="space-y-3">
+      <section aria-label="Buat atau filter ringkasan" className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -109,7 +109,7 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
                 : "border-border bg-surface text-muted-foreground hover:bg-accent hover:text-foreground"
             )}
           >
-            All ({briefings.length})
+            Semua ({briefings.length})
           </button>
           {BRIEFING_SPECS.map((spec) => {
             const count = briefings.filter(
@@ -136,7 +136,7 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
 
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-3.5">
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Run now:
+            Jalankan sekarang:
           </span>
           {BRIEFING_SPECS.map((spec) => {
             const isBusy = generatingType === spec.type;
@@ -153,7 +153,7 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
                 <RefreshCw
                   className={cn("size-3.5", isBusy && "animate-spin")}
                 />
-                <span>{isBusy ? "Running..." : BRIEFING_SHORT_LABELS[spec.type]}</span>
+                <span>{isBusy ? "Memproses..." : BRIEFING_SHORT_LABELS[spec.type]}</span>
               </Button>
             );
           })}
@@ -166,8 +166,8 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
 
       {filteredBriefings.length === 0 ? (
         <EmptyState
-          title="No briefings generated yet"
-          description="Use any of the Run now buttons above to generate a deterministic or AI-assisted briefing from your live workspace data."
+          title="Belum ada ringkasan"
+          description="Gunakan tombol Jalankan sekarang di atas untuk membuat ringkasan deterministik atau berbantuan AI dari data ruang kerjamu."
         />
       ) : (
         <div className="space-y-4">
@@ -194,8 +194,8 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
                       )}
                     >
                       {item.mode === "ai_assisted"
-                        ? "AI-Assisted"
-                        : "Deterministic"}
+                        ? "Berbantuan AI"
+                        : "Deterministik"}
                     </span>
                     <span className="font-mono text-[11px] text-muted-foreground">
                       {item.reportingPeriod} · {item.status}
@@ -213,7 +213,7 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
                 {item.aiSummary && (
                   <div className="mt-3 rounded-lg border border-lavender/30 bg-lavender/5 p-3.5">
                     <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-lavender">
-                      AI-Assisted Summary (Gemini · {item.aiCallsUsed} call)
+                      Ringkasan Berbantuan AI (Gemini · {item.aiCallsUsed} panggilan)
                     </p>
                     <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/95">
                       {item.aiSummary}
@@ -246,7 +246,7 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
                               : "border-border bg-background text-muted-foreground"
                           )}
                         >
-                          {info.provider}: {info.stale ? "stale" : "fresh"}
+                          {info.provider}: {info.stale ? "perlu sinkron" : "segar"}
                         </span>
                       ))}
                     </div>

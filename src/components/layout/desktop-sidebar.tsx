@@ -44,7 +44,7 @@ export function DesktopSidebar({
 
   return (
     <aside
-      aria-label="Primary navigation"
+      aria-label="Navigasi utama"
       className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar lg:w-64"
     >
       {/* Brand header */}
@@ -72,10 +72,10 @@ export function DesktopSidebar({
         >
           <span className="flex items-center gap-2">
             <Plus className="size-4 text-lavender" />
-            Quick capture
+            Catat Cepat
           </span>
           <span className="font-mono text-[11px] text-muted-foreground">
-            Save
+            Simpan
           </span>
         </Button>
       </div>
@@ -132,7 +132,7 @@ export function DesktopSidebar({
               size="icon"
               disabled={signingOut}
               onClick={handleSignOut}
-              aria-label="Sign out"
+              aria-label="Keluar"
               className="min-h-11 min-w-11 shrink-0 text-muted-foreground hover:text-foreground"
             >
               <LogOut className="size-4" />

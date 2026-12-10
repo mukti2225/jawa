@@ -604,7 +604,7 @@ export function HomeView({
           {/* Recommended for You & Suggested Next Actions */}
           <section aria-labelledby="recommended-heading">
             <SectionHeader
-              title="Recommended for You"
+              title="Rekomendasi untuk Kamu"
               count={recommendations.length}
               action={
                 <div className="flex items-center gap-2">
@@ -612,7 +612,7 @@ export function HomeView({
                     href="/recommendations"
                     className="inline-flex min-h-9 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    Goals &amp; History
+                    Tujuan &amp; Riwayat
                   </Link>
                   <Button
                     type="button"
@@ -628,7 +628,7 @@ export function HomeView({
                         analyzingProactive && "animate-spin"
                       )}
                     />
-                    <span>{analyzingProactive ? "Analyzing..." : "Analyze"}</span>
+                    <span>{analyzingProactive ? "Menganalisis..." : "Analisis"}</span>
                   </Button>
                 </div>
               }
@@ -643,13 +643,13 @@ export function HomeView({
               <div className="mb-4 rounded-xl border border-border bg-surface p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                    Active Goals
+                    Tujuan Aktif
                   </span>
                   <Link
                     href="/recommendations"
                     className="font-mono text-[11px] text-lavender hover:underline"
                   >
-                    Manage
+                    Kelola
                   </Link>
                 </div>
                 <div className="space-y-2.5">
@@ -678,7 +678,7 @@ export function HomeView({
             {pendingProposals.length > 0 && (
               <div className="mb-4 space-y-2 rounded-xl border border-lavender/30 bg-lavender/5 p-4">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-lavender">
-                  Suggested Next Actions (Confirmation Required)
+                  Usulan Aksi Berikutnya (Perlu Konfirmasi)
                 </p>
                 <div className="divide-y divide-border/70">
                   {pendingProposals.slice(0, 3).map((proposal) => (
@@ -704,7 +704,7 @@ export function HomeView({
                           }
                           className="min-h-10 text-xs"
                         >
-                          Confirm
+                          Setujui
                         </Button>
                         <Button
                           type="button"
@@ -716,7 +716,7 @@ export function HomeView({
                           }
                           className="min-h-10 text-xs"
                         >
-                          Dismiss
+                          Tolak
                         </Button>
                       </div>
                     </div>
@@ -727,8 +727,8 @@ export function HomeView({
 
             {recommendations.length === 0 ? (
               <EmptyState
-                title="No active recommendations"
-                description="Click Analyze to evaluate workspace patterns, goal progress, and context connections."
+                title="Belum ada rekomendasi aktif"
+                description="Klik Analisis untuk mengevaluasi pola kerja, progres tujuan, dan koneksi konteks."
               />
             ) : (
               <div className="divide-y divide-border rounded-xl border border-border bg-surface">
@@ -745,11 +745,11 @@ export function HomeView({
                           )}
                         >
                           {rec.generationMethod === "ai_assisted"
-                            ? "AI-Assisted"
-                            : "Deterministic"}
+                            ? "Berbantuan AI"
+                            : "Deterministik"}
                         </span>
                         <span className="font-mono text-[11px] text-muted-foreground">
-                          {rec.category.replace(/_/g, " ")} · rank {rec.rankScore}
+                          {rec.category.replace(/_/g, " ")} · skor {rec.rankScore}
                         </span>
                       </div>
                       <span className="font-mono text-[11px] text-muted-foreground">
@@ -772,7 +772,7 @@ export function HomeView({
                     {rec.supportingEvidence.facts.length > 0 && (
                       <ul className="space-y-0.5 border-l-2 border-border pl-3 text-[11px] text-muted-foreground">
                         {rec.supportingEvidence.facts.slice(0, 2).map((fact, idx) => (
-                          <li key={idx}>Fact: {fact}</li>
+                          <li key={idx}>Fakta: {fact}</li>
                         ))}
                       </ul>
                     )}
@@ -789,7 +789,7 @@ export function HomeView({
                           }
                           className="min-h-9 text-xs"
                         >
-                          Accept
+                          Terima
                         </Button>
                         <Button
                           type="button"
@@ -801,7 +801,7 @@ export function HomeView({
                           }
                           className="min-h-9 text-xs"
                         >
-                          Snooze 24h
+                          Tunda 24j
                         </Button>
                         <Button
                           type="button"
@@ -813,7 +813,7 @@ export function HomeView({
                           }
                           className="min-h-9 text-xs"
                         >
-                          Dismiss
+                          Abaikan
                         </Button>
                       </div>
                       <div className="flex items-center gap-1">
@@ -827,7 +827,7 @@ export function HomeView({
                           }
                           className="min-h-9 px-2 text-xs text-muted-foreground"
                         >
-                          Useful
+                          Bermanfaat
                         </Button>
                         <Button
                           type="button"
@@ -839,7 +839,7 @@ export function HomeView({
                           }
                           className="min-h-9 px-2 text-xs text-muted-foreground"
                         >
-                          Not useful
+                          Kurang tepat
                         </Button>
                       </div>
                     </div>
@@ -852,13 +852,13 @@ export function HomeView({
           {/* Items that need attention (Real Intelligence Insights + Fallback Attention) */}
           <section aria-labelledby="attention-heading">
             <SectionHeader
-              title="Needs Attention"
+              title="Perlu Perhatian"
               count={insights.length > 0 ? insights.length : attentionItems.length}
               action={
                 <div className="flex items-center gap-2">
                   {lastCheckAt && (
                     <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-                      Checked {lastCheckAt}
+                      Diperiksa {lastCheckAt}
                     </span>
                   )}
                   <Button
@@ -875,7 +875,7 @@ export function HomeView({
                         checkingRules && "animate-spin"
                       )}
                     />
-                    <span>{checkingRules ? "Checking..." : "Run check"}</span>
+                    <span>{checkingRules ? "Memeriksa..." : "Periksa"}</span>
                   </Button>
                 </div>
               }
@@ -887,8 +887,8 @@ export function HomeView({
             )}
             {insights.length === 0 && attentionItems.length === 0 ? (
               <EmptyState
-                title="Nothing urgent right now"
-                description="Run a deterministic intelligence check or add tasks with deadlines to surface proactive insights."
+                title="Tidak ada hal mendesak saat ini"
+                description="Jalankan pemeriksaan kecerdasan deterministik atau tambahkan tugas bertenggat untuk memunculkan sinyal proaktif."
               />
             ) : insights.length > 0 ? (
               <div
@@ -919,7 +919,7 @@ export function HomeView({
                           </span>
                           {insight.status === "new" && (
                             <span className="rounded bg-lavender-soft px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-                              NEW
+                              BARU
                             </span>
                           )}
                         </div>
@@ -947,7 +947,7 @@ export function HomeView({
                             }
                             className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-accent"
                           >
-                            <span>Open</span>
+                            <span>Buka</span>
                             <ExternalLink className="size-3" />
                           </Link>
                         )}
@@ -963,7 +963,7 @@ export function HomeView({
                             className="min-h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
                           >
                             <Check className="mr-1 size-3" />
-                            Read
+                            Dibaca
                           </Button>
                         )}
                         <Button
@@ -977,7 +977,7 @@ export function HomeView({
                           className="min-h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
                         >
                           <Clock className="mr-1 size-3" />
-                          Snooze 4h
+                          Tunda 4j
                         </Button>
                         <Button
                           type="button"
@@ -990,7 +990,7 @@ export function HomeView({
                           className="min-h-9 px-2 text-xs text-muted-foreground hover:text-destructive"
                         >
                           <X className="mr-1 size-3" />
-                          Dismiss
+                          Abaikan
                         </Button>
                       </div>
                     </div>
@@ -1056,7 +1056,7 @@ export function HomeView({
           {/* Suggested priorities */}
           <section aria-labelledby="priorities-heading">
             <SectionHeader
-              title="Priorities & Open Tasks"
+              title="Prioritas & Tugas Terbuka"
               count={`${priorityTasks.filter((p) => p.completed).length}/${priorityTasks.length}`}
             />
             {taskError && (
@@ -1066,14 +1066,14 @@ export function HomeView({
             )}
             {priorityTasks.length === 0 ? (
               <EmptyState
-                title="No tasks yet"
-                description="Use Quick Capture or open Projects to add your first task."
+                title="Belum ada tugas"
+                description="Gunakan Catat Cepat atau buka Proyek untuk menambahkan tugas pertamamu."
                 action={
                   <Link
                     href="/projects"
                     className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-foreground hover:bg-accent"
                   >
-                    Go to Projects
+                    Buka Proyek
                   </Link>
                 }
               />
@@ -1113,8 +1113,8 @@ export function HomeView({
                         {item.title}
                       </p>
                       <p className="font-mono text-[11px] text-muted-foreground">
-                        {item.projectName ?? "Personal Task"} · {item.dueLabel}
-                        {item.isPriority ? " · Priority" : ""}
+                        {item.projectName ?? "Tugas Personal"} · {item.dueLabel}
+                        {item.isPriority ? " · Prioritas" : ""}
                       </p>
                     </div>
                   </button>
@@ -1128,7 +1128,7 @@ export function HomeView({
         <div className="min-w-0 space-y-10">
           <section aria-labelledby="capture-heading">
             <SectionHeader
-              title="Quick Capture"
+              title="Catat Cepat"
               action={
                 <div className="flex gap-1">
                   {(["note", "task"] as const).map((kind) => (
@@ -1137,13 +1137,13 @@ export function HomeView({
                       type="button"
                       onClick={() => setCaptureKind(kind)}
                       className={cn(
-                        "rounded-md px-2 py-0.5 font-mono text-[11px] capitalize transition-colors",
+                        "rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors",
                         captureKind === kind
                           ? "bg-lavender-soft text-foreground"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      {kind}
+                      {kind === "task" ? "Tugas" : "Catatan"}
                     </button>
                   ))}
                 </div>
@@ -1155,7 +1155,7 @@ export function HomeView({
               className="space-y-3 rounded-xl border border-border bg-surface p-4"
             >
               <label htmlFor="home-quick-capture" className="sr-only">
-                Capture a note or task
+                Simpan catatan atau tugas
               </label>
               <div className="flex gap-2">
                 <Input
@@ -1164,8 +1164,8 @@ export function HomeView({
                   onChange={(e) => setCaptureText(e.target.value)}
                   placeholder={
                     captureKind === "task"
-                      ? "Add a priority task..."
-                      : "Jot a note or idea..."
+                      ? "Tambah tugas prioritas..."
+                      : "Tulis catatan atau ide singkat..."
                   }
                   className="min-h-11 flex-1 bg-background"
                 />
@@ -1175,7 +1175,7 @@ export function HomeView({
                   className="min-h-11 shrink-0 gap-1.5 px-3.5"
                 >
                   <Plus className="size-4" />
-                  <span>{capturePending ? "..." : "Add"}</span>
+                  <span>{capturePending ? "..." : "Tambah"}</span>
                 </Button>
               </div>
 
@@ -1194,19 +1194,19 @@ export function HomeView({
               )}
 
               <div className="flex items-center justify-between pt-0.5 text-xs text-muted-foreground">
-                <span>Deterministic capture · 0 AI calls</span>
+                <span>Simpan deterministik · 0 panggilan AI</span>
                 <Link
                   href="/memory"
                   className="font-medium text-foreground underline-offset-4 hover:underline"
                 >
-                  Open Memory
+                  Buka Ingatan
                 </Link>
               </div>
             </form>
           </section>
 
           <section aria-labelledby="jarvis-shortcut-heading">
-            <SectionHeader title="Jawir Command" />
+            <SectionHeader title="Perintah JAWIR" />
             <Link
               id="jarvis-shortcut-heading"
               href="/assistant"
@@ -1214,10 +1214,10 @@ export function HomeView({
             >
               <div className="min-w-0 space-y-0.5">
                 <p className="text-sm font-medium text-foreground">
-                  Open Jawir command view
+                  Buka ruang perintah JAWIR
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  Gemini assistant · contextual commands &amp; confirmations
+                  Asisten Gemini · perintah kontekstual &amp; persetujuan aksi
                 </p>
               </div>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lavender" />
@@ -1226,14 +1226,14 @@ export function HomeView({
 
           <section aria-labelledby="google-signals-heading">
             <SectionHeader
-              title="Gmail & Drive Signals"
-              count={`${unreadEmailCount} unread`}
+              title="Sinyal Gmail & Drive"
+              count={`${unreadEmailCount} belum dibaca`}
               action={
                 <Link
                   href="/settings"
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <span>Manage</span>
+                  <span>Kelola</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
               }
@@ -1243,8 +1243,8 @@ export function HomeView({
             recentCalendarEvents.length === 0 ? (
               <EmptyState
                 icon={Mail}
-                title="No Google Workspace signals synced"
-                description="Connect Google Calendar, Gmail, or Drive in Settings to surface important signals here."
+                title="Belum ada sinyal Google Workspace"
+                description="Hubungkan Google Calendar, Gmail, atau Drive di Pengaturan untuk menampilkan sinyal penting di sini."
               />
             ) : (
               <div
@@ -1289,8 +1289,8 @@ export function HomeView({
                         <span className="truncate">{msg.subject}</span>
                       </p>
                       <p className="truncate font-mono text-[11px] text-muted-foreground">
-                        {msg.sender} · {msg.isUnread ? "Unread" : "Read"}
-                        {msg.isImportant ? " · Important" : ""} · {msg.timestamp}
+                        {msg.sender} · {msg.isUnread ? "Belum dibaca" : "Dibaca"}
+                        {msg.isImportant ? " · Penting" : ""} · {msg.timestamp}
                       </p>
                     </button>
                     <a
@@ -1333,14 +1333,14 @@ export function HomeView({
 
           <section aria-labelledby="github-activity-heading">
             <SectionHeader
-              title="GitHub Activity"
+              title="Aktivitas GitHub"
               count={recentGitHubEvents.length}
               action={
                 <Link
                   href="/settings"
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <span>Sync</span>
+                  <span>Sinkronkan</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
               }
@@ -1348,8 +1348,8 @@ export function HomeView({
             {recentGitHubEvents.length === 0 ? (
               <EmptyState
                 icon={GitBranch}
-                title="No GitHub activity synced"
-                description="Verify and sync your repositories in Settings to see recent commits, issues, and PRs."
+                title="Belum ada aktivitas GitHub"
+                description="Verifikasi dan sinkronkan repositorimu di Pengaturan untuk melihat commit, issue, dan PR terbaru."
               />
             ) : (
               <div
@@ -1385,21 +1385,21 @@ export function HomeView({
 
           <section aria-labelledby="recent-activity-heading">
             <SectionHeader
-              title="Recent Activity"
+              title="Aktivitas Terbaru"
               action={
                 <Link
                   href="/activity"
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <span>View all</span>
+                  <span>Lihat semua</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
               }
             />
             {recentActivities.length === 0 ? (
               <EmptyState
-                title="No activity yet"
-                description="Actions you take across Projects, Memory, and Settings appear here."
+                title="Belum ada aktivitas"
+                description="Tindakan yang kamu lakukan di Proyek, Ingatan, dan Pengaturan akan muncul di sini."
               />
             ) : (
               <div
@@ -1425,13 +1425,13 @@ export function HomeView({
           <DialogHeader>
             <DialogTitle>{emailDetail?.subject}</DialogTitle>
             <DialogDescription>
-              {emailDetail?.sender} · Metadata preview (no attachments downloaded)
+              {emailDetail?.sender} · Pratinjau metadata (lampiran tidak diunduh)
             </DialogDescription>
           </DialogHeader>
           {emailDetail && (
             <div className="space-y-4 text-sm">
               <p className="leading-relaxed text-muted-foreground">
-                {emailDetail.snippet || "No preview snippet available."}
+                {emailDetail.snippet || "Cuplikan pratinjau tidak tersedia."}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {emailDetail.labels.map((label) => (
@@ -1450,7 +1450,7 @@ export function HomeView({
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface-subtle px-3.5 text-sm font-medium text-foreground hover:bg-accent"
               >
                 <ExternalLink className="size-4" />
-                <span>Open in Gmail</span>
+                <span>Buka di Gmail</span>
               </a>
             </div>
           )}

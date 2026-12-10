@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aiUsage, type AiUsageRow } from "@/db/schema";
+import { getGeminiProviderResetWindow } from "@/core/ai/budget-pure";
 
 export interface DailyQuotaStatus {
   usedToday: number;
@@ -8,35 +9,18 @@ export interface DailyQuotaStatus {
   remaining: number;
   exhausted: boolean;
   tokensToday: number;
-}
-
-function getStartOfDayUtc(timeZone = "Asia/Jakarta"): Date {
-  // Compute current local date in target timezone, then map 00:00:00 back to UTC
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone,
-  }).formatToParts(now);
-
-  const year = parts.find((p) => p.type === "year")?.value ?? "2026";
-  const month = parts.find((p) => p.type === "month")?.value ?? "01";
-  const day = parts.find((p) => p.type === "day")?.value ?? "01";
-
-  // Asia/Jakarta is UTC+7; use timezone offset check when possible
-  if (timeZone === "Asia/Jakarta") {
-    return new Date(`${year}-${month}-${day}T00:00:00+07:00`);
-  }
-  return new Date(`${year}-${month}-${day}T00:00:00Z`);
+  pacificResetDateKey: string;
 }
 
 export async function getDailyAiUsage(
   ownerId: string,
-  timezone: string,
+  _timezone: string,
   dailyLimit: number
 ): Promise<DailyQuotaStatus> {
-  const startOfDay = getStartOfDayUtc(timezone);
+  // Align daily reset with Gemini API's Pacific Time (America/Los_Angeles) reset window
+  const { windowStartUtc, pacificDateKey } = getGeminiProviderResetWindow(
+    new Date()
+  );
 
   const [row] = await db
     .select({
@@ -48,7 +32,7 @@ export async function getDailyAiUsage(
       and(
         eq(aiUsage.ownerId, ownerId),
         eq(aiUsage.status, "ok"),
-        gte(aiUsage.createdAt, startOfDay)
+        gte(aiUsage.createdAt, windowStartUtc)
       )
     );
 
@@ -62,6 +46,7 @@ export async function getDailyAiUsage(
     remaining,
     exhausted: usedToday >= dailyLimit,
     tokensToday,
+    pacificResetDateKey: pacificDateKey,
   };
 }
 
@@ -70,6 +55,8 @@ export async function recordAiUsage(input: {
   provider: string;
   model: string;
   route?: string;
+  agentId?: string | null;
+  executionMode?: "manual" | "scheduled" | "collaboration";
   inputTokens?: number;
   outputTokens?: number;
   totalTokens?: number;
@@ -82,6 +69,8 @@ export async function recordAiUsage(input: {
     provider: input.provider,
     model: input.model,
     route: input.route ?? "assistant",
+    agentId: input.agentId ?? null,
+    executionMode: input.executionMode ?? "manual",
     inputTokens: input.inputTokens ?? 0,
     outputTokens: input.outputTokens ?? 0,
     totalTokens: input.totalTokens ?? 0,

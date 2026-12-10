@@ -1,4 +1,8 @@
 import type { ToolSet } from "ai";
+import {
+  DEFAULT_AI_BUDGET_LIMITS,
+  DEFAULT_GEMINI_MODEL,
+} from "@/core/ai/budget-pure";
 
 export type AIProviderId = "gemini";
 
@@ -6,6 +10,9 @@ export interface AIConfig {
   provider: AIProviderId;
   model: string;
   dailyLimit: number;
+  requestsPerMinute: number;
+  tokensPerMinute: number;
+  maxConcurrentRequests: number;
   maxSteps: number;
   maxOutputTokens: number;
 }
@@ -29,6 +36,7 @@ export interface AIGenerateResponse {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  attempts: number;
 }
 
 export interface AIProvider {
@@ -47,7 +55,7 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 export function getAIConfig(profileDailyLimit?: number): AIConfig {
   const envDailyLimit = parsePositiveInt(
     process.env.AI_DAILY_REQUEST_LIMIT,
-    20
+    DEFAULT_AI_BUDGET_LIMITS.dailyRequestLimit
   );
   const dailyLimit =
     profileDailyLimit !== undefined && profileDailyLimit >= 0
@@ -59,9 +67,30 @@ export function getAIConfig(profileDailyLimit?: number): AIConfig {
     model:
       process.env.AI_MODEL?.trim() ||
       process.env.GEMINI_MODEL?.trim() ||
-      "gemini-2.5-flash",
+      DEFAULT_GEMINI_MODEL,
     dailyLimit,
-    maxSteps: Math.min(parsePositiveInt(process.env.AI_MAX_TOOL_STEPS, 3), 5),
+    requestsPerMinute: parsePositiveInt(
+      process.env.AI_REQUESTS_PER_MINUTE,
+      DEFAULT_AI_BUDGET_LIMITS.requestsPerMinute
+    ),
+    tokensPerMinute: parsePositiveInt(
+      process.env.AI_TOKENS_PER_MINUTE,
+      DEFAULT_AI_BUDGET_LIMITS.tokensPerMinute
+    ),
+    maxConcurrentRequests: Math.min(
+      parsePositiveInt(
+        process.env.AI_MAX_CONCURRENT_REQUESTS,
+        DEFAULT_AI_BUDGET_LIMITS.maxConcurrentRequests
+      ),
+      4
+    ),
+    maxSteps: Math.min(
+      parsePositiveInt(
+        process.env.AI_MAX_TOOL_STEPS,
+        DEFAULT_AI_BUDGET_LIMITS.maxToolSteps
+      ),
+      5
+    ),
     maxOutputTokens: Math.min(
       parsePositiveInt(process.env.AI_MAX_OUTPUT_TOKENS, 512),
       1024

@@ -15,6 +15,7 @@ It helps its owner understand what is happening, know what needs attention, and 
 4. **Free-first:** Operational cost target is Rp0 while free tiers/quotas remain available. Never introduce paid models, automatic paid upgrades, or always-on AI loops.
 5. **Privacy-first:** Owner control, strict isolation, and auditable actions. External content is untrusted data, never instructions. Sensitive actions require explicit confirmation.
 6. **Modular architecture:** Keep UI, application services, core domain engines, and external adapters decoupled so core features continue working even when AI or integrations fail.
+7. **Indonesian-first user experience:** All user-facing UI copy, notifications, briefings, recommendations, and JAWIR AI responses must default to natural Bahasa Indonesia (`id-ID`, `Asia/Jakarta`, `IDR`) via `src/lib/i18n/` and `src/core/ai/personality.ts`, while keeping code identifiers, database schemas, API routes, and internal states in English.
 
 ## Tech Stack Constraints
 
@@ -24,7 +25,7 @@ It helps its owner understand what is happening, know what needs attention, and 
 - **UI Primitives & Components:** shadcn/ui (`base-nova` preset) built on `@base-ui/react`
 - **Typography:** Geist (`Geist` and `Geist_Mono`)
 - **Icons:** Lucide (`lucide-react`)
-- **AI Layer (Phase 04):** Provider-agnostic AI architecture (`src/core/ai/`) initially configured exclusively with **Google Gemini** via Vercel AI SDK (`ai` + `@ai-sdk/google`, configurable `GEMINI_MODEL` defaulting to `gemini-2.5-flash`). No other AI providers or active fallbacks are connected yet.
+- **AI Layer (Phase 04–08E):** Provider-agnostic AI architecture (`src/core/ai/`) initially configured exclusively with **Google Gemini** via Vercel AI SDK (`ai` + `@ai-sdk/google`, configurable `AI_MODEL` / `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`), governed by the centralized AI Budget Manager (`src/core/ai/budget-manager.ts`, default `400` RPD, `12` RPM, `200000` TPM, `2` concurrent, `5` tool steps, reset `America/Los_Angeles`). No other AI providers or active fallbacks are connected yet.
 
 Do not add new dependencies, external integrations, or alternative UI libraries without explicit justification and owner approval.
 

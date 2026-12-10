@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "JAWIR",
-  description: "Your life, connected. Single-user Personal Intelligence System.",
+  description: "Hidupmu, terhubung. Sistem Kecerdasan Personal untuk pemilik tunggal.",
   applicationName: "JAWIR",
   appleWebApp: {
     capable: true,
@@ -86,7 +86,7 @@ async function AuthenticatedShell({
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="id"
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >

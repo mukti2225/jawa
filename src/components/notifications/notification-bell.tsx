@@ -22,8 +22,8 @@ export function NotificationBell({
       href="/notifications"
       aria-label={
         unreadCount > 0
-          ? `Notifications (${unreadCount} unread)`
-          : "Notifications"
+          ? `Notifikasi (${unreadCount} belum dibaca)`
+          : "Notifikasi"
       }
       aria-current={isActive ? "page" : undefined}
       className={cn(
@@ -40,7 +40,7 @@ export function NotificationBell({
           isActive || unreadCount > 0 ? "text-lavender" : "text-muted-foreground"
         )}
       />
-      {!compact && <span>Inbox</span>}
+      {!compact && <span>Kotak Masuk</span>}
       {unreadCount > 0 && (
         <span
           className={cn(

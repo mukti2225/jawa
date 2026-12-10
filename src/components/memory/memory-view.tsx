@@ -102,7 +102,7 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
     setNewProjectId("");
     setNewSensitive(false);
     setComposerOpen(false);
-    setFeedback({ type: "ok", message: "Memory saved to Neon PostgreSQL." });
+    setFeedback({ type: "ok", message: "Ingatan berhasil disimpan ke Neon PostgreSQL." });
   };
 
   const handleToggleSensitive = async (memoryId: string) => {
@@ -116,8 +116,8 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
       setFeedback({
         type: "ok",
         message: result.data.isSensitive
-          ? "Marked sensitive (excluded from AI)."
-          : "Unmarked sensitive.",
+          ? "Ditandai sensitif (dikecualikan dari AI)."
+          : "Tanda sensitif dihapus.",
       });
     }
   };
@@ -130,17 +130,17 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
     if (!result.ok) {
       setFeedback({ type: "error", message: result.error });
     } else {
-      setFeedback({ type: "ok", message: "Memory deleted." });
+      setFeedback({ type: "ok", message: "Ingatan dihapus." });
     }
   };
 
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        meta={`${memories.length} items · Keyword search`}
-        badge="Neon Connected"
-        title="Memory"
-        description="Personal notes, ideas, and project context with source provenance and timestamps."
+        meta={`${memories.length} entri · Pencarian kata kunci`}
+        badge="Neon Terhubung"
+        title="Ingatan"
+        description="Catatan personal, ide, dan konteks proyek lengkap dengan sumber dan waktu."
         actions={
           <Button
             type="button"
@@ -151,12 +151,12 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
             {composerOpen ? (
               <>
                 <X className="size-4" />
-                Close
+                Tutup
               </>
             ) : (
               <>
                 <Plus className="size-4" />
-                New note
+                Catatan Baru
               </>
             )}
           </Button>
@@ -183,20 +183,20 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
           className="space-y-3 rounded-xl border border-border bg-surface p-4 sm:p-5"
         >
           <p className="font-mono text-[11px] text-muted-foreground">
-            New note · Persisted to Neon PostgreSQL
+            Catatan baru · Tersimpan di Neon PostgreSQL
           </p>
           <Input
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="Short title"
-            aria-label="Note title"
+            placeholder="Judul singkat"
+            aria-label="Judul catatan"
             className="min-h-11 bg-background"
           />
           <textarea
             value={newContent}
             onChange={(e) => setNewContent(e.target.value)}
-            placeholder="Write a note, decision, or idea..."
-            aria-label="Note content"
+            placeholder="Tulis catatan, keputusan, atau ide..."
+            aria-label="Isi catatan"
             rows={3}
             className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           />
@@ -204,17 +204,17 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
             <Input
               value={newTags}
               onChange={(e) => setNewTags(e.target.value)}
-              placeholder="Tags (comma separated, e.g. rls, architecture)"
-              aria-label="Tags"
+              placeholder="Tag (pisahkan koma, cth. rls, arsitektur)"
+              aria-label="Tag"
               className="min-h-11 bg-background"
             />
             <select
               value={newProjectId}
               onChange={(e) => setNewProjectId(e.target.value)}
-              aria-label="Link to project"
+              aria-label="Tautkan ke proyek"
               className="min-h-11 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <option value="">No project linked</option>
+              <option value="">Tanpa proyek tertaut</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -230,7 +230,7 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
               className="size-4 accent-lavender"
             />
             <span>
-              Mark as sensitive (exclude from external Gemini AI processing)
+              Tandai sebagai sensitif (dikecualikan dari pemrosesan Gemini AI)
             </span>
           </label>
           <div className="flex justify-end gap-2">
@@ -240,14 +240,14 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
               onClick={() => setComposerOpen(false)}
               className="min-h-11"
             >
-              Cancel
+              Batalkan
             </Button>
             <Button
               type="submit"
               disabled={pending || !newTitle.trim() || !newContent.trim()}
               className="min-h-11 px-4"
             >
-              {pending ? "Saving..." : "Save note"}
+              {pending ? "Menyimpan..." : "Simpan catatan"}
             </Button>
           </div>
         </form>
@@ -264,8 +264,8 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search notes, ideas, or tags..."
-            aria-label="Search memory"
+            placeholder="Cari catatan, ide, atau tag..."
+            aria-label="Cari ingatan"
             className="min-h-11 bg-surface pl-10"
           />
         </div>
@@ -306,20 +306,20 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
       </div>
 
       {/* Memory entries */}
-      <section aria-label="Memory entries">
+      <section aria-label="Daftar ingatan">
         <SectionHeader
-          title={selectedTag ? `Tagged #${selectedTag}` : "Saved Context"}
+          title={selectedTag ? `Tag #${selectedTag}` : "Konteks Tersimpan"}
           count={filtered.length}
         />
 
         {filtered.length === 0 ? (
           <EmptyState
             icon={Bookmark}
-            title={memories.length === 0 ? "No memories yet" : "No matching memories"}
+            title={memories.length === 0 ? "Belum ada ingatan" : "Tidak ada ingatan yang cocok"}
             description={
               memories.length === 0
-                ? "Create your first note or use Quick Capture to start building your personal memory."
-                : "Try a different keyword or clear the active tag filter."
+                ? "Buat catatan pertamamu atau gunakan Catat Cepat untuk mulai membangun ingatan personal."
+                : "Coba kata kunci lain atau hapus filter tag yang aktif."
             }
             action={
               memories.length === 0 ? (
@@ -329,7 +329,7 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
                   className="min-h-11 gap-2"
                 >
                   <Plus className="size-4" />
-                  Create first note
+                  Buat catatan pertama
                 </Button>
               ) : (
                 <Button
@@ -341,7 +341,7 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
                   }}
                   className="min-h-11"
                 >
-                  Reset filters
+                  Atur ulang filter
                 </Button>
               )
             }
@@ -359,7 +359,7 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
                       {item.isSensitive && (
                         <span className="inline-flex items-center gap-1 rounded-md border border-lavender/40 bg-lavender-soft px-2 py-0.5 font-mono text-[10px] text-foreground">
                           <Lock className="size-3 text-lavender" />
-                          Sensitive · AI Excluded
+                          Sensitif · Dikecualikan dari AI
                         </span>
                       )}
                     </div>
@@ -376,8 +376,8 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
                       onClick={() => handleToggleSensitive(item.id)}
                       aria-label={
                         item.isSensitive
-                          ? `Allow AI access for ${item.title}`
-                          : `Exclude ${item.title} from AI`
+                          ? `Izinkan akses AI untuk ${item.title}`
+                          : `Kecualikan ${item.title} dari AI`
                       }
                       className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
                     >
@@ -393,7 +393,7 @@ export function MemoryView({ memories, projects }: MemoryViewProps) {
                       size="icon"
                       disabled={busyId === item.id}
                       onClick={() => handleDelete(item.id)}
-                      aria-label={`Delete memory ${item.title}`}
+                      aria-label={`Hapus ingatan ${item.title}`}
                       className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="size-4" />

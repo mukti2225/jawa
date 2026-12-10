@@ -176,7 +176,7 @@ test("Empty workspace data and stale integration warnings are handled cleanly", 
   });
 
   const morning = buildDeterministicBriefing("morning_briefing", emptyCtx);
-  assert.match(morning.headline, /Workspace is clear/);
+  assert.match(morning.headline, /Ruang kerjamu bersih/);
   assert.match(morning.deterministicSummary, /github: Integration data is stale/);
 });
 

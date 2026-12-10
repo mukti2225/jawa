@@ -8,6 +8,8 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { ID_TERMS } from "@/lib/i18n/id";
+
 export interface NavItem {
   id: "home" | "activity" | "assistant" | "memory" | "projects" | "settings";
   label: string;
@@ -21,57 +23,57 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: "home",
-    label: "Home",
-    mobileLabel: "Home",
+    label: ID_TERMS.nav.home,
+    mobileLabel: ID_TERMS.nav.home,
     href: "/",
     icon: Home,
     showInMobileBottomBar: true,
-    description: "Daily briefing, attention items, and priorities",
+    description: ID_TERMS.navDescriptions.home,
   },
   {
     id: "activity",
-    label: "Activity",
-    mobileLabel: "Activity",
+    label: ID_TERMS.nav.activity,
+    mobileLabel: ID_TERMS.nav.activity,
     href: "/activity",
     icon: Activity,
     showInMobileBottomBar: true,
-    description: "Event history, automations, and system logs",
+    description: ID_TERMS.navDescriptions.activity,
   },
   {
     id: "assistant",
-    label: "Assistant",
-    mobileLabel: "Jawir",
+    label: ID_TERMS.nav.assistant,
+    mobileLabel: ID_TERMS.nav.assistant,
     href: "/assistant",
     icon: Sparkles,
     showInMobileBottomBar: true,
-    description: "Contextual commands, suggestions, and confirmations",
+    description: ID_TERMS.navDescriptions.assistant,
   },
   {
     id: "memory",
-    label: "Memory",
-    mobileLabel: "Memory",
+    label: ID_TERMS.nav.memory,
+    mobileLabel: ID_TERMS.nav.memory,
     href: "/memory",
     icon: Bookmark,
     showInMobileBottomBar: true,
-    description: "Captured notes, ideas, and personal context",
+    description: ID_TERMS.navDescriptions.memory,
   },
   {
     id: "projects",
-    label: "Projects",
-    mobileLabel: "Projects",
+    label: ID_TERMS.nav.projects,
+    mobileLabel: ID_TERMS.nav.projects,
     href: "/projects",
     icon: FolderKanban,
     showInMobileBottomBar: false,
-    description: "Active projects, tasks, and deadline thresholds",
+    description: ID_TERMS.navDescriptions.projects,
   },
   {
     id: "settings",
-    label: "Settings",
-    mobileLabel: "Settings",
+    label: ID_TERMS.nav.settings,
+    mobileLabel: ID_TERMS.nav.settings,
     href: "/settings",
     icon: Settings,
     showInMobileBottomBar: true,
-    description: "Appearance, quota limits, integrations, and privacy",
+    description: ID_TERMS.navDescriptions.settings,
   },
 ] as const;
 

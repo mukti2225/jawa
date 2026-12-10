@@ -19,6 +19,7 @@ import {
   NOTIFICATION_PRIORITIES,
   type NotificationCategory,
 } from "@/core/notifications/types";
+import { translatePriorityId, translateStatusId } from "@/lib/i18n/id";
 import { cn } from "cn";
 
 export interface NotificationInboxItem {
@@ -71,7 +72,7 @@ export function NotificationsView({
     setSyncing(false);
     setNotice(
       res.ok
-        ? `Collected ${res.data.collected} new notification(s), processed ${res.data.processed}.`
+        ? `Mengumpulkan ${res.data.collected} notifikasi baru, memproses ${res.data.processed}.`
         : res.error
     );
   };
@@ -80,16 +81,16 @@ export function NotificationsView({
     setMarkingAll(true);
     const res = await markAllNotificationsReadAction();
     setMarkingAll(false);
-    setNotice(res.ok ? "Marked all notifications as read." : res.error);
+    setNotice(res.ok ? "Semua notifikasi ditandai sudah dibaca." : res.error);
   };
 
   return (
     <PageContainer size="wide" className="space-y-8">
       <PageHeader
-        meta={`Notification Inbox · ${timezone}`}
-        badge={unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
-        title="Notifications"
-        description="Persistent inbox for deadlines, briefings, recommendations, and system alerts."
+        meta={`Kotak Masuk Notifikasi · ${timezone}`}
+        badge={unreadCount > 0 ? `${unreadCount} belum dibaca` : "Semua terbaca"}
+        title="Notifikasi"
+        description="Kotak masuk persisten untuk tenggat waktu, ringkasan, rekomendasi, dan peringatan sistem."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -101,7 +102,7 @@ export function NotificationsView({
               className="min-h-11 gap-1.5"
             >
               <RefreshCw className={cn("size-4", syncing && "animate-spin")} />
-              <span>{syncing ? "Syncing..." : "Collect"}</span>
+              <span>{syncing ? "Menyinkronkan..." : "Kumpulkan"}</span>
             </Button>
             {unreadCount > 0 && (
               <Button
@@ -113,7 +114,7 @@ export function NotificationsView({
                 className="min-h-11 gap-1.5"
               >
                 <CheckCheck className="size-4" />
-                <span>Mark all read</span>
+                <span>Tandai semua dibaca</span>
               </Button>
             )}
             <Link
@@ -121,14 +122,14 @@ export function NotificationsView({
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
             >
               <Settings className="size-4 text-muted-foreground" />
-              <span>Preferences</span>
+              <span>Preferensi</span>
             </Link>
             <Link
               href="/"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
             >
               <ArrowLeft className="size-4 text-muted-foreground" />
-              <span>Home</span>
+              <span>Beranda</span>
             </Link>
           </div>
         }
@@ -136,14 +137,14 @@ export function NotificationsView({
 
       {notice && <p className="font-mono text-xs text-lavender">{notice}</p>}
 
-      <section aria-label="Filter notifications" className="flex flex-wrap gap-2">
+      <section aria-label="Filter notifikasi" className="flex flex-wrap gap-2">
         <select
-          aria-label="Filter by category"
+          aria-label="Filter berdasarkan kategori"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
           className="h-10 rounded-lg border border-border bg-surface px-3 text-xs text-foreground"
         >
-          <option value="all">All categories</option>
+          <option value="all">Semua kategori</option>
           {NOTIFICATION_CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>
               {NOTIFICATION_CATEGORY_LABELS[cat]}
@@ -152,15 +153,15 @@ export function NotificationsView({
         </select>
 
         <select
-          aria-label="Filter by priority"
+          aria-label="Filter berdasarkan prioritas"
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
           className="h-10 rounded-lg border border-border bg-surface px-3 text-xs text-foreground"
         >
-          <option value="all">All priorities</option>
+          <option value="all">Semua prioritas</option>
           {NOTIFICATION_PRIORITIES.map((pri) => (
             <option key={pri} value={pri}>
-              {pri}
+              {translatePriorityId(pri)}
             </option>
           ))}
         </select>
@@ -168,8 +169,8 @@ export function NotificationsView({
 
       {filtered.length === 0 ? (
         <EmptyState
-          title="No notifications in this view"
-          description="Click Collect to pull any unread deadlines, briefings, or recommendations, or adjust your filters."
+          title="Tidak ada notifikasi di tampilan ini"
+          description="Klik Kumpulkan untuk menarik tenggat, ringkasan, atau rekomendasi yang belum dibaca, atau ubah filter."
         />
       ) : (
         <div className="divide-y divide-border rounded-xl border border-border bg-surface">
@@ -192,10 +193,10 @@ export function NotificationsView({
                       <span className="size-2 rounded-full bg-lavender" />
                     )}
                     <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      {item.priority}
+                      {translatePriorityId(item.priority)}
                     </span>
                     <span className="font-mono text-[11px] text-muted-foreground">
-                      {catLabel} · {item.deliveryStatus}
+                      {catLabel} · {translateStatusId(item.deliveryStatus)}
                     </span>
                     <span className="font-mono text-[11px] text-muted-foreground">
                       {item.createdAt}
@@ -214,7 +215,7 @@ export function NotificationsView({
                     href={item.relatedUrl}
                     className="inline-flex min-h-10 items-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                   >
-                    Open
+                    Buka
                   </Link>
                   {!item.isRead && (
                     <Button
@@ -229,14 +230,14 @@ export function NotificationsView({
                       }}
                       className="min-h-10 text-xs"
                     >
-                      Mark read
+                      Tandai dibaca
                     </Button>
                   )}
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
-                    aria-label={`Dismiss ${item.title}`}
+                    aria-label={`Abaikan ${item.title}`}
                     disabled={busyId === item.id}
                     onClick={async () => {
                       setBusyId(item.id);

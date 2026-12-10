@@ -524,6 +524,9 @@ export async function updateProfileSettingsAction(input: {
   timezone: string;
   themePreference: string;
   aiDailyLimit: number;
+  aiRequestsPerMinute?: number;
+  aiTokensPerMinute?: number;
+  aiMaxConcurrentRequests?: number;
 }): Promise<ActionResult> {
   try {
     const owner = await requireOwnerForAction();
@@ -538,7 +541,7 @@ export async function updateProfileSettingsAction(input: {
     try {
       Intl.DateTimeFormat("en-US", { timeZone: timezone });
     } catch {
-      return { ok: false, error: "Invalid IANA timezone (e.g. Asia/Jakarta)." };
+      return { ok: false, error: "Zona waktu IANA tidak valid (cth. Asia/Jakarta)." };
     }
 
     const themePreference: ThemePreference = THEME_PREFERENCES.includes(
@@ -548,8 +551,20 @@ export async function updateProfileSettingsAction(input: {
       : "dark";
 
     const limit = Number.isFinite(input.aiDailyLimit)
-      ? Math.min(Math.max(Math.round(input.aiDailyLimit), 0), 200)
-      : 20;
+      ? Math.min(Math.max(Math.round(input.aiDailyLimit), 0), 500)
+      : 400;
+
+    const rpm = Number.isFinite(input.aiRequestsPerMinute)
+      ? Math.min(Math.max(Math.round(input.aiRequestsPerMinute!), 1), 15)
+      : undefined;
+
+    const tpm = Number.isFinite(input.aiTokensPerMinute)
+      ? Math.min(Math.max(Math.round(input.aiTokensPerMinute!), 1000), 250000)
+      : undefined;
+
+    const maxConcurrent = Number.isFinite(input.aiMaxConcurrentRequests)
+      ? Math.min(Math.max(Math.round(input.aiMaxConcurrentRequests!), 1), 4)
+      : undefined;
 
     await db
       .update(profiles)
@@ -558,6 +573,11 @@ export async function updateProfileSettingsAction(input: {
         timezone,
         themePreference,
         aiDailyLimit: limit,
+        ...(rpm !== undefined ? { aiRequestsPerMinute: rpm } : {}),
+        ...(tpm !== undefined ? { aiTokensPerMinute: tpm } : {}),
+        ...(maxConcurrent !== undefined
+          ? { aiMaxConcurrentRequests: maxConcurrent }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(profiles.id, owner.userId));

@@ -51,6 +51,16 @@ import {
   sendTestNotificationAction,
   updateNotificationPreferencesAction,
 } from "@/lib/workspace/notification-actions";
+import {
+  cancelAllPendingProposalsAction,
+  emergencyPauseAiAction,
+  emergencyPauseJobsAction,
+} from "@/lib/workspace/safety-actions";
+import {
+  toggleSpecializedAgentAction,
+  updateAgentSettingsAction,
+} from "@/lib/workspace/agent-actions";
+import type { DetailedAiMonitoringData } from "@/core/ai/budget-manager";
 import type { VapidConfigStatus } from "@/core/notifications/types";
 import {
   RECOMMENDATION_CATEGORIES,
@@ -155,6 +165,42 @@ export interface PushDeviceItem {
   lastError: string | null;
 }
 
+export interface SystemHealthSummary {
+  databaseStatus: string;
+  schedulerStatus: string;
+  aiStatus: string;
+  integrationsStatus: string;
+  pushStatus: string;
+  lastSuccessAt: string | null;
+  failedJobsCount: number;
+  pendingProposalsCount: number;
+  allJobsPaused: boolean;
+  aiPaused: boolean;
+}
+
+export interface SpecializedAgentSettingsItem {
+  agentId: string;
+  name: string;
+  description: string;
+  version: string;
+  enabled: boolean;
+  emergencyPaused: boolean;
+  allowedCapabilities: string[];
+  allowedTools: string[];
+  limitations: string[];
+}
+
+export interface AgentSettingsItem {
+  name: string;
+  version: string;
+  enabled: boolean;
+  emergencyPaused: boolean;
+  dailyRunLimit: number;
+  perRunAiLimit: number;
+  maxSteps: number;
+  approvalPolicy: string;
+}
+
 interface SettingsViewProps {
   profile: {
     displayName: string;
@@ -169,6 +215,7 @@ interface SettingsViewProps {
     usedToday: number;
     dailyLimit: number;
     tokensToday: number;
+    detailed: DetailedAiMonitoringData;
   };
   github: {
     tokenConfigured: boolean;
@@ -198,6 +245,9 @@ interface SettingsViewProps {
   notificationPreferences: NotificationPreferencesItem;
   pushDevices: PushDeviceItem[];
   vapidConfig: VapidConfigStatus;
+  agentSettings: AgentSettingsItem;
+  specializedAgents: SpecializedAgentSettingsItem[];
+  systemHealth: SystemHealthSummary;
 }
 
 const GOOGLE_SERVICE_ICON: Record<GoogleServiceId, typeof Calendar> = {
@@ -221,6 +271,9 @@ export function SettingsView({
   notificationPreferences,
   pushDevices,
   vapidConfig,
+  agentSettings,
+  specializedAgents,
+  systemHealth,
 }: SettingsViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -302,6 +355,21 @@ export function SettingsView({
   );
   const [savingNotifPrefs, setSavingNotifPrefs] = React.useState(false);
   const [pushBusy, setPushBusy] = React.useState(false);
+  const [safetyBusy, setSafetyBusy] = React.useState<string | null>(null);
+  const [agentEnabled, setAgentEnabled] = React.useState(agentSettings.enabled);
+  const [agentEmergencyPaused, setAgentEmergencyPaused] = React.useState(
+    agentSettings.emergencyPaused
+  );
+  const [agentDailyLimit, setAgentDailyLimit] = React.useState(
+    String(agentSettings.dailyRunLimit)
+  );
+  const [agentPerRunAi, setAgentPerRunAi] = React.useState(
+    String(agentSettings.perRunAiLimit)
+  );
+  const [agentMaxSteps, setAgentMaxSteps] = React.useState(
+    String(agentSettings.maxSteps)
+  );
+  const [savingAgent, setSavingAgent] = React.useState(false);
   const [permissionOverride, setPermissionOverride] = React.useState<
     "default" | "granted" | "denied" | null
   >(null);
@@ -688,9 +756,9 @@ export function SettingsView({
     <PageContainer size="narrow" className="space-y-10">
       <PageHeader
         meta={`${profile.email} · ${timezone}`}
-        badge="Neon Connected"
-        title="Settings"
-        description="Manage connected applications, owner profile, appearance, free-first quota limits, and security."
+        badge="Neon Terhubung"
+        title="Pengaturan"
+        description="Kelola aplikasi terhubung, profil pemilik, tampilan, batas kuota gratis, dan keamanan."
         actions={
           <Button
             type="button"
@@ -700,7 +768,7 @@ export function SettingsView({
             className="min-h-11 gap-2"
           >
             <LogOut className="size-4" />
-            <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+            <span>{signingOut ? "Keluar..." : "Keluar"}</span>
           </Button>
         }
       />
@@ -717,18 +785,18 @@ export function SettingsView({
         >
           {feedback?.message ??
             (oauthConnectedParam
-              ? `Connected ${oauthConnectedParam} with verified read-only scope.`
-              : `Google OAuth notice: ${oauthErrorParam}`)}
+              ? `Terhubung ke ${oauthConnectedParam} dengan izin baca-saja terverifikasi.`
+              : `Pemberitahuan Google OAuth: ${oauthErrorParam}`)}
         </div>
       )}
 
       {/* 1. Connected Applications */}
       <section aria-labelledby="integrations-heading">
         <SectionHeader
-          title="Connected Applications (Read-Only)"
+          title="Aplikasi Terhubung (Baca-Saja)"
           action={
             <span className="font-mono text-[11px] text-lavender">
-              0 AI calls for sync
+              0 panggilan AI untuk sinkronisasi
             </span>
           }
         />
@@ -764,26 +832,26 @@ export function SettingsView({
                           )}
                         >
                           {isConnected
-                            ? "Connected"
+                            ? "Terhubung"
                             : isError
-                              ? "Reconnect Needed"
+                              ? "Perlu Hubungkan Ulang"
                               : googleOAuthReady
-                                ? "Not Connected"
-                                : "OAuth Missing"}
+                                ? "Belum Terhubung"
+                                : "OAuth Belum Siap"}
                         </span>
                       </div>
 
                       <p className="text-xs text-muted-foreground">
                         {svc.accountLabel
-                          ? `Account: ${svc.accountLabel}`
-                          : "Incremental read-only Google OAuth"}
+                          ? `Akun: ${svc.accountLabel}`
+                          : "Google OAuth baca-saja bertahap"}
                         {svc.lastSyncAt
-                          ? ` · Last sync: ${svc.lastSyncAt}`
-                          : " · Not synced yet"}
+                          ? ` · Sinkron terakhir: ${svc.lastSyncAt}`
+                          : " · Belum disinkronkan"}
                       </p>
 
                       <p className="break-all font-mono text-[11px] text-muted-foreground/90">
-                        Scope:{" "}
+                        Izin:{" "}
                         {svc.grantedScopes.length > 0
                           ? svc.grantedScopes.join(", ")
                           : svc.requiredScope}
@@ -813,8 +881,8 @@ export function SettingsView({
                         />
                         <span>
                           {googleBusy === `sync-${svc.id}`
-                            ? "Syncing..."
-                            : "Sync Now"}
+                            ? "Menyinkronkan..."
+                            : "Sinkronkan Sekarang"}
                         </span>
                       </Button>
                     )}
@@ -825,7 +893,7 @@ export function SettingsView({
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-surface-subtle px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent"
                       >
                         <span>
-                          {isConnected || isError ? "Reconnect" : "Connect"}
+                          {isConnected || isError ? "Hubungkan Ulang" : "Hubungkan"}
                         </span>
                       </a>
                     )}
@@ -839,7 +907,7 @@ export function SettingsView({
                         className="min-h-11 gap-1.5 text-muted-foreground hover:text-destructive"
                       >
                         <Unplug className="size-4" />
-                        <span>Disconnect</span>
+                        <span>Putuskan</span>
                       </Button>
                     )}
                   </div>
@@ -869,23 +937,23 @@ export function SettingsView({
                       )}
                     >
                       {github.status === "connected"
-                        ? "Connected"
+                        ? "Terhubung"
                         : github.status === "error"
-                          ? "Error"
+                          ? "Galat"
                           : github.tokenConfigured
-                            ? "Ready to Verify"
-                            : "Token Missing"}
+                            ? "Siap Diverifikasi"
+                            : "Token Belum Ada"}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {github.accountLabel
-                      ? `Account: @${github.accountLabel}`
+                      ? `Akun: @${github.accountLabel}`
                       : github.configuredUsername
-                        ? `Configured user: @${github.configuredUsername}`
-                        : "Fine-grained read-only token"}
+                        ? `Pengguna terkonfigurasi: @${github.configuredUsername}`
+                        : "Token baca-saja fine-grained"}
                     {github.lastSyncAt
-                      ? ` · Last sync: ${github.lastSyncAt}`
-                      : " · Not synced yet"}
+                      ? ` · Sinkron terakhir: ${github.lastSyncAt}`
+                      : " · Belum disinkronkan"}
                   </p>
                   {github.lastError && (
                     <p className="font-mono text-[11px] text-destructive">
@@ -905,7 +973,7 @@ export function SettingsView({
                 >
                   <Check className="size-4" />
                   <span>
-                    {githubBusy === "verify" ? "Verifying..." : "Verify"}
+                    {githubBusy === "verify" ? "Memverifikasi..." : "Verifikasi"}
                   </span>
                 </Button>
                 <Button
@@ -920,7 +988,7 @@ export function SettingsView({
                       githubBusy === "sync" && "animate-spin"
                     )}
                   />
-                  <span>{githubBusy === "sync" ? "Syncing..." : "Sync Now"}</span>
+                  <span>{githubBusy === "sync" ? "Menyinkronkan..." : "Sinkronkan Sekarang"}</span>
                 </Button>
               </div>
             </div>
@@ -929,7 +997,7 @@ export function SettingsView({
               <div className="space-y-3 border-t border-border pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-medium text-foreground">
-                    Tracked repositories ({selectedRepos.length}/5 max)
+                    Repositori dipantau (maks {selectedRepos.length}/5)
                   </p>
                   <Button
                     type="button"
@@ -939,7 +1007,7 @@ export function SettingsView({
                     onClick={handleSaveRepos}
                     className="min-h-10"
                   >
-                    {githubBusy === "repos" ? "Saving..." : "Save Selection"}
+                    {githubBusy === "repos" ? "Menyimpan..." : "Simpan Pilihan"}
                   </Button>
                 </div>
 
@@ -978,7 +1046,7 @@ export function SettingsView({
       {/* 2. Proactive Rules & Observer Engine */}
       <section aria-labelledby="rules-heading">
         <SectionHeader
-          title="Observer & Rule Engine"
+          title="Pengamat & Mesin Aturan"
           action={
             <Button
               type="button"
@@ -991,7 +1059,7 @@ export function SettingsView({
               <RefreshCw
                 className={cn("size-3.5", runningCheck && "animate-spin")}
               />
-              <span>{runningCheck ? "Running..." : "Run Check (0 AI)"}</span>
+              <span>{runningCheck ? "Menjalankan..." : "Periksa (0 AI)"}</span>
             </Button>
           }
         />
@@ -999,17 +1067,17 @@ export function SettingsView({
           <div className="rounded-xl border border-border bg-surface p-4 text-xs text-muted-foreground sm:p-5">
             {lastExecution ? (
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
-                <span>Last check: {lastExecution.executedAt}</span>
+                <span>Pemeriksaan terakhir: {lastExecution.executedAt}</span>
                 <span>
-                  {lastExecution.rulesEvaluated} rules ·{" "}
-                  {lastExecution.eventsObserved} observed ·{" "}
-                  {lastExecution.insightsCreated} new ·{" "}
-                  {lastExecution.insightsResolved} resolved
+                  {lastExecution.rulesEvaluated} aturan ·{" "}
+                  {lastExecution.eventsObserved} diamati ·{" "}
+                  {lastExecution.insightsCreated} baru ·{" "}
+                  {lastExecution.insightsResolved} selesai
                 </span>
               </div>
             ) : (
               <p className="font-mono">
-                No intelligence check executed yet. Click &ldquo;Run Check&rdquo; to evaluate all enabled rules deterministically.
+                Belum ada pemeriksaan kecerdasan. Klik &ldquo;Periksa (0 AI)&rdquo; untuk mengevaluasi seluruh aturan secara deterministik.
               </p>
             )}
           </div>
@@ -1062,7 +1130,7 @@ export function SettingsView({
                         onClick={() => handleSaveRuleThreshold(rule)}
                         className="min-h-10 px-2 text-xs"
                       >
-                        Set
+                        Simpan
                       </Button>
                     </div>
                   )}
@@ -1080,7 +1148,7 @@ export function SettingsView({
                         : "border-border bg-surface-subtle text-muted-foreground"
                     )}
                   >
-                    {rule.enabled ? "Enabled" : "Disabled"}
+                    {rule.enabled ? "Aktif" : "Nonaktif"}
                   </button>
                 </div>
               </div>
@@ -1092,7 +1160,7 @@ export function SettingsView({
       {/* 3. Automation & Background Jobs */}
       <section aria-labelledby="jobs-heading">
         <SectionHeader
-          title="Automation & Background Jobs"
+          title="Otomatisasi & Pekerjaan Latar"
           action={
             <Button
               type="button"
@@ -1106,7 +1174,7 @@ export function SettingsView({
                 className={cn("size-3.5", dispatchingJobs && "animate-spin")}
               />
               <span>
-                {dispatchingJobs ? "Dispatching..." : "Dispatch Due (0 AI)"}
+                {dispatchingJobs ? "Menjalankan..." : "Jalankan Jatuh Tempo (0 AI)"}
               </span>
             </Button>
           }
@@ -1115,21 +1183,21 @@ export function SettingsView({
         <div id="jobs-heading" className="space-y-4">
           <div className="grid gap-3 rounded-xl border border-border bg-surface p-4 text-xs text-muted-foreground sm:grid-cols-3 sm:p-5">
             <div>
-              <p className="font-mono text-[11px]">Enabled Jobs</p>
+              <p className="font-mono text-[11px]">Pekerjaan Aktif</p>
               <p className="mt-0.5 font-mono text-foreground">
                 {jobs.filter((j) => j.enabled).length} / {jobs.length}
               </p>
             </div>
             <div>
-              <p className="font-mono text-[11px]">Failed Jobs</p>
+              <p className="font-mono text-[11px]">Pekerjaan Gagal</p>
               <p className="mt-0.5 font-mono text-foreground">
                 {jobs.filter((j) => j.status === "failed").length}
               </p>
             </div>
             <div>
-              <p className="font-mono text-[11px]">Last Execution</p>
+              <p className="font-mono text-[11px]">Eksekusi Terakhir</p>
               <p className="mt-0.5 font-mono text-foreground">
-                {jobExecutions[0]?.startedAt ?? "None yet"}
+                {jobExecutions[0]?.startedAt ?? "Belum ada"}
               </p>
             </div>
           </div>
@@ -1194,7 +1262,7 @@ export function SettingsView({
                     onClick={() => handleSaveJobInterval(job)}
                     className="min-h-10 px-2 text-xs"
                   >
-                    Set
+                    Simpan
                   </Button>
                   <Button
                     type="button"
@@ -1204,7 +1272,7 @@ export function SettingsView({
                     onClick={() => handleRunJobNow(job)}
                     className="min-h-10 px-2.5 text-xs"
                   >
-                    {jobBusyId === `run-${job.jobId}` ? "..." : "Run"}
+                    {jobBusyId === `run-${job.jobId}` ? "..." : "Jalankan"}
                   </Button>
                   <button
                     type="button"
@@ -1219,7 +1287,7 @@ export function SettingsView({
                         : "border-border bg-surface-subtle text-muted-foreground"
                     )}
                   >
-                    {job.enabled ? "Active" : "Paused"}
+                    {job.enabled ? "Aktif" : "Dijeda"}
                   </button>
                 </div>
               </div>
@@ -1257,10 +1325,10 @@ export function SettingsView({
       {/* 3B. Daily Intelligence & Schedules */}
       <section aria-labelledby="daily-intelligence-heading">
         <SectionHeader
-          title="Daily Intelligence & Schedules"
+          title="Kecerdasan Harian & Jadwal"
           action={
             <span className="font-mono text-[11px] text-muted-foreground">
-              Asia/Jakarta · Deterministic first
+              Asia/Jakarta · Deterministik lebih dulu
             </span>
           }
         />
@@ -1380,7 +1448,7 @@ export function SettingsView({
                         res.ok
                           ? {
                               type: "ok",
-                              message: `${item.label}: AI summary ${!item.aiEnabled ? "enabled" : "disabled"}.`,
+                              message: `${item.label}: ringkasan AI ${!item.aiEnabled ? "diaktifkan" : "dinonaktifkan"}.`,
                             }
                           : { type: "error", message: res.error }
                       );
@@ -1392,7 +1460,7 @@ export function SettingsView({
                         : "border-border bg-surface-subtle text-muted-foreground"
                     )}
                   >
-                    {item.aiEnabled ? "AI On" : "AI Off"}
+                    {item.aiEnabled ? "AI Aktif" : "AI Nonaktif"}
                   </button>
                   <button
                     type="button"
@@ -1413,7 +1481,7 @@ export function SettingsView({
                         res.ok
                           ? {
                               type: "ok",
-                              message: `${item.label} ${!item.enabled ? "enabled" : "paused"}.`,
+                              message: `${item.label} ${!item.enabled ? "diaktifkan" : "dijeda"}.`,
                             }
                           : { type: "error", message: res.error }
                       );
@@ -1425,7 +1493,7 @@ export function SettingsView({
                         : "border-border bg-surface-subtle text-muted-foreground"
                     )}
                   >
-                    {item.enabled ? "Active" : "Paused"}
+                    {item.enabled ? "Aktif" : "Dijeda"}
                   </button>
                 </div>
               </div>
@@ -1437,10 +1505,10 @@ export function SettingsView({
       {/* 3C. Proactive Recommendations & Preferences */}
       <section aria-labelledby="proactive-prefs-heading">
         <SectionHeader
-          title="Proactive Recommendations"
+          title="Rekomendasi Proaktif"
           action={
             <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-              Deterministic ranking · Human in control
+              Pemeringkatan deterministik · Kendali di pemilik
             </span>
           }
         />
@@ -1451,7 +1519,7 @@ export function SettingsView({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1">
               <label htmlFor="notif-timezone" className="text-xs font-medium text-foreground">
-                Timezone
+                Zona Waktu
               </label>
               <Input
                 id="notif-timezone"
@@ -1463,7 +1531,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="proactive-ai-budget" className="text-xs font-medium text-foreground">
-                Proactive AI Budget / day
+                Kuota AI Proaktif / hari
               </label>
               <Input
                 id="proactive-ai-budget"
@@ -1477,7 +1545,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="proactive-min-sample" className="text-xs font-medium text-foreground">
-                Min Pattern Sample Size
+                Min. Sampel Pola
               </label>
               <Input
                 id="proactive-min-sample"
@@ -1491,7 +1559,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="proactive-inactivity-days" className="text-xs font-medium text-foreground">
-                Project Inactivity (days)
+                Proyek Tidak Aktif (hari)
               </label>
               <Input
                 id="proactive-inactivity-days"
@@ -1505,7 +1573,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="proactive-max-home" className="text-xs font-medium text-foreground">
-                Max Home Recommendations
+                Maks. Rekomendasi Beranda
               </label>
               <Input
                 id="proactive-max-home"
@@ -1522,7 +1590,7 @@ export function SettingsView({
           <div className="space-y-2 border-t border-border pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">
-                Enabled Recommendation Categories
+                Kategori Rekomendasi Aktif
               </span>
               <button
                 type="button"
@@ -1587,14 +1655,14 @@ export function SettingsView({
                   res.ok
                     ? {
                         type: "ok",
-                        message: "Saved proactive recommendation preferences.",
+                        message: "Preferensi rekomendasi proaktif disimpan.",
                       }
                     : { type: "error", message: res.error }
                 );
               }}
               className="min-h-10 text-xs"
             >
-              {savingProactivePrefs ? "Saving..." : "Save proactive preferences"}
+              {savingProactivePrefs ? "Menyimpan..." : "Simpan preferensi proaktif"}
             </Button>
           </div>
         </div>
@@ -1603,10 +1671,10 @@ export function SettingsView({
       {/* 3D. Notifications & Web Push */}
       <section aria-labelledby="notifications-settings-heading">
         <SectionHeader
-          title="Notifications & Web Push"
+          title="Notifikasi & Web Push"
           action={
             <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-              VAPID Web Push · In-app fallback
+              Web Push VAPID · Cadangan dalam aplikasi
             </span>
           }
         />
@@ -1617,19 +1685,19 @@ export function SettingsView({
           {!vapidConfig.ready && (
             <StatusBanner
               kind="offline"
-              title="Web Push VAPID credentials not active"
-              description="In-app notifications remain active. To enable Web Push, generate VAPID keys once with `npx web-push generate-vapid-keys` and set NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, and WEB_PUSH_ENABLED=true in .env.local."
+              title="Kredensial VAPID Web Push belum aktif"
+              description="Notifikasi dalam aplikasi tetap aktif. Untuk mengaktifkan Web Push, buat kunci VAPID dengan `npx web-push generate-vapid-keys` lalu isi NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, dan WEB_PUSH_ENABLED=true di .env.local."
             />
           )}
 
           {browserPushState === "unsupported" && (
             <p className="font-mono text-xs text-muted-foreground">
-              Browser Web Push is unsupported in this browser context; using in-app inbox only.
+              Web Push tidak didukung di browser ini; menggunakan kotak masuk dalam aplikasi.
             </p>
           )}
           {browserPushState === "denied" && (
             <p className="font-mono text-xs text-amber-500">
-              Notification permission is blocked in browser settings; re-enable it in site permissions to use Web Push.
+              Izin notifikasi diblokir di pengaturan browser; aktifkan kembali di izin situs untuk memakai Web Push.
             </p>
           )}
 
@@ -1645,7 +1713,7 @@ export function SettingsView({
                     onClick={handleEnableBrowserPush}
                     className="min-h-10 text-xs"
                   >
-                    Enable Push on This Device
+                    Aktifkan Push di Perangkat Ini
                   </Button>
                   <Button
                     type="button"
@@ -1655,7 +1723,7 @@ export function SettingsView({
                     onClick={handleDisableBrowserPush}
                     className="min-h-10 text-xs"
                   >
-                    Disable Push
+                    Nonaktifkan Push
                   </Button>
                 </>
               )}
@@ -1672,14 +1740,14 @@ export function SettingsView({
                   res.ok
                     ? {
                         type: "ok",
-                        message: `Test notification created (Web Push accepted by ${res.data.sent} device(s)).`,
+                        message: `Notifikasi uji dibuat (Web Push diterima ${res.data.sent} perangkat).`,
                       }
                     : { type: "error", message: res.error }
                 );
               }}
               className="min-h-10 text-xs"
             >
-              Send Test Notification
+              Kirim Notifikasi Uji
             </Button>
           </div>
 
@@ -1700,8 +1768,8 @@ export function SettingsView({
                     <p className="font-mono text-[11px] text-muted-foreground">
                       {dev.lastError ||
                         (dev.lastSuccessAt
-                          ? `Last delivered: ${dev.lastSuccessAt}`
-                          : "Ready for delivery")}
+                          ? `Terkirim terakhir: ${dev.lastSuccessAt}`
+                          : "Siap menerima")}
                     </p>
                   </div>
                   <Button
@@ -1714,7 +1782,7 @@ export function SettingsView({
                     }}
                     className="min-h-9 text-xs text-muted-foreground"
                   >
-                    Remove
+                    Hapus
                   </Button>
                 </div>
               ))}
@@ -1736,7 +1804,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="notif-quiet-start" className="text-xs font-medium text-foreground">
-                Quiet Hours Start
+                Mulai Jam Tenang
               </label>
               <Input
                 id="notif-quiet-start"
@@ -1748,7 +1816,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="notif-quiet-end" className="text-xs font-medium text-foreground">
-                Quiet Hours End
+                Akhir Jam Tenang
               </label>
               <Input
                 id="notif-quiet-end"
@@ -1760,7 +1828,7 @@ export function SettingsView({
             </div>
             <div className="space-y-1">
               <label htmlFor="notif-min-priority" className="text-xs font-medium text-foreground">
-                Min Push Priority
+                Min. Prioritas Push
               </label>
               <select
                 id="notif-min-priority"
@@ -1768,15 +1836,15 @@ export function SettingsView({
                 onChange={(e) => setMinPushPriority(e.target.value)}
                 className="h-10 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground"
               >
-                <option value="critical">critical</option>
-                <option value="high">high</option>
-                <option value="medium">medium</option>
-                <option value="low">low</option>
+                <option value="critical">kritis</option>
+                <option value="high">tinggi</option>
+                <option value="medium">sedang</option>
+                <option value="low">rendah</option>
               </select>
             </div>
             <div className="space-y-1">
               <label htmlFor="notif-max-day" className="text-xs font-medium text-foreground">
-                Max Non-Urgent Push / day
+                Maks. Push Non-Mendesak / hari
               </label>
               <Input
                 id="notif-max-day"
@@ -1844,14 +1912,14 @@ export function SettingsView({
                   res.ok
                     ? {
                         type: "ok",
-                        message: "Saved notification & Web Push preferences.",
+                        message: "Preferensi notifikasi & Web Push disimpan.",
                       }
                     : { type: "error", message: res.error }
                 );
               }}
               className="min-h-10 text-xs"
             >
-              {savingNotifPrefs ? "Saving..." : "Save notification preferences"}
+              {savingNotifPrefs ? "Menyimpan..." : "Simpan preferensi notifikasi"}
             </Button>
           </div>
         </div>
@@ -1860,10 +1928,10 @@ export function SettingsView({
       {/* 4. Owner Profile & Preferences — Persisted to Neon */}
       <section aria-labelledby="profile-heading">
         <SectionHeader
-          title="Owner Profile & Preferences"
+          title="Profil Pemilik & Preferensi"
           action={
             <span className="font-mono text-[11px] text-lavender">
-              Persisted
+              Tersimpan
             </span>
           }
         />
@@ -1878,7 +1946,7 @@ export function SettingsView({
                 htmlFor="settings-display-name"
                 className="text-xs font-medium text-foreground"
               >
-                Display name
+                Nama tampilan
               </label>
               <Input
                 id="settings-display-name"
@@ -1893,7 +1961,7 @@ export function SettingsView({
                 htmlFor="settings-timezone"
                 className="text-xs font-medium text-foreground"
               >
-                Timezone (IANA)
+                Zona Waktu (IANA)
               </label>
               <Input
                 id="settings-timezone"
@@ -1910,43 +1978,116 @@ export function SettingsView({
               htmlFor="settings-ai-limit"
               className="text-xs font-medium text-foreground"
             >
-              Daily AI request limit (Gemini Free-First Guardrail)
+              Batas permintaan AI harian (Batas Gratis Gemini)
             </label>
             <Input
               id="settings-ai-limit"
               type="number"
               min={0}
-              max={200}
+              max={500}
               value={aiDailyLimit}
               onChange={(e) => setAiDailyLimit(e.target.value)}
               className="min-h-11 max-w-44 bg-background font-mono"
             />
           </div>
 
-          <div className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-3.5 text-xs text-muted-foreground sm:grid-cols-3">
-            <div>
-              <p className="font-mono text-[11px]">Today&apos;s Requests</p>
-              <p className="mt-0.5 font-mono text-foreground">
-                {aiMonitoring.usedToday} / {aiMonitoring.dailyLimit}
-              </p>
+          {/* Model & AI Usage Budget Section */}
+          <div className="space-y-3 rounded-lg border border-border bg-surface-subtle p-4 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-foreground">
+                Model &amp; Penggunaan AI ({aiMonitoring.detailed.model})
+              </span>
+              <span className="font-mono text-[11px] text-lavender">
+                Status:{" "}
+                {aiMonitoring.detailed.rateLimitStatus === "normal"
+                  ? "Normal"
+                  : aiMonitoring.detailed.rateLimitStatus === "throttled"
+                    ? "Terbatas Sementara"
+                    : aiMonitoring.detailed.rateLimitStatus === "exhausted"
+                      ? "Kuota Internal Habis"
+                      : "Dijeda"}
+              </span>
             </div>
-            <div>
-              <p className="font-mono text-[11px]">Tokens Today</p>
-              <p className="mt-0.5 font-mono text-foreground">
-                {aiMonitoring.tokensToday}
-              </p>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <p className="font-mono text-[11px]">Request Harian (Reset PT: {aiMonitoring.detailed.pacificResetDateKey})</p>
+                <p className="mt-0.5 font-mono text-foreground">
+                  {aiMonitoring.detailed.usedToday} / {aiMonitoring.detailed.dailyLimit} (sisa {aiMonitoring.detailed.remainingToday})
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px]">Request per Menit (RPM)</p>
+                <p className="mt-0.5 font-mono text-foreground">
+                  {aiMonitoring.detailed.requestsLastMinute} / {aiMonitoring.detailed.rpmLimit} RPM
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px]">Token (Menit / Hari)</p>
+                <p className="mt-0.5 font-mono text-foreground">
+                  {aiMonitoring.detailed.tokensLastMinute} / {aiMonitoring.detailed.tpmLimit} TPM · {aiMonitoring.detailed.tokensToday} total
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="font-mono text-[11px]">Active Model</p>
-              <p className="mt-0.5 font-mono text-foreground">
-                {aiMonitoring.model} (max {aiMonitoring.maxSteps} steps)
-              </p>
+
+            <div className="grid gap-3 sm:grid-cols-3 border-t border-border pt-2.5">
+              <div>
+                <p className="font-mono text-[11px]">Cadangan Chat Manual</p>
+                <p className="mt-0.5 font-mono text-foreground">
+                  {aiMonitoring.detailed.manualChatReserve} request
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px]">Penggunaan Otomatisasi</p>
+                <p className="mt-0.5 font-mono text-foreground">
+                  {aiMonitoring.detailed.automationRequestsToday} request hari ini
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px]">Asumsi Kuota Provider (Bukan Real-Time)</p>
+                <p className="mt-0.5 font-mono text-foreground">
+                  {aiMonitoring.detailed.providerQuotaAssumption.rpd} RPD · {aiMonitoring.detailed.providerQuotaAssumption.rpm} RPM
+                </p>
+              </div>
             </div>
+
+            {aiMonitoring.detailed.perAgentUsage.length > 0 && (
+              <div className="border-t border-border pt-2.5">
+                <p className="mb-1 font-mono text-[11px] text-foreground">Statistik Penggunaan per Agen</p>
+                <div className="flex flex-wrap gap-2">
+                  {aiMonitoring.detailed.perAgentUsage.map((ag) => (
+                    <span
+                      key={ag.agentId}
+                      className="rounded border border-border bg-background px-2 py-0.5 font-mono text-[10px] text-foreground"
+                    >
+                      {ag.agentId}: {ag.requests} req ({ag.tokens} tok)
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {aiMonitoring.detailed.recentHistory.length > 0 && (
+              <div className="border-t border-border pt-2.5">
+                <p className="mb-1 font-mono text-[11px] text-foreground">Riwayat Penggunaan AI Terbaru</p>
+                <div className="space-y-1 max-h-36 overflow-y-auto">
+                  {aiMonitoring.detailed.recentHistory.slice(0, 5).map((h) => (
+                    <div key={h.id} className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="truncate">
+                        {h.route}
+                        {h.agentId ? ` (${h.agentId})` : ""} · {h.status} · {h.totalTokens} tok
+                      </span>
+                      <span className="shrink-0">{h.createdAt}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end border-t border-border pt-3">
             <Button type="submit" disabled={saving} className="min-h-11 px-4">
-              {saving ? "Saving..." : "Save settings"}
+              {saving ? "Menyimpan..." : "Simpan pengaturan"}
             </Button>
           </div>
         </form>
@@ -1954,22 +2095,22 @@ export function SettingsView({
 
       {/* 3. Appearance */}
       <section aria-labelledby="appearance-heading">
-        <SectionHeader title="Appearance" />
+        <SectionHeader title="Tampilan" />
         <div
           id="appearance-heading"
           className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
         >
           <div className="space-y-0.5">
-            <p className="text-sm font-medium text-foreground">Color theme</p>
+            <p className="text-sm font-medium text-foreground">Tema warna</p>
             <p className="text-xs text-muted-foreground">
-              Dark mode is the Blueprint default; light mode preserves the same
-              monochrome + lavender contrast hierarchy.
+              Mode gelap adalah bawaan; mode terang tetap mempertahankan hierarki
+              kontras monokrom dan aksen lavender yang sama.
             </p>
           </div>
           <div
             className="flex shrink-0 gap-2"
             role="radiogroup"
-            aria-label="Color theme"
+            aria-label="Tema warna"
           >
             <button
               type="button"
@@ -1984,7 +2125,7 @@ export function SettingsView({
               )}
             >
               <Moon className="size-4" />
-              Dark
+              Gelap
             </button>
             <button
               type="button"
@@ -1999,7 +2140,7 @@ export function SettingsView({
               )}
             >
               <Sun className="size-4" />
-              Light
+              Terang
             </button>
           </div>
         </div>
@@ -2008,9 +2149,9 @@ export function SettingsView({
       {/* 4. Security & Isolation */}
       <section aria-labelledby="privacy-heading">
         <SectionHeader
-          title="Security & Isolation"
+          title="Keamanan & Isolasi"
           action={
-            <span className="font-mono text-[11px] text-lavender">Active</span>
+            <span className="font-mono text-[11px] text-lavender">Aktif</span>
           }
         />
         <div
@@ -2021,13 +2162,13 @@ export function SettingsView({
             <Shield className="mt-0.5 size-4 shrink-0 text-lavender" />
             <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
               <p className="text-sm font-medium text-foreground">
-                Single-owner isolation &amp; Google Workspace privacy
+                Isolasi pemilik tunggal &amp; privasi Google Workspace
               </p>
               <p>
-                All routes and server mutations verify your authenticated
-                session on the server. OAuth tokens are AES-256-GCM encrypted
-                before storage. Gmail and Google Drive data are excluded from
-                external Gemini AI processing by default.
+                Seluruh rute dan mutasi server memverifikasi sesi terautentikasi
+                di server. Token OAuth dienkripsi AES-256-GCM sebelum disimpan.
+                Data Gmail dan Google Drive dikecualikan dari pemrosesan AI
+                Gemini eksternal secara bawaan.
               </p>
             </div>
           </div>
@@ -2037,10 +2178,10 @@ export function SettingsView({
       {/* 5. Mandatory UI States Preview */}
       <section aria-labelledby="states-preview-heading">
         <SectionHeader
-          title="System State Previews"
+          title="Pratinjau Status Sistem"
           action={
             <span className="font-mono text-[11px] text-muted-foreground">
-              UI QA
+              QA Antarmuka
             </span>
           }
         />
@@ -2048,12 +2189,12 @@ export function SettingsView({
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                { id: "none", label: "Hidden" },
-                { id: "loading", label: "Loading" },
-                { id: "empty", label: "Empty" },
-                { id: "offline", label: "Offline" },
-                { id: "error", label: "Error" },
-                { id: "quota", label: "Quota Exhausted" },
+                { id: "none", label: "Sembunyikan" },
+                { id: "loading", label: "Memuat" },
+                { id: "empty", label: "Kosong" },
+                { id: "offline", label: "Luring" },
+                { id: "error", label: "Galat" },
+                { id: "quota", label: "Kuota Habis" },
               ] as const
             ).map((item) => (
               <button
@@ -2075,8 +2216,8 @@ export function SettingsView({
           {previewState === "loading" && <LoadingState variant="briefing" />}
           {previewState === "empty" && (
             <EmptyState
-              title="No items captured yet"
-              description="Capture a quick note or task to start building your personal memory."
+              title="Belum ada item tercatat"
+              description="Catat ide atau tugas singkat untuk mulai membangun ingatan personalmu."
               action={
                 <Button
                   type="button"
@@ -2084,7 +2225,7 @@ export function SettingsView({
                   onClick={() => setPreviewState("none")}
                   className="min-h-11"
                 >
-                  Dismiss preview
+                  Tutup pratinjau
                 </Button>
               }
             />
@@ -2092,15 +2233,15 @@ export function SettingsView({
           {previewState === "offline" && (
             <StatusBanner
               kind="offline"
-              title="You are currently offline"
-              description="Showing cached app shell. Changes will pause until connection returns."
+              title="Kamu sedang offline"
+              description="Menampilkan kerangka aplikasi tersimpan. Perubahan dijeda sampai koneksi kembali."
             />
           )}
           {previewState === "error" && (
             <StatusBanner
               kind="error"
-              title="Unable to complete request"
-              description="Existing records are preserved. Retry safely or continue managing local tasks."
+              title="Tidak dapat menyelesaikan permintaan"
+              description="Data yang ada tetap aman. Coba lagi atau lanjutkan mengelola tugas lokal."
               action={
                 <Button
                   type="button"
@@ -2108,7 +2249,7 @@ export function SettingsView({
                   onClick={() => setPreviewState("none")}
                   className="min-h-11"
                 >
-                  Dismiss
+                  Tutup
                 </Button>
               }
             />
@@ -2116,8 +2257,8 @@ export function SettingsView({
           {previewState === "quota" && (
             <StatusBanner
               kind="quota-exhausted"
-              title="Daily AI quota reached"
-              description="New AI calls are paused until tomorrow. Briefings use deterministic templates and all CRUD features remain active."
+              title="Kuota AI harian tercapai"
+              description="Panggilan AI baru dijeda hingga besok. Ringkasan memakai template deterministik dan seluruh fitur CRUD tetap aktif."
             />
           )}
         </div>
@@ -2125,7 +2266,7 @@ export function SettingsView({
 
       {/* Data & Backup */}
       <section aria-labelledby="backup-heading" className="space-y-4">
-        <SectionHeader title="App & Data" />
+        <SectionHeader title="Aplikasi & Data" />
         <InstallCard />
         <div
           id="backup-heading"
@@ -2133,10 +2274,10 @@ export function SettingsView({
         >
           <div className="space-y-0.5">
             <p className="text-sm font-medium text-foreground">
-              Personal Workspace JSON Export
+              Ekspor JSON Ruang Kerja Personal
             </p>
             <p className="text-xs text-muted-foreground">
-              Download your projects, tasks, goals, memories, briefings, recommendations, and activity logs. OAuth tokens and secrets are excluded.
+              Unduh proyek, tugas, tujuan, ingatan, ringkasan, rekomendasi, dan log aktivitasmu. Token OAuth dan rahasia dikecualikan.
             </p>
           </div>
           <a
@@ -2144,8 +2285,312 @@ export function SettingsView({
             download
             className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-subtle px-4 text-xs font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Download JSON Backup
+            Unduh Cadangan JSON
           </a>
+        </div>
+      </section>
+
+      {/* System Health & Emergency Controls */}
+      <section aria-labelledby="system-health-heading" className="space-y-4">
+        <SectionHeader
+          title="Kesehatan Sistem & Kontrol Darurat"
+          action={
+            <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+              Terverifikasi pemilik · Ditegakkan server
+            </span>
+          }
+        />
+        <div
+          id="system-health-heading"
+          className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {[
+              { label: "Neon DB", value: systemHealth.databaseStatus },
+              { label: "Penjadwal", value: systemHealth.schedulerStatus },
+              { label: "Alur Kerja AI", value: systemHealth.aiStatus },
+              { label: "Integrasi", value: systemHealth.integrationsStatus },
+              { label: "Web Push", value: systemHealth.pushStatus },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="rounded-lg border border-border bg-background p-3"
+              >
+                <p className="font-mono text-[11px] text-muted-foreground">
+                  {item.label}
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-medium text-foreground">
+                  {item.value}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <p className="font-mono text-[11px] text-muted-foreground">
+            Pekerjaan sukses terakhir: {systemHealth.lastSuccessAt ?? "Belum tercatat"} · Gagal terbaru: {systemHealth.failedJobsCount} · Usulan tertunda: {systemHealth.pendingProposalsCount}
+          </p>
+
+          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={safetyBusy !== null}
+              onClick={async () => {
+                setSafetyBusy("jobs");
+                const nextPaused = !systemHealth.allJobsPaused;
+                const res = await emergencyPauseJobsAction(nextPaused);
+                setSafetyBusy(null);
+                setFeedback(
+                  res.ok
+                    ? {
+                        type: "ok",
+                        message: nextPaused
+                          ? "Semua pekerjaan latar dijeda."
+                          : "Pekerjaan latar dilanjutkan.",
+                      }
+                    : { type: "error", message: res.error }
+                );
+              }}
+              className="min-h-10 text-xs"
+            >
+              {systemHealth.allJobsPaused
+                ? "Lanjutkan Semua Pekerjaan"
+                : "Jeda Semua Pekerjaan"}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={safetyBusy !== null}
+              onClick={async () => {
+                setSafetyBusy("ai");
+                const nextPaused = !systemHealth.aiPaused;
+                const res = await emergencyPauseAiAction(nextPaused);
+                setSafetyBusy(null);
+                setFeedback(
+                  res.ok
+                    ? {
+                        type: "ok",
+                        message: nextPaused
+                          ? "Alur kerja AI dijeda (batas harian = 0)."
+                          : "Alur kerja AI dilanjutkan (batas = 20/hari).",
+                      }
+                    : { type: "error", message: res.error }
+                );
+              }}
+              className="min-h-10 text-xs"
+            >
+              {systemHealth.aiPaused
+                ? "Lanjutkan Alur AI"
+                : "Jeda Alur AI"}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={
+                safetyBusy !== null || systemHealth.pendingProposalsCount === 0
+              }
+              onClick={async () => {
+                setSafetyBusy("proposals");
+                const res = await cancelAllPendingProposalsAction();
+                setSafetyBusy(null);
+                setFeedback(
+                  res.ok
+                    ? {
+                        type: "ok",
+                        message: `Membatalkan ${res.data.cancelledCount} usulan aksi tertunda.`,
+                      }
+                    : { type: "error", message: res.error }
+                );
+              }}
+              className="min-h-10 text-xs"
+            >
+              Batalkan Usulan Tertunda ({systemHealth.pendingProposalsCount})
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Agent Orchestrator Settings */}
+      <section aria-labelledby="agent-settings-heading" className="space-y-4">
+        <SectionHeader
+          title="Orkestrator Agen"
+          action={
+            <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+              {agentSettings.name} v{agentSettings.version} · {agentSettings.approvalPolicy}
+            </span>
+          }
+        />
+        <div
+          id="agent-settings-heading"
+          className="space-y-4 rounded-xl border border-border bg-surface p-4 sm:p-5"
+        >
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <label htmlFor="agent-daily-runs" className="text-xs font-medium text-foreground">
+                Batas Eksekusi Agen Harian
+              </label>
+              <Input
+                id="agent-daily-runs"
+                type="number"
+                min={1}
+                max={10}
+                value={agentDailyLimit}
+                onChange={(e) => setAgentDailyLimit(e.target.value)}
+                className="min-h-10 bg-background font-mono text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="agent-per-run-ai" className="text-xs font-medium text-foreground">
+                Batas Permintaan AI per Eksekusi
+              </label>
+              <Input
+                id="agent-per-run-ai"
+                type="number"
+                min={0}
+                max={6}
+                value={agentPerRunAi}
+                onChange={(e) => setAgentPerRunAi(e.target.value)}
+                className="min-h-10 bg-background font-mono text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="agent-max-steps" className="text-xs font-medium text-foreground">
+                Maks. Langkah per Eksekusi
+              </label>
+              <Input
+                id="agent-max-steps"
+                type="number"
+                min={1}
+                max={5}
+                value={agentMaxSteps}
+                onChange={(e) => setAgentMaxSteps(e.target.value)}
+                className="min-h-10 bg-background font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={agentEnabled}
+                onClick={() => setAgentEnabled((v) => !v)}
+                className={cn(
+                  "min-h-9 rounded-lg border px-2.5 font-mono text-xs transition-colors",
+                  agentEnabled
+                    ? "border-lavender/40 bg-lavender/10 text-foreground"
+                    : "border-border bg-background text-muted-foreground"
+                )}
+              >
+                Mode Agen: {agentEnabled ? "Aktif" : "Nonaktif"}
+              </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={agentEmergencyPaused}
+                onClick={() => setAgentEmergencyPaused((v) => !v)}
+                className={cn(
+                  "min-h-9 rounded-lg border px-2.5 font-mono text-xs transition-colors",
+                  agentEmergencyPaused
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
+                    : "border-border bg-background text-muted-foreground"
+                )}
+              >
+                Jeda Darurat: {agentEmergencyPaused ? "Aktif" : "Nonaktif"}
+              </button>
+            </div>
+
+            <Button
+              type="button"
+              disabled={savingAgent}
+              onClick={async () => {
+                setSavingAgent(true);
+                const res = await updateAgentSettingsAction({
+                  enabled: agentEnabled,
+                  emergencyPaused: agentEmergencyPaused,
+                  dailyRunLimit: Number(agentDailyLimit) || 3,
+                  perRunAiLimit: Number(agentPerRunAi) || 4,
+                  maxSteps: Number(agentMaxSteps) || 5,
+                });
+                setSavingAgent(false);
+                setFeedback(
+                  res.ok
+                    ? {
+                        type: "ok",
+                        message: "Pengaturan Orkestrator Agen disimpan.",
+                      }
+                    : { type: "error", message: res.error }
+                );
+              }}
+              className="min-h-10 text-xs"
+            >
+              {savingAgent ? "Menyimpan..." : "Simpan pengaturan agen"}
+            </Button>
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-xs font-medium text-foreground">
+              Daftar Agen Khusus &amp; Umum ({specializedAgents.length})
+            </p>
+            <div className="divide-y divide-border rounded-lg border border-border bg-background">
+              {specializedAgents.map((ag) => (
+                <div
+                  key={ag.agentId}
+                  className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-foreground">
+                        {ag.name}
+                      </span>
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        {ag.agentId} · v{ag.version}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {ag.description}
+                    </p>
+                    <p className="font-mono text-[10px] text-muted-foreground/80">
+                      Alat: {ag.allowedTools.join(", ")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={ag.enabled}
+                    onClick={async () => {
+                      const res = await toggleSpecializedAgentAction({
+                        agentId: ag.agentId,
+                        enabled: !ag.enabled,
+                      });
+                      setFeedback(
+                        res.ok
+                          ? {
+                              type: "ok",
+                              message: `${ag.name} ${!ag.enabled ? "diaktifkan" : "dinonaktifkan"}.`,
+                            }
+                          : { type: "error", message: res.error }
+                      );
+                    }}
+                    className={cn(
+                      "min-h-9 shrink-0 rounded-lg border px-3 font-mono text-xs transition-colors",
+                      ag.enabled
+                        ? "border-lavender/50 bg-lavender/15 text-foreground"
+                        : "border-border bg-surface-subtle text-muted-foreground"
+                    )}
+                  >
+                    {ag.enabled ? "Aktif" : "Nonaktif"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
     </PageContainer>

@@ -4,11 +4,12 @@ import { db } from "@/db";
 import {
   actionProposals,
   detectedPatterns,
-  goals,
   projects,
   recommendations,
 } from "@/db/schema";
 import { discoverContextConnections } from "@/core/proactive/context-connection-engine";
+import { getGoalsWorkspaceBundles } from "@/core/goals/executor";
+import { getAgentSpec } from "@/core/agent/types";
 import { PageContainer } from "@/components/layout/page-container";
 import { LoadingState } from "@/components/shared/loading-state";
 import { RecommendationsView } from "@/components/recommendations/recommendations-view";
@@ -19,7 +20,7 @@ async function RecommendationsContent() {
   const owner = await requireOwnerForPage();
   const [
     projectRows,
-    goalRows,
+    goalBundles,
     patternRows,
     recRows,
     proposalRows,
@@ -29,11 +30,7 @@ async function RecommendationsContent() {
       .select({ id: projects.id, name: projects.name })
       .from(projects)
       .where(eq(projects.ownerId, owner.userId)),
-    db
-      .select()
-      .from(goals)
-      .where(eq(goals.ownerId, owner.userId))
-      .orderBy(desc(goals.updatedAt)),
+    getGoalsWorkspaceBundles(owner.userId),
     db
       .select()
       .from(detectedPatterns)
@@ -58,16 +55,60 @@ async function RecommendationsContent() {
     <RecommendationsView
       timezone={owner.profile.timezone}
       projects={projectRows}
-      goals={goalRows.map((g) => ({
-        id: g.id,
-        title: g.title,
-        description: g.description,
-        status: g.status,
-        progressPercent: g.progressPercent,
-        targetDate: g.targetDate
-          ? formatJakartaTimestamp(g.targetDate, owner.profile.timezone)
+      goals={goalBundles.map((b) => ({
+        id: b.goal.id,
+        title: b.goal.title,
+        description: b.goal.description,
+        priority: b.goal.priority,
+        status: b.goal.status,
+        selectedAgentId: b.goal.selectedAgentId,
+        selectedAgentName: getAgentSpec(b.goal.selectedAgentId).name,
+        executionPolicyMode: b.goal.executionPolicyMode,
+        planApproved: b.goal.planApproved,
+        planVersion: b.goal.planVersion,
+        progressPercent: b.goal.progressPercent,
+        targetDate: b.goal.targetDate
+          ? formatJakartaTimestamp(b.goal.targetDate, owner.profile.timezone)
           : null,
-        reviewNotes: Array.isArray(g.reviewNotes) ? g.reviewNotes : [],
+        reviewNotes: Array.isArray(b.goal.reviewNotes) ? b.goal.reviewNotes : [],
+        checkpointsCount: b.checkpointsCount,
+        milestones: b.milestones.map((m) => ({
+          id: m.id,
+          orderIndex: m.orderIndex,
+          title: m.title,
+          status: m.status,
+          completionEvidence: m.completionEvidence,
+        })),
+        workItems: b.workItems.map((w) => ({
+          id: w.id,
+          orderIndex: w.orderIndex,
+          title: w.title,
+          status: w.status,
+          deliverableType: w.deliverableType,
+          requiresApproval: w.requiresApproval,
+        })),
+        policy: b.policy
+          ? {
+              mode: b.policy.mode,
+              scheduledEnabled: b.policy.scheduledEnabled,
+              expiresAt: b.policy.expiresAt
+                ? formatJakartaTimestamp(b.policy.expiresAt, owner.profile.timezone)
+                : null,
+              runsExecuted: b.policy.runsExecuted,
+              maxRunCount: b.policy.maxRunCount,
+              revokedAt: b.policy.revokedAt ? true : false,
+            }
+          : null,
+        deliverables: b.deliverables.map((d) => ({
+          id: d.id,
+          title: d.title,
+          deliverableType: d.deliverableType,
+          content: d.content,
+          generationMethod: d.generationMethod,
+          version: d.version,
+          reviewStatus: d.reviewStatus,
+          createdAt: formatJakartaTimestamp(d.createdAt, owner.profile.timezone),
+        })),
       }))}
       patterns={patternRows.map((p) => ({
         id: p.id,

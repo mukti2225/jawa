@@ -21,8 +21,8 @@ export interface BriefingSpec {
 export const BRIEFING_SPECS: readonly BriefingSpec[] = [
   {
     type: "morning_briefing",
-    label: "Morning Briefing",
-    description: "Greeting, today's agenda, deadlines, unresolved insights, and priorities.",
+    label: "Ringkasan Pagi",
+    description: "Sapaan, agenda hari ini, tenggat waktu, insight terbuka, dan prioritas.",
     defaultLocalTime: "07:00",
     defaultDayOfWeek: null,
     defaultAiEnabled: true,
@@ -30,8 +30,8 @@ export const BRIEFING_SPECS: readonly BriefingSpec[] = [
   },
   {
     type: "midday_check",
-    label: "Midday Check",
-    description: "Completed tasks, remaining priorities, upcoming events, and morning changes.",
+    label: "Evaluasi Siang",
+    description: "Tugas selesai, sisa prioritas, agenda mendatang, dan perubahan sejak pagi.",
     defaultLocalTime: "12:00",
     defaultDayOfWeek: null,
     defaultAiEnabled: false,
@@ -39,8 +39,8 @@ export const BRIEFING_SPECS: readonly BriefingSpec[] = [
   },
   {
     type: "progress_review",
-    label: "Project Progress Review",
-    description: "Task completion stats, GitHub activity, deadlines, and inactive projects.",
+    label: "Evaluasi Progres Proyek",
+    description: "Statistik penyelesaian tugas, aktivitas GitHub, tenggat, dan proyek tidak aktif.",
     defaultLocalTime: "18:00",
     defaultDayOfWeek: null,
     defaultAiEnabled: false,
@@ -48,8 +48,8 @@ export const BRIEFING_SPECS: readonly BriefingSpec[] = [
   },
   {
     type: "daily_recap",
-    label: "Daily Recap",
-    description: "Completed work, recorded activity, unresolved priorities, and tomorrow's prep.",
+    label: "Ringkasan Harian",
+    description: "Pekerjaan selesai, aktivitas tercatat, prioritas terbuka, dan persiapan besok.",
     defaultLocalTime: "22:00",
     defaultDayOfWeek: null,
     defaultAiEnabled: true,
@@ -57,10 +57,10 @@ export const BRIEFING_SPECS: readonly BriefingSpec[] = [
   },
   {
     type: "weekly_review",
-    label: "Weekly Intelligence Review",
-    description: "Weekly stats, project progress, GitHub activity, and evidence-based suggestions.",
+    label: "Evaluasi Mingguan",
+    description: "Statistik mingguan, progres proyek, aktivitas GitHub, dan saran berbasis bukti.",
     defaultLocalTime: "20:00",
-    defaultDayOfWeek: 0, // Sunday
+    defaultDayOfWeek: 0, // Minggu
     defaultAiEnabled: true,
     jobId: "generate_weekly_review",
   },

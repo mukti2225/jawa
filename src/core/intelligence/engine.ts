@@ -10,6 +10,8 @@ import {
   type ProfileRow,
 } from "@/db/schema";
 import { getActiveAIProvider } from "@/core/ai/gemini-provider";
+import { buildJawirPersonalityPrompt } from "@/core/ai/personality";
+import { frameUntrustedData } from "@/core/ai/agent-safety";
 import { getAIConfig } from "@/core/ai/provider";
 import { getDailyAiUsage, recordAiUsage } from "@/core/ai/usage";
 import { collectBriefingContext } from "@/core/intelligence/context-collector";
@@ -157,11 +159,21 @@ export async function generateBriefing(input: {
       try {
         const aiRes = await provider.generate({
           system: [
-            `You are JAWIR generating a concise ${BRIEFING_SPEC_MAP.get(briefingType)?.label ?? briefingType} narrative.`,
-            `Use ONLY the provided verified facts. Do not invent tasks, events, or deadlines.`,
-            `Keep the summary under 110 words and clearly separate facts from suggestions.`,
+            buildJawirPersonalityPrompt("briefing"),
+            `Susun narasi ringkas untuk ${BRIEFING_SPEC_MAP.get(briefingType)?.label ?? briefingType}.`,
+            `Gunakan HANYA fakta terverifikasi yang tersedia. Jangan pernah mengarang tugas, jadwal, atau tenggat.`,
+            `Jaga panjang ringkasan di bawah 110 kata dan pisahkan fakta dari saran dengan jelas.`,
           ].join(" "),
-          messages: [{ role: "user", content: ctx.aiSafePromptContext }],
+          messages: [
+            {
+              role: "user",
+              content: frameUntrustedData(
+                "workspace_briefing_context",
+                ctx.aiSafePromptContext,
+                2400
+              ),
+            },
+          ],
           tools: {},
           maxSteps: 1,
           maxOutputTokens: 280,

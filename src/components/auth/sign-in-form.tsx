@@ -31,11 +31,11 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
         const result = await authClient.signUp.email({
           email: email.trim(),
           password,
-          name: name.trim() || email.trim().split("@")[0] || "Owner",
+          name: name.trim() || email.trim().split("@")[0] || "Pemilik",
         });
 
         if (result.error) {
-          setError(result.error.message || "Unable to create owner account.");
+          setError(result.error.message || "Gagal membuat akun pemilik.");
           setPending(false);
           return;
         }
@@ -47,7 +47,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
 
         if (result.error) {
           setError(
-            result.error.message || "Invalid email or password. Please retry."
+            result.error.message || "Email atau kata sandi tidak valid. Silakan coba lagi."
           );
           setPending(false);
           return;
@@ -58,7 +58,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/");
     } catch {
-      setError("Authentication request failed. Please try again.");
+      setError("Permintaan autentikasi gagal. Silakan coba lagi.");
       setPending(false);
     }
   };
@@ -72,12 +72,12 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
             <span className="font-mono uppercase tracking-wider">JAWIR</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {mode === "sign-in" ? "Sign in" : "Initialize owner account"}
+            {mode === "sign-in" ? "Masuk" : "Inisialisasi akun pemilik"}
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
             {hasOwner
-              ? "Personal Intelligence System · Single-owner workspace."
-              : "Create your single-owner account to initialize your Neon workspace."}
+              ? "Sistem Kecerdasan Personal · Ruang kerja pemilik tunggal."
+              : "Buat akun pemilik tunggal untuk menginisialisasi ruang kerja Neon kamu."}
           </p>
         </div>
 
@@ -85,7 +85,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
           <div
             className="flex gap-1.5"
             role="tablist"
-            aria-label="Authentication mode"
+            aria-label="Mode autentikasi"
           >
             <button
               type="button"
@@ -102,7 +102,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
                   : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
               )}
             >
-              Create Owner
+              Buat Akun Pemilik
             </button>
             <button
               type="button"
@@ -119,7 +119,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
                   : "border-border bg-surface-subtle text-muted-foreground hover:text-foreground"
               )}
             >
-              Sign In
+              Masuk
             </button>
           </div>
         )}
@@ -131,7 +131,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
                 htmlFor="auth-name"
                 className="text-xs font-medium text-foreground"
               >
-                Display name
+                Nama tampilan
               </label>
               <Input
                 id="auth-name"
@@ -158,7 +158,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="owner@example.com"
+              placeholder="pemilik@contoh.id"
               autoComplete="email"
               className="min-h-11 bg-background"
             />
@@ -169,7 +169,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
               htmlFor="auth-password"
               className="text-xs font-medium text-foreground"
             >
-              Password
+              Kata sandi
             </label>
             <Input
               id="auth-password"
@@ -178,7 +178,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
+              placeholder="Minimal 8 karakter"
               autoComplete={
                 mode === "sign-in" ? "current-password" : "new-password"
               }
@@ -203,16 +203,16 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
             <Lock className="size-4" />
             <span>
               {pending
-                ? "Authenticating..."
+                ? "Memverifikasi..."
                 : mode === "sign-in"
-                  ? "Sign in to JAWIR"
-                  : "Create Owner Account"}
+                  ? "Masuk ke JAWIR"
+                  : "Buat Akun Pemilik"}
             </span>
           </Button>
         </form>
 
         <p className="border-t border-border pt-4 font-mono text-[11px] text-muted-foreground">
-          Protected by Neon Auth · Single-owner access only
+          Dilindungi oleh Neon Auth · Akses pemilik tunggal
         </p>
       </div>
     </div>

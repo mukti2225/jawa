@@ -15,28 +15,28 @@ export function buildDeterministicBriefing(
 
   const freshnessLine =
     staleSources.length > 0
-      ? `Stale integrations: ${staleSources.join(", ")}.`
+      ? `Integrasi perlu sinkron ulang: ${staleSources.join(", ")}.`
       : null;
 
   if (type === "morning_briefing") {
     const headline =
       stats.overdueTasks > 0 || stats.dueWithin24h > 0
-        ? `${ctx.greeting}, ${ctx.ownerName}. ${stats.overdueTasks} overdue and ${stats.dueWithin24h} due within 24h.`
+        ? `${ctx.greeting}, ${ctx.ownerName}. Ada ${stats.overdueTasks} tugas terlambat dan ${stats.dueWithin24h} jatuh tempo dalam 24 jam.`
         : stats.openTasks === 0
-          ? `${ctx.greeting}, ${ctx.ownerName}. Workspace is clear with no open tasks.`
-          : `${ctx.greeting}, ${ctx.ownerName}. ${stats.openTasks} open tasks across ${stats.activeProjects} active projects.`;
+          ? `${ctx.greeting}, ${ctx.ownerName}. Ruang kerjamu bersih tanpa tugas terbuka.`
+          : `${ctx.greeting}, ${ctx.ownerName}. Ada ${stats.openTasks} tugas terbuka di ${stats.activeProjects} proyek aktif.`;
 
     const lines: string[] = [
-      `• Agenda today: ${ctx.agendaToday.length > 0 ? ctx.agendaToday.map((a) => `${a.title} (${a.timeLabel})`).join(", ") : "No synced calendar events today."}`,
-      `• Deadlines: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 4).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "No upcoming deadlines."}`,
-      `• Unresolved insights: ${stats.activeInsights} active (${stats.criticalOrHighInsights} high/critical).`,
-      `• Priority tasks: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "None flagged."}`,
+      `• Agenda hari ini: ${ctx.agendaToday.length > 0 ? ctx.agendaToday.map((a) => `${a.title} (${a.timeLabel})`).join(", ") : "Tidak ada jadwal kalender tersinkron hari ini."}`,
+      `• Tenggat waktu: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 4).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "Tidak ada tenggat mendatang."}`,
+      `• Insight terbuka: ${stats.activeInsights} aktif (${stats.criticalOrHighInsights} tinggi/kritis).`,
+      `• Tugas prioritas: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "Belum ada yang ditandai."}`,
     ];
     if (stats.unreadEmailsLocal > 0) {
-      lines.push(`• Local Gmail signal: ${stats.unreadEmailsLocal} unread inbox messages synced.`);
+      lines.push(`• Sinyal Gmail lokal: ${stats.unreadEmailsLocal} pesan belum dibaca tersinkron.`);
     }
     if (ctx.integrationWarnings.length > 0) {
-      lines.push(`• Integration warnings: ${ctx.integrationWarnings.join("; ")}`);
+      lines.push(`• Peringatan integrasi: ${ctx.integrationWarnings.join("; ")}`);
     }
     if (freshnessLine) lines.push(`• ${freshnessLine}`);
 
@@ -44,12 +44,12 @@ export function buildDeterministicBriefing(
   }
 
   if (type === "midday_check") {
-    const headline = `Midday Check: ${stats.completedToday} completed today, ${stats.openTasks} open remaining.`;
+    const headline = `Evaluasi Siang: ${stats.completedToday} selesai hari ini, ${stats.openTasks} tugas masih terbuka.`;
     const lines: string[] = [
-      `• Completed today: ${ctx.completedTasksToday.length > 0 ? ctx.completedTasksToday.join(", ") : "None yet."}`,
-      `• Remaining priorities: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "No priority tasks pending."}`,
-      `• Today's agenda: ${ctx.agendaToday.length > 0 ? ctx.agendaToday.map((a) => a.title).join(", ") : "Clear."}`,
-      `• Active insights: ${stats.activeInsights} requiring review.`,
+      `• Selesai hari ini: ${ctx.completedTasksToday.length > 0 ? ctx.completedTasksToday.join(", ") : "Belum ada."}`,
+      `• Sisa prioritas: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "Tidak ada tugas prioritas tertunda."}`,
+      `• Agenda hari ini: ${ctx.agendaToday.length > 0 ? ctx.agendaToday.map((a) => a.title).join(", ") : "Kosong."}`,
+      `• Insight aktif: ${stats.activeInsights} perlu ditinjau.`,
     ];
     if (freshnessLine) lines.push(`• ${freshnessLine}`);
     return { headline, deterministicSummary: lines.join("\n") };
@@ -57,39 +57,39 @@ export function buildDeterministicBriefing(
 
   if (type === "progress_review") {
     const inactive = ctx.projectSummaries.filter((p) => p.inactiveDays >= 7);
-    const headline = `Project Progress: ${stats.activeProjects} active projects (${inactive.length} inactive 7+ days).`;
+    const headline = `Evaluasi Progres Proyek: ${stats.activeProjects} proyek aktif (${inactive.length} tidak aktif 7+ hari).`;
     const lines: string[] = [
       ...ctx.projectSummaries.slice(0, 5).map(
         (p) =>
-          `• ${p.name} [${p.status}]: ${p.completedTasks} done, ${p.openTasks} open (${p.inactiveDays}d since update).`
+          `• ${p.name} [${p.status}]: ${p.completedTasks} selesai, ${p.openTasks} terbuka (${p.inactiveDays}h sejak pembaruan).`
       ),
-      `• GitHub activity (fact only, not completion %): ${ctx.githubHighlights.length > 0 ? ctx.githubHighlights.slice(0, 3).map((g) => `${g.repo}: ${g.title}`).join("; ") : "No recent synced GitHub events."}`,
-      `• Upcoming deadlines: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 3).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "None."}`,
+      `• Aktivitas GitHub (fakta saja, bukan % selesai): ${ctx.githubHighlights.length > 0 ? ctx.githubHighlights.slice(0, 3).map((g) => `${g.repo}: ${g.title}`).join("; ") : "Belum ada aktivitas GitHub tersinkron."}`,
+      `• Tenggat mendatang: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 3).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "Tidak ada."}`,
     ];
     if (ctx.projectSummaries.length === 0) {
-      lines.unshift("• No projects created yet.");
+      lines.unshift("• Belum ada proyek yang dibuat.");
     }
     return { headline, deterministicSummary: lines.join("\n") };
   }
 
   if (type === "daily_recap") {
-    const headline = `Daily Recap: ${stats.completedToday} task${stats.completedToday === 1 ? "" : "s"} completed today, ${stats.openTasks} open for tomorrow.`;
+    const headline = `Ringkasan Harian: ${stats.completedToday} tugas selesai hari ini, ${stats.openTasks} terbuka untuk besok.`;
     const lines: string[] = [
-      `• Achievements today: ${ctx.completedTasksToday.length > 0 ? ctx.completedTasksToday.join(", ") : "No tasks marked completed today."}`,
-      `• Recorded activity: ${ctx.recentActivityTitles.length > 0 ? ctx.recentActivityTitles.slice(0, 4).join("; ") : "No recent activity logged."}`,
-      `• Unresolved priorities: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "None."}`,
-      `• Tomorrow's agenda: ${ctx.agendaTomorrow.length > 0 ? ctx.agendaTomorrow.map((a) => `${a.title} (${a.timeLabel})`).join(", ") : "No synced calendar events for tomorrow."}`,
+      `• Pencapaian hari ini: ${ctx.completedTasksToday.length > 0 ? ctx.completedTasksToday.join(", ") : "Belum ada tugas yang ditandai selesai hari ini."}`,
+      `• Aktivitas tercatat: ${ctx.recentActivityTitles.length > 0 ? ctx.recentActivityTitles.slice(0, 4).join("; ") : "Belum ada aktivitas terbaru."}`,
+      `• Prioritas belum selesai: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "Tidak ada."}`,
+      `• Agenda besok: ${ctx.agendaTomorrow.length > 0 ? ctx.agendaTomorrow.map((a) => `${a.title} (${a.timeLabel})`).join(", ") : "Tidak ada jadwal kalender tersinkron untuk besok."}`,
     ];
     return { headline, deterministicSummary: lines.join("\n") };
   }
 
   // weekly_review
-  const headline = `Weekly Review (${ctx.reportingPeriod}): ${stats.completedThisWeek} tasks completed this week, ${stats.openTasks} remaining.`;
+  const headline = `Evaluasi Mingguan (${ctx.reportingPeriod}): ${stats.completedThisWeek} tugas selesai minggu ini, ${stats.openTasks} tersisa.`;
   const lines: string[] = [
-    `• Weekly stats: ${stats.completedThisWeek} completed tasks, ${stats.activeProjects} active projects, ${stats.activeInsights} open insights.`,
-    `• Project progress: ${ctx.projectSummaries.length > 0 ? ctx.projectSummaries.slice(0, 4).map((p) => `${p.name} (${p.completedTasks}/${p.completedTasks + p.openTasks})`).join(", ") : "No projects."}`,
-    `• GitHub summary: ${ctx.githubHighlights.length > 0 ? `${ctx.githubHighlights.length} recent synced items` : "No synced GitHub activity."}`,
-    `• Upcoming focus: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 4).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "Review and plan next week's priorities."}`,
+    `• Statistik mingguan: ${stats.completedThisWeek} tugas selesai, ${stats.activeProjects} proyek aktif, ${stats.activeInsights} insight terbuka.`,
+    `• Progres proyek: ${ctx.projectSummaries.length > 0 ? ctx.projectSummaries.slice(0, 4).map((p) => `${p.name} (${p.completedTasks}/${p.completedTasks + p.openTasks})`).join(", ") : "Belum ada proyek."}`,
+    `• Ringkasan GitHub: ${ctx.githubHighlights.length > 0 ? `${ctx.githubHighlights.length} aktivitas tersinkron terbaru` : "Belum ada aktivitas GitHub tersinkron."}`,
+    `• Fokus berikutnya: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 4).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "Tinjau dan rencanakan prioritas minggu depan."}`,
   ];
   return { headline, deterministicSummary: lines.join("\n") };
 }

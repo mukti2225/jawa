@@ -25,9 +25,9 @@ interface QuickCaptureDialogProps {
 }
 
 const CAPTURE_KINDS: { value: CaptureKind; label: string }[] = [
-  { value: "note", label: "Note" },
-  { value: "task", label: "Task" },
-  { value: "idea", label: "Idea" },
+  { value: "note", label: "Catatan" },
+  { value: "task", label: "Tugas" },
+  { value: "idea", label: "Ide" },
 ];
 
 export function QuickCaptureDialog({
@@ -82,15 +82,15 @@ export function QuickCaptureDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Quick Capture</DialogTitle>
+          <DialogTitle>Catat Cepat</DialogTitle>
           <DialogDescription>
-            Save a note, task, or idea directly to your Neon PostgreSQL
-            workspace.
+            Simpan catatan, tugas, atau ide langsung ke ruang kerja Neon
+            PostgreSQL kamu.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Capture type">
+          <div className="flex gap-1.5" role="radiogroup" aria-label="Jenis catatan">
             {CAPTURE_KINDS.map((option) => (
               <button
                 key={option.value}
@@ -112,7 +112,7 @@ export function QuickCaptureDialog({
 
           <div className="space-y-1.5">
             <label htmlFor="quick-capture-input" className="sr-only">
-              Capture text
+              Isi catatan
             </label>
             <Input
               id="quick-capture-input"
@@ -120,10 +120,10 @@ export function QuickCaptureDialog({
               onChange={(e) => setText(e.target.value)}
               placeholder={
                 kind === "task"
-                  ? "e.g., Review RLS policy before Friday"
+                  ? "cth., Tinjau kebijakan RLS sebelum Jumat"
                   : kind === "idea"
-                    ? "e.g., Add weekly briefing archive view"
-                    : "e.g., Meeting note or quick context..."
+                    ? "cth., Tambah tampilan arsip evaluasi mingguan"
+                    : "cth., Catatan rapat atau konteks singkat..."
               }
               className="min-h-11"
               autoFocus
@@ -138,7 +138,7 @@ export function QuickCaptureDialog({
 
           <DialogFooter className="sm:justify-between">
             <span className="self-center font-mono text-[11px] text-muted-foreground">
-              Persisted · 0 AI calls
+              Tersimpan · 0 panggilan AI
             </span>
             <Button
               type="submit"
@@ -148,12 +148,14 @@ export function QuickCaptureDialog({
               {savedNotice ? (
                 <>
                   <Check className="size-4" />
-                  Saved
+                  Tersimpan
                 </>
               ) : (
                 <>
                   <Plus className="size-4" />
-                  {pending ? "Saving..." : `Save ${kind}`}
+                  {pending
+                    ? "Menyimpan..."
+                    : `Simpan ${kind === "task" ? "Tugas" : kind === "idea" ? "Ide" : "Catatan"}`}
                 </>
               )}
             </Button>

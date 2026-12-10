@@ -47,11 +47,11 @@ Centralized in `src/app/globals.css`:
 ## 5. Navigation Architecture
 
 ### Mobile (`< 768 px`)
-- **Bottom Navigation (5 primary Blueprint destinations):** `Home` (`/`), `Activity` (`/activity`), `Jawir` (`/assistant`), `Memory` (`/memory`), `Settings` (`/settings`).
-- **Compact Mobile Top Bar:** Brand mark (`JAWIR`), direct 1-tap `Projects` (`/projects`) link, global Quick Capture trigger, and Theme Toggle.
+- **Bottom Navigation (5 primary Blueprint destinations):** `Beranda` (`/`), `Aktivitas` (`/activity`), `JAWIR` (`/assistant`), `Ingatan` (`/memory`), `Pengaturan` (`/settings`).
+- **Compact Mobile Top Bar:** Brand mark (`JAWIR`), direct 1-tap `Proyek` (`/projects`) link, global Catat Cepat trigger, Notifikasi bell, and Theme Toggle.
 
 ### Desktop (`>= 768 px`)
-- **Persistent Left Sidebar (`DesktopSidebar`):** All 6 destinations (`Home`, `Activity`, `Assistant`, `Memory`, `Projects`, `Settings`), global Quick Capture button, Theme Toggle, and single-user status footer.
+- **Persistent Left Sidebar (`DesktopSidebar`):** All 6 destinations (`Beranda`, `Aktivitas`, `JAWIR`, `Ingatan`, `Proyek`, `Pengaturan`), global Catat Cepat button, Theme Toggle, and single-user status footer.
 - **Wider Workspace (`PageContainer`):** Centered max-width containers (`narrow`, `default`, `wide`) with responsive two-column layout on Home at `lg:`+.
 
 ## 6. Reusable Component Architecture

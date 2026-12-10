@@ -25,17 +25,17 @@ export type NotificationPriority = (typeof NOTIFICATION_PRIORITIES)[number];
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> =
   {
-    task_deadline: "Task Deadlines",
-    calendar_event: "Calendar Events",
-    schedule_conflict: "Schedule Conflicts",
-    daily_briefing: "Daily Briefings",
-    daily_recap: "Daily Recaps",
-    weekly_review: "Weekly Reviews",
-    recommendation: "Recommendations",
-    external_activity: "External Activity",
-    integration_failure: "Integration Failures",
-    ai_warning: "AI Budget Warnings",
-    system_alert: "System Alerts",
+    task_deadline: "Tenggat Tugas",
+    calendar_event: "Agenda Kalender",
+    schedule_conflict: "Bentrok Jadwal",
+    daily_briefing: "Ringkasan Pagi",
+    daily_recap: "Ringkasan Harian",
+    weekly_review: "Evaluasi Mingguan",
+    recommendation: "Rekomendasi",
+    external_activity: "Aktivitas Eksternal",
+    integration_failure: "Kegagalan Integrasi",
+    ai_warning: "Peringatan Kuota AI",
+    system_alert: "Peringatan Sistem",
   };
 
 export function isNotificationCategory(
