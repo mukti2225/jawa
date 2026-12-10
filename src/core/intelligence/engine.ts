@@ -157,7 +157,7 @@ export async function generateBriefing(input: {
       try {
         const aiRes = await provider.generate({
           system: [
-            `You are JARVIS generating a concise ${BRIEFING_SPEC_MAP.get(briefingType)?.label ?? briefingType} narrative.`,
+            `You are JAWIR generating a concise ${BRIEFING_SPEC_MAP.get(briefingType)?.label ?? briefingType} narrative.`,
             `Use ONLY the provided verified facts. Do not invent tasks, events, or deadlines.`,
             `Keep the summary under 110 words and clearly separate facts from suggestions.`,
           ].join(" "),

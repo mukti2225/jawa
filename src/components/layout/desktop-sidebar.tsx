@@ -57,7 +57,7 @@ export function DesktopSidebar({
             aria-hidden="true"
             className="size-2 rounded-full bg-lavender"
           />
-          <span>JARVIS</span>
+          <span>JAWIR</span>
         </Link>
         <NotificationBell unreadCount={unreadNotifications} compact />
       </div>

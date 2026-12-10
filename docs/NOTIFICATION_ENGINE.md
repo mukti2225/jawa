@@ -1,4 +1,4 @@
-# JARVIS — Notification Engine
+# JAWIR — Notification Engine
 
 > **Location:** `src/core/notifications/` (`types.ts`, `policy.ts`, `web-push.ts`, `engine.ts`)  
 > **UI:** Shell Notification Bell, Inbox (`/notifications`), Settings (`Notifications & Web Push`)  
@@ -19,7 +19,7 @@ Every notification stores `deduplicationKey`, `groupKey`, `relatedUrl` (validate
 
 - **Timezone & Quiet Hours:** Defaults to `Asia/Jakarta` and `23:00–07:00` (cross-midnight supported in `isWithinQuietHours()`). Non-urgent push notifications are suppressed/deferred during quiet hours; `critical` alerts are allowed through.
 - **Priority & Daily Caps:** Defaults to `minPushPriority = "high"` and `maxNonUrgentPushPerDay = 5`.
-- **Provider Acceptance vs Device Display:** `notification_deliveries` records `accepted_by_provider` when the push service returns HTTP 2xx; JARVIS never claims confirmed on-device display from provider acceptance alone.
+- **Provider Acceptance vs Device Display:** `notification_deliveries` records `accepted_by_provider` when the push service returns HTTP 2xx; JAWIR never claims confirmed on-device display from provider acceptance alone.
 - **In-App Fallback:** When Web Push is unsupported, denied, or unconfigured, all notifications remain accessible in `/notifications`.
 
 ---

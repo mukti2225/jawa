@@ -9,7 +9,7 @@
 
 ## 1. Context
 
-JARVIS is a single-user, mobile-first **Personal Intelligence System** (*"Your life, connected."*) with a strict **free-first** target (Rp0 operational cost while free tiers remain available), **privacy-first** isolation, and a **modular architecture** built on Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, Base UI, Nova preset, Geist typography, and Lucide icons.
+JAWIR is a single-user, mobile-first **Personal Intelligence System** (*"Your life, connected."*) with a strict **free-first** target (Rp0 operational cost while free tiers remain available), **privacy-first** isolation, and a **modular architecture** built on Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, Base UI, Nova preset, Geist typography, and Lucide icons.
 
 Phase 01 (Project Foundation) and Phase 02 (UI/UX Foundation) have been completed with zero database or auth dependencies installed yet. Before starting Phase 03 (Backend, Auth & Persistence), the project owner decided to replace the originally proposed Supabase backend bundle with **Neon PostgreSQL**, **Drizzle ORM / Drizzle Kit**, and **Neon Auth / Managed Better Auth**, paired with **Vercel** and an **external scheduler** for future automations.
 

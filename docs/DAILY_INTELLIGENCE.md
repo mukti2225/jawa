@@ -1,4 +1,4 @@
-# JARVIS — Daily Intelligence Engine
+# JAWIR — Daily Intelligence Engine
 
 > **Location:** `src/core/intelligence/` (`types.ts`, `context-collector.ts`, `templates.ts`, `engine.ts`)  
 > **UI:** Home (`/`), Briefing Archive (`/briefings`), Settings (`Daily Intelligence & Schedules`)  

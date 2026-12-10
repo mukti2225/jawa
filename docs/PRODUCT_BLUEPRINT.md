@@ -6,7 +6,7 @@ Pengguna: satu pemilik akun \| Platform: PWA mobile-first \| Target: biaya opera
 
 ## North Star
 
-JARVIS membantu pemiliknya memahami apa yang terjadi, mengetahui apa yang perlu diperhatikan, dan mengambil tindakan tanpa harus selalu memulai percakapan dengan AI.
+JAWIR membantu pemiliknya memahami apa yang terjadi, mengetahui apa yang perlu diperhatikan, dan mengambil tindakan tanpa harus selalu memulai percakapan dengan AI.
 
 ## Keputusan inti yang tidak boleh berubah tanpa persetujuan
 
@@ -30,7 +30,7 @@ Jadikan dokumen ini sumber acuan sebelum menambah fitur, mengubah desain, atau m
 
 ## Masalah yang diselesaikan
 
-Informasi pekerjaan, ide, agenda, dan perkembangan project tersebar di banyak aplikasi. Pemilik harus membuka banyak sumber untuk mengetahui prioritas. JARVIS mengumpulkan sinyal yang relevan, menyimpannya, dan menyajikan tindakan yang jelas.
+Informasi pekerjaan, ide, agenda, dan perkembangan project tersebar di banyak aplikasi. Pemilik harus membuka banyak sumber untuk mengetahui prioritas. JAWIR mengumpulkan sinyal yang relevan, menyimpannya, dan menyajikan tindakan yang jelas.
 
 ## Alur penggunaan utama
 
@@ -65,7 +65,7 @@ Tidak membuat ulang ChatGPT, aplikasi produktivitas serba lengkap, sistem pelaca
 |----------|-------------------------------------------------|
 | Home     | Briefing, perlu perhatian, tindakan cepat.      |
 | Activity | Riwayat event, hasil otomatisasi dan kesalahan. |
-| Jarvis   | Chat/perintah, saran aksi, konfirmasi.          |
+| Jawir   | Chat/perintah, saran aksi, konfirmasi.          |
 | Memory   | Catatan, ide, project dan pencarian.            |
 | Settings | Integrasi, jadwal, kuota, izin dan privasi.     |
 
@@ -222,7 +222,7 @@ Apakah fitur membantu memahami aktivitas, mengetahui prioritas, atau mengambil t
 
 ## Instruksi untuk coding agent (salin ke AGENTS.md)
 
-Anda adalah coding agent untuk JARVIS, Personal Intelligence System single-user. Gunakan dokumen blueprint ini sebagai sumber kebenaran produk. Prioritaskan mobile-first PWA, fungsi proaktif, free-first, privasi, dan arsitektur modular. Chat bukan halaman utama. Implementasikan hanya scope tahap yang diminta. Jangan menambah dependensi, integrasi, model berbayar, atau merombak UI/arsitektur tanpa alasan dan persetujuan. Periksa kode yang ada sebelum mengubahnya. Gunakan TypeScript, validasi input, RLS, server-side secrets, dan audit log. Gunakan rule engine sebelum AI. Selesaikan fitur secara bertahap dengan test, lint, typecheck, migration yang aman, serta laporan file yang diubah, risiko, dan pekerjaan tersisa. Jangan menyatakan fitur selesai jika belum diuji.
+Anda adalah coding agent untuk JAWIR, Personal Intelligence System single-user. Gunakan dokumen blueprint ini sebagai sumber kebenaran produk. Prioritaskan mobile-first PWA, fungsi proaktif, free-first, privasi, dan arsitektur modular. Chat bukan halaman utama. Implementasikan hanya scope tahap yang diminta. Jangan menambah dependensi, integrasi, model berbayar, atau merombak UI/arsitektur tanpa alasan dan persetujuan. Periksa kode yang ada sebelum mengubahnya. Gunakan TypeScript, validasi input, RLS, server-side secrets, dan audit log. Gunakan rule engine sebelum AI. Selesaikan fitur secara bertahap dengan test, lint, typecheck, migration yang aman, serta laporan file yang diubah, risiko, dan pekerjaan tersisa. Jangan menyatakan fitur selesai jika belum diuji.
 
 ## Struktur repository (usulan)
 

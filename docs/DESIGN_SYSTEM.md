@@ -1,4 +1,4 @@
-# JARVIS — Design System
+# JAWIR — Design System
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Section 02 — Experience).  
 > Built on **Tailwind CSS v4**, **shadcn/ui (`base-nova` preset)**, **Base UI (`@base-ui/react`)**, **Geist typography**, and **Lucide icons**.
@@ -47,8 +47,8 @@ Centralized in `src/app/globals.css`:
 ## 5. Navigation Architecture
 
 ### Mobile (`< 768 px`)
-- **Bottom Navigation (5 primary Blueprint destinations):** `Home` (`/`), `Activity` (`/activity`), `Jarvis` (`/assistant`), `Memory` (`/memory`), `Settings` (`/settings`).
-- **Compact Mobile Top Bar:** Brand mark (`JARVIS`), direct 1-tap `Projects` (`/projects`) link, global Quick Capture trigger, and Theme Toggle.
+- **Bottom Navigation (5 primary Blueprint destinations):** `Home` (`/`), `Activity` (`/activity`), `Jawir` (`/assistant`), `Memory` (`/memory`), `Settings` (`/settings`).
+- **Compact Mobile Top Bar:** Brand mark (`JAWIR`), direct 1-tap `Projects` (`/projects`) link, global Quick Capture trigger, and Theme Toggle.
 
 ### Desktop (`>= 768 px`)
 - **Persistent Left Sidebar (`DesktopSidebar`):** All 6 destinations (`Home`, `Activity`, `Assistant`, `Memory`, `Projects`, `Settings`), global Quick Capture button, Theme Toggle, and single-user status footer.

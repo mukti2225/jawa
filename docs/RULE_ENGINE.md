@@ -1,4 +1,4 @@
-# JARVIS — Rule Engine & Intelligence Feed
+# JAWIR — Rule Engine & Intelligence Feed
 
 > **Location:** `src/core/rules/` (`registry.ts`, `engine.ts`)  
 > **Principle:** Deterministic evaluation before AI (**0 Gemini AI calls**), idempotent insights, automatic resolution, and owner control.

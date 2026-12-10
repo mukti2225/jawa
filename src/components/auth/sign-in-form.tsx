@@ -69,7 +69,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <span aria-hidden="true" className="size-2 rounded-full bg-lavender" />
-            <span className="font-mono uppercase tracking-wider">JARVIS</span>
+            <span className="font-mono uppercase tracking-wider">JAWIR</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {mode === "sign-in" ? "Sign in" : "Initialize owner account"}
@@ -205,7 +205,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
               {pending
                 ? "Authenticating..."
                 : mode === "sign-in"
-                  ? "Sign in to JARVIS"
+                  ? "Sign in to JAWIR"
                   : "Create Owner Account"}
             </span>
           </Button>

@@ -1,4 +1,4 @@
-// JARVIS App-Shell & Web Push Service Worker
+// JAWIR App-Shell & Web Push Service Worker
 // Privacy-first: never caches /api/*, /auth/*, or private HTML responses.
 const STATIC_CACHE = "jarvis-static-v1";
 
@@ -66,7 +66,7 @@ function sanitizeRelativePath(rawUrl) {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "JARVIS",
+    title: "JAWIR",
     body: "You have a new notification in your inbox.",
     url: "/notifications",
     tag: "jarvis-general",

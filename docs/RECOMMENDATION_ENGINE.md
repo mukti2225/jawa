@@ -1,4 +1,4 @@
-# JARVIS — Recommendation Engine
+# JAWIR — Recommendation Engine
 
 > **Categories (10):** `task_prioritization`, `deadline_risk`, `focus_window`, `project_continuation`, `project_review`, `goal_progress`, `memory_organization`, `schedule_preparation`, `integration_maintenance`, `ai_budget_management`
 

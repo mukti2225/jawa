@@ -1,7 +1,7 @@
-# JARVIS — Development Status
+# JAWIR — Development Status
 
 **Last Updated:** 2026-12-10  
-**Current Phase:** Phase 07A — Production Deployment Preparation (**Completed — Awaiting Owner Vercel Deploy**)  
+**Current Phase:** Phase 07A — Production Deployment Preparation (**Completed & Deployed `https://ai-jawir.vercel.app`**)  
 **Primary Source of Truth:** `docs/PRODUCT_BLUEPRINT.md`  
 **Latest Architecture Decision:** `docs/decisions/001-neon-database.md`
 
@@ -19,8 +19,8 @@
 | 06C | Daily Intelligence | **Completed** | 5 briefing types, deterministic-first + optional Gemini, `/briefings` |
 | 06D | Proactive Insights & Recommendations | **Completed** | Patterns, context connections, goals, 10 categories, `/recommendations` |
 | 06E | Notification Engine & Web Push | **Completed** | `web-push` + VAPID, Service Worker, quiet hours, `/notifications` |
-| 07A | Production Deployment Preparation | **Completed** | Vercel runtime pinning, audit, `.env.example`, `DEPLOYMENT.md`, `PRODUCTION_CHECKLIST.md`, `ENVIRONMENT_VARIABLES.md` |
-| 07B | Live Production & Cloud Scheduler Activation | Pending | Requires owner Vercel deployment before starting |
+| 07A | Production Deployment Preparation | **Completed & Deployed (`https://ai-jawir.vercel.app`)** | Vercel runtime pinning, lazy auth/db init, Neon Auth trusted domain registered, owner login verified |
+| 07B | Live Production & Cloud Scheduler Activation | Pending | Next milestone (activate `cron-job.org` & verify live production endpoints) |
 
 ---
 

@@ -1,4 +1,4 @@
-# JARVIS
+# JAWIR
 
 **Your life, connected.**  
 A single-user, mobile-first, proactive **Personal Intelligence System** designed to help its owner understand what is happening, know what needs attention, and take action without always having to start a chat with AI.

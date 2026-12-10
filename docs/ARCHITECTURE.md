@@ -1,4 +1,4 @@
-# JARVIS — System Architecture
+# JAWIR — System Architecture
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 03, 04, 05, and 07) and `docs/decisions/001-neon-database.md` (ADR-001).  
 > Status: **Phase 07A Production Prepared** — verified for Vercel Hobby (`nodejs` runtime pinned on `/api/cron/dispatch`, `/api/notifications/subscriptions`, and `/api/export`), Neon PostgreSQL (`33` tables), Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler/Background Jobs, Daily Intelligence, Proactive Recommendations, and Notification Engine & Web Push.
@@ -74,7 +74,7 @@ jarvis/
 | **Memory** | Stores facts, notes, projects, tasks, and events in Neon PostgreSQL with source provenance and timestamps (with future `pgvector` readiness). |
 | **Intelligence** | Evaluates deterministic rules first; invokes the provider-agnostic AI adapter only when interpretation or summarization is needed and quota allows. |
 | **Executor** | Validates permissions and confirmation requirements, runs approved actions, and records outcomes. |
-| **Delivery** | Renders Home briefing, Activity feed, Jarvis command surface, Memory workspace, Projects, Settings, and notifications. |
+| **Delivery** | Renders Home briefing, Activity feed, Jawir command surface, Memory workspace, Projects, Settings, and notifications. |
 
 ## 5. Standard Execution Flow
 

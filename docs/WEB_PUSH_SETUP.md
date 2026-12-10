@@ -1,4 +1,4 @@
-# JARVIS — Web Push Setup Guide (VAPID)
+# JAWIR — Web Push Setup Guide (VAPID)
 
 > **Runtime:** Node.js (`web-push` library)  
 > **Cost:** Rp0 (standards-based Web Push, zero third-party push brokers)
@@ -28,7 +28,7 @@ VAPID_SUBJECT="mailto:your-email@example.com"
 ## 2. Browser & Device Subscription Flow
 
 1. Open `/settings` -> **Notifications & Web Push** on a supported HTTPS browser (`localhost` is treated as a secure context).
-2. Click **Enable Push on This Device** (JARVIS never requests permission automatically on page load).
+2. Click **Enable Push on This Device** (JAWIR never requests permission automatically on page load).
 3. Approve the browser prompt; `ServiceWorkerRegister` + `/sw.js` registers the `PushManager` subscription and sends it to `POST /api/notifications/subscriptions`.
 4. Click **Send Test Notification** to verify in-app + Web Push delivery.
 

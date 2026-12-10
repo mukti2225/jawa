@@ -1,4 +1,4 @@
-# JARVIS — Production Readiness Checklist
+# JAWIR — Production Readiness Checklist
 
 ## Code & Build
 - [x] `npm run lint` passes with 0 errors

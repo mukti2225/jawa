@@ -1,6 +1,6 @@
-# JARVIS — Integration Security & Privacy Policy
+# JAWIR — Integration Security & Privacy Policy
 
-> **Scope:** Security, encryption, prompt-injection defense, and Google API Services User Data Policy compliance for JARVIS integrations.
+> **Scope:** Security, encryption, prompt-injection defense, and Google API Services User Data Policy compliance for JAWIR integrations.
 
 ---
 
@@ -16,7 +16,7 @@
 
 Per Google's **API Services User Data Policy (Limited Use)** and **Gemini API Free Tier** terms:
 - Google Workspace data (Gmail and Google Drive) must not be transferred to generalized AI/ML models that may review or train on user inputs.
-- **Default AI Exclusion:** JARVIS excludes Gmail and Google Drive data from external Gemini AI processing by default (`ALLOW_GOOGLE_WORKSPACE_AI` defaults to `false`).
+- **Default AI Exclusion:** JAWIR excludes Gmail and Google Drive data from external Gemini AI processing by default (`ALLOW_GOOGLE_WORKSPACE_AI` defaults to `false`).
 - Read-only AI tools (`get_unread_email_count`, `get_recent_email_metadata`, `get_important_emails`, `search_email_metadata`, `get_recent_drive_files`, `search_drive_files`) are gated by this server-side check and return a privacy-blocked notice while disabled.
 - Email bodies and attachments are never downloaded or forwarded to external AI providers.
 

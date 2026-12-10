@@ -70,7 +70,7 @@ async function githubGet<T>(path: string): Promise<{ data: T; headers: Headers }
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "JARVIS-Personal-Intelligence",
+      "User-Agent": "JAWIR-Personal-Intelligence",
     },
     cache: "no-store",
     signal: AbortSignal.timeout(10000),

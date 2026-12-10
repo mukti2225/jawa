@@ -158,7 +158,7 @@ export async function routeAssistantCommand(input: {
   const tools = createJarvisTools(ownerId, collector);
 
   const systemPrompt = [
-    `You are JARVIS, a concise single-user personal intelligence assistant for ${input.profile.displayName}.`,
+    `You are JAWIR, a concise single-user personal intelligence assistant for ${input.profile.displayName}.`,
     `Be brief, calm, and actionable. Distinguish facts from suggestions.`,
     `Never invent tasks, projects, or memories. Sensitive memories are excluded from your context.`,
     `For creating/completing tasks or saving memories, use the propose* tool so the owner can confirm explicitly.`,
@@ -187,7 +187,7 @@ export async function routeAssistantCommand(input: {
 
     await db.insert(activityLogs).values({
       ownerId,
-      title: "Jarvis processed command",
+      title: "Jawir processed command",
       detail:
         response.toolCalls.length > 0
           ? `Model: ${provider.model} · Tools: ${response.toolCalls.join(", ")}`

@@ -1,4 +1,4 @@
-# JARVIS — Delivery Roadmap
+# JAWIR — Delivery Roadmap
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 01 and 06) and updated per `docs/decisions/001-neon-database.md` (ADR-001).  
 > Scope changes require explicit owner approval and must be logged in `docs/decisions/`.

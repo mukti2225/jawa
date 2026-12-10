@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "JARVIS — Personal Intelligence System",
-    short_name: "JARVIS",
+    name: "JAWIR — Personal Intelligence System",
+    short_name: "JAWIR",
     description:
       "Single-user Personal Intelligence System. Your life, connected.",
     start_url: "/",

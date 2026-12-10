@@ -1,4 +1,4 @@
-# JARVIS — Vercel Production Deployment Guide
+# JAWIR — Vercel Production Deployment Guide
 
 > **Target Platform:** Vercel Hobby (Free Tier) + Neon PostgreSQL (Free Tier)  
 > **Phase 07A Scope:** Prepare and verify production readiness. Do **not** activate external `cron-job.org` scheduling until Phase 07B after production deployment is verified.

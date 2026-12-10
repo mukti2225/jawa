@@ -1,4 +1,4 @@
-# JARVIS — Background Jobs Registry
+# JAWIR — Background Jobs Registry
 
 > **Location:** `src/core/jobs/` (`schedule.ts`, `registry.ts`, `locks.ts`, `dispatcher.ts`)  
 > **AI Usage:** All 9 Phase 06B jobs execute deterministically with **0 Gemini API calls**; the 5 Phase 06C Daily Intelligence jobs run deterministic-first and only invoke Gemini (`max 1` call) when `aiEnabled` is true and daily budgets permit.

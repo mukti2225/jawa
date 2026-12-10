@@ -1,4 +1,4 @@
-# JARVIS — Scheduler Architecture & Deployment Guide
+# JAWIR — Scheduler Architecture & Deployment Guide
 
 > **Endpoint:** `POST /api/cron/dispatch`  
 > **Principle:** Scheduler-independent HTTP dispatch, zero persistent workers, deterministic jobs (`0` AI calls in Phase 06B) plus optional quota-guarded Daily Intelligence briefings (Phase 06C), and free-first Vercel + Neon compatibility.
@@ -7,7 +7,7 @@
 
 ## 1. Architecture Overview
 
-JARVIS decouples scheduling from execution:
+JAWIR decouples scheduling from execution:
 - An external HTTP scheduler (e.g., `cron-job.org` or Vercel Cron) sends `POST /api/cron/dispatch` with `Authorization: Bearer <CRON_SECRET>`.
 - The dispatcher acquires a database-backed lease lock (`job_locks`), detects due jobs in `background_jobs`, runs them in dependency order within a bounded `20s` execution window, records `job_executions`, and persists any remaining due jobs for the next tick.
 - All timestamps are stored in **UTC** in Neon PostgreSQL; UI displays convert to the owner's configured timezone (`Asia/Jakarta` by default).
@@ -15,7 +15,7 @@ JARVIS decouples scheduling from execution:
 ### Timing Limitations & Scheduler Precision
 - External free-tier HTTP schedulers (like `cron-job.org`) typically have jitter of several seconds to ~1 minute and minimum intervals of 1–15 minutes.
 - Neon Free Tier computes scale to zero after 5 minutes of inactivity; the first cold request wakes compute in ~0.5–1.5 seconds.
-- Therefore, JARVIS treats `interval_minutes` as a **minimum eligibility interval** (`next_run_at <= now`), not hard real-time cron precision.
+- Therefore, JAWIR treats `interval_minutes` as a **minimum eligibility interval** (`next_run_at <= now`), not hard real-time cron precision.
 
 ---
 

@@ -607,7 +607,7 @@ export async function generateProactiveRecommendations(input: {
       const provider = getActiveAIProvider(config.model);
       const res = await provider.generate({
         system: [
-          "You are JARVIS Proactive Engine. Based ONLY on these verified facts, return valid JSON matching:",
+          "You are JAWIR Proactive Engine. Based ONLY on these verified facts, return valid JSON matching:",
           '{"recommendations":[{"category":"task_prioritization|deadline_risk|focus_window|project_continuation|project_review|goal_progress|memory_organization|schedule_preparation","title":"...","description":"...","priority":"high|medium|low","factBasis":"..."}]}',
           "Propose at most 1 concise, non-repetitive recommendation. Do not invent tasks, dates, or external data.",
         ].join(" "),

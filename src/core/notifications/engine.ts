@@ -606,7 +606,7 @@ export async function sendTestPushToOwner(ownerId: string): Promise<{
   const { notification } = await createNotification({
     ownerId,
     category: "system_alert",
-    title: "JARVIS Notification Test",
+    title: "JAWIR Notification Test",
     message: "Test notification verified from your owner workspace.",
     priority: "high",
     sourceType: "system",

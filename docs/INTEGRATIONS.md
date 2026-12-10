@@ -1,4 +1,4 @@
-# JARVIS — Integrations Architecture
+# JAWIR — Integrations Architecture
 
 > **Scope:** Read-only external integrations for GitHub, Google Calendar, Gmail, and Google Drive.  
 > **Principle:** Deterministic synchronization (`0` AI calls), strict deduplication, minimum scopes, and server-side credential protection.

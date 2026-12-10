@@ -40,7 +40,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: "assistant",
     label: "Assistant",
-    mobileLabel: "Jarvis",
+    mobileLabel: "Jawir",
     href: "/assistant",
     icon: Sparkles,
     showInMobileBottomBar: true,

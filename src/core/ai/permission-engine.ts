@@ -87,7 +87,7 @@ export async function resolvePendingAction(input: {
 
     await db.insert(activityLogs).values({
       ownerId: input.ownerId,
-      title: `Dismissed Jarvis suggestion`,
+      title: `Dismissed Jawir suggestion`,
       detail: action.actionLabel,
       category: "update",
       engine: "Permission Engine",
@@ -169,7 +169,7 @@ export async function resolvePendingAction(input: {
       title,
       content,
       tags,
-      source: "Jarvis Suggestion",
+      source: "Jawir Suggestion",
       isSensitive: false,
     });
 
@@ -188,7 +188,7 @@ export async function resolvePendingAction(input: {
 
   await db.insert(activityLogs).values({
     ownerId: input.ownerId,
-    title: `Confirmed Jarvis action`,
+    title: `Confirmed Jawir action`,
     detail: summary,
     category: "update",
     engine: "Permission Engine",

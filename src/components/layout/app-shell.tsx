@@ -66,7 +66,7 @@ export function AppShell({
             aria-hidden="true"
             className="size-2 rounded-full bg-lavender"
           />
-          <span>JARVIS</span>
+          <span>JAWIR</span>
         </Link>
 
         <div className="flex items-center gap-0.5">

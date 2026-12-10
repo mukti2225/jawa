@@ -1,4 +1,4 @@
-# JARVIS — Observer Engine
+# JAWIR — Observer Engine
 
 > **Location:** `src/core/observer/` (`types.ts`, `index.ts`)  
 > **Principle:** Deterministic, bounded, read-only observation over Neon PostgreSQL with **0 Gemini AI calls**.

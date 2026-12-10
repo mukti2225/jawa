@@ -1,4 +1,4 @@
-# JARVIS — Environment Variables Reference
+# JAWIR — Environment Variables Reference
 
 > **Rule:** Never commit `.env.local` or expose server-only secrets to client bundles. Only `NEXT_PUBLIC_*` variables are exposed to the browser.
 

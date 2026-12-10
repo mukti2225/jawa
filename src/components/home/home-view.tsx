@@ -412,7 +412,7 @@ export function HomeView({
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             <Sparkles className="size-4 text-lavender" />
-            <span>Ask Jarvis</span>
+            <span>Ask Jawir</span>
             <ArrowRight className="size-3.5 text-muted-foreground" />
           </Link>
         }
@@ -1124,7 +1124,7 @@ export function HomeView({
           </section>
         </div>
 
-        {/* Secondary column: Quick Capture + Jarvis Shortcut + Recent Activity */}
+        {/* Secondary column: Quick Capture + Jawir Shortcut + Recent Activity */}
         <div className="min-w-0 space-y-10">
           <section aria-labelledby="capture-heading">
             <SectionHeader
@@ -1206,7 +1206,7 @@ export function HomeView({
           </section>
 
           <section aria-labelledby="jarvis-shortcut-heading">
-            <SectionHeader title="Jarvis Command" />
+            <SectionHeader title="Jawir Command" />
             <Link
               id="jarvis-shortcut-heading"
               href="/assistant"
@@ -1214,7 +1214,7 @@ export function HomeView({
             >
               <div className="min-w-0 space-y-0.5">
                 <p className="text-sm font-medium text-foreground">
-                  Open Jarvis command view
+                  Open Jawir command view
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
                   Gemini assistant · contextual commands &amp; confirmations

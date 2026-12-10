@@ -1,4 +1,4 @@
-# JARVIS — Proactive Intelligence Architecture
+# JAWIR — Proactive Intelligence Architecture
 
 > **Location:** `src/core/proactive/` (`types.ts`, `pure.ts`, `pattern-engine.ts`, `context-connection-engine.ts`, `goal-engine.ts`, `recommendation-engine.ts`, `action-proposal-engine.ts`)  
 > **UI:** Home (`/`), Archive & Goals (`/recommendations`), Settings (`Proactive Recommendations`)  

@@ -169,7 +169,7 @@ export function RecommendationsView({
             </label>
             <Input
               id="goal-title"
-              placeholder="e.g. Ship JARVIS Phase 06"
+              placeholder="e.g. Ship JAWIR Phase 06"
               value={goalTitle}
               onChange={(e) => setGoalTitle(e.target.value)}
               className="min-h-10 bg-background"

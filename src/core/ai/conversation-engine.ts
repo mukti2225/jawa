@@ -26,7 +26,7 @@ export async function getOrCreateActiveConversation(
     .insert(conversations)
     .values({
       ownerId,
-      title: "Jarvis Session",
+      title: "Jawir Session",
     })
     .returning();
 

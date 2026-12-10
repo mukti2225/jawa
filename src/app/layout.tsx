@@ -19,13 +19,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JARVIS",
+  title: "JAWIR",
   description: "Your life, connected. Single-user Personal Intelligence System.",
-  applicationName: "JARVIS",
+  applicationName: "JAWIR",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "JARVIS",
+    title: "JAWIR",
   },
   icons: {
     icon: "/icons/icon.svg",

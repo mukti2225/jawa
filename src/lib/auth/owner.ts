@@ -52,7 +52,7 @@ export async function getOwnerContext(): Promise<OwnerContext | null> {
 
   if (!isAllowedOwnerEmail(user.email)) {
     throw new ForbiddenError(
-      "This account is not authorized for this personal JARVIS workspace."
+      "This account is not authorized for this personal JAWIR workspace."
     );
   }
 

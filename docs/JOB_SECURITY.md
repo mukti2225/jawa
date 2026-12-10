@@ -1,4 +1,4 @@
-# JARVIS — Background Job & Scheduler Security
+# JAWIR — Background Job & Scheduler Security
 
 > **Scope:** Security controls for `POST /api/cron/dispatch`, database locks, and manual job execution.
 

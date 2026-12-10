@@ -124,7 +124,7 @@ export function AssistantView({
       <PageHeader
         meta={`Gemini (${aiConfig.model}) · ${quota.usedToday}/${quota.dailyLimit} today · ${quota.tokensToday} tokens`}
         badge={aiConfig.configured ? "Gemini Connected" : "Key Missing"}
-        title="Jarvis"
+        title="Jawir"
         description="Contextual command interface with deterministic-first routing, tool calling, and explicit confirmations."
         actions={
           messages.length > 0 ? (
@@ -229,7 +229,7 @@ export function AssistantView({
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
                   <span className="font-mono font-medium uppercase">
-                    {msg.role === "owner" ? "You" : "Jarvis"}
+                    {msg.role === "owner" ? "You" : "Jawir"}
                   </span>
                   <span className="font-mono">
                     {msg.provenance} · {msg.timestamp}
@@ -304,7 +304,7 @@ export function AssistantView({
       {/* Command composer */}
       <form onSubmit={handleSubmit} className="space-y-2">
         <label htmlFor="assistant-command" className="sr-only">
-          Send a command to Jarvis
+          Send a command to Jawir
         </label>
         <div className="flex gap-2">
           <Input
