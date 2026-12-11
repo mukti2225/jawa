@@ -37,6 +37,7 @@ interface SpeechRecognitionLike extends EventTarget {
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
+  onstart: (() => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -117,8 +118,42 @@ export interface ActiveVoiceCaptureSession {
   cancel: () => void;
 }
 
+export async function testMicrophoneAccess(): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  if (typeof window === "undefined" || !window.isSecureContext) {
+    return {
+      ok: false,
+      message: "Uji mikrofon memerlukan koneksi aman (HTTPS) atau localhost.",
+    };
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    return {
+      ok: false,
+      message: "Browser tidak mendukung navigator.mediaDevices.getUserMedia.",
+    };
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const tracks = stream.getAudioTracks();
+    const label = tracks[0]?.label || "Mikrofon aktif";
+    for (const t of stream.getTracks()) {
+      t.stop();
+    }
+    return {
+      ok: true,
+      message: `Mikrofon terhubung (${label}) dan dilepaskan kembali.`,
+    };
+  } catch (err) {
+    const name = err instanceof DOMException ? err.name : "";
+    return { ok: false, message: mapMediaErrorToIndonesian(name) };
+  }
+}
+
 export async function startBrowserVoiceCapture(params: {
   language: string;
+  onStart?: () => void;
   onInterim: (text: string) => void;
   onFinal: (text: string) => void;
   onAmplitude: (level: number | null) => void;
@@ -136,87 +171,30 @@ export async function startBrowserVoiceCapture(params: {
       "Browser ini belum mendukung SpeechRecognition. Gunakan input teks di bawah."
     );
   }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error(
-      "Akses mikrofon (getUserMedia) tidak tersedia di browser ini. Gunakan input teks di bawah."
-    );
-  }
 
-  let stream: MediaStream | null = null;
-  let audioCtx: AudioContext | null = null;
-  let rafId: number | null = null;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
   let cleanedUp = false;
 
   const cleanup = () => {
     if (cleanedUp) return;
     cleanedUp = true;
-    if (rafId !== null) cancelAnimationFrame(rafId);
     if (timeoutId !== null) clearTimeout(timeoutId);
-    if (stream) {
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-      stream = null;
-    }
-    if (audioCtx && audioCtx.state !== "closed") {
-      void audioCtx.close().catch(() => {});
-      audioCtx = null;
-    }
     params.onAmplitude(null);
   };
 
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  } catch (err) {
-    cleanup();
-    const name = err instanceof DOMException ? err.name : "";
-    throw new Error(mapMediaErrorToIndonesian(name));
-  }
-
-  // Real amplitude metering via Web Audio API AnalyserNode (no fake wave)
-  const AudioCtx =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext })
-      .webkitAudioContext;
-
-  if (AudioCtx && stream) {
-    try {
-      audioCtx = new AudioCtx();
-      if (audioCtx.state === "suspended") {
-        void audioCtx.resume().catch(() => {});
-      }
-      const source = audioCtx.createMediaStreamSource(stream);
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-
-      const tick = () => {
-        if (cleanedUp) return;
-        analyser.getByteTimeDomainData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) {
-          const centered = (data[i] - 128) / 128;
-          sum += centered * centered;
-        }
-        const rms = Math.sqrt(sum / data.length);
-        params.onAmplitude(Math.min(1, Number((rms * 4).toFixed(3))));
-        rafId = requestAnimationFrame(tick);
-      };
-      rafId = requestAnimationFrame(tick);
-    } catch {
-      params.onAmplitude(null);
-    }
-  }
-
+  // Start SpeechRecognition synchronously inside the user gesture without holding
+  // a competing getUserMedia MediaStream open (prevents Safari/mobile audio-capture locks).
   const recognition = new Ctor();
   recognition.lang = params.language || "id-ID";
-  recognition.continuous = true;
+  recognition.continuous = false;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
 
   let finalAccumulated = "";
+
+  recognition.onstart = () => {
+    params.onStart?.();
+  };
 
   recognition.onresult = (event) => {
     let interim = "";

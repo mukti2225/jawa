@@ -224,6 +224,9 @@ export function UnifiedComposer({
     try {
       const session = await startBrowserVoiceCapture({
         language: voiceSettings.language || "id-ID",
+        onStart: () => {
+          setListening(true);
+        },
         onInterim: (text) => {
           setPrompt(text);
           setHasVoiceTranscript(true);
@@ -244,7 +247,6 @@ export function UnifiedComposer({
         },
       });
       captureRef.current = session;
-      setListening(true);
     } catch (err) {
       setListening(false);
       onErrorFeedback?.(

@@ -847,6 +847,7 @@ export function SettingsView({
                 { id: "automation", label: "Otomatisasi", icon: Clock },
                 { id: "agents", label: "Aktivitas agen", icon: Sparkles },
                 { id: "capabilities", label: "Kemampuan JAWIR", icon: Wrench, href: "/settings/capabilities" },
+                { id: "diagnostics", label: "Diagnostik", icon: Gauge, href: "/settings/diagnostics" },
                 { id: "ai_usage", label: "Penggunaan AI", icon: Gauge },
                 {
                   id: "privacy",

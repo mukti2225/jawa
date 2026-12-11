@@ -7,6 +7,7 @@ import {
   detectVoiceCapabilities,
   speakWithBrowserSynthesis,
   stopBrowserSpeech,
+  testMicrophoneAccess,
 } from "@/core/voice/client";
 import type {
   VoiceCapabilityReport,
@@ -40,6 +41,8 @@ export function VoiceSettingsPanel({ initialSettings }: VoiceSettingsPanelProps)
       };
     }
   }, []);
+
+  const [testingMic, setTestingMic] = React.useState(false);
 
   const handleSave = async () => {
     setSaving(true);
@@ -127,6 +130,26 @@ export function VoiceSettingsPanel({ initialSettings }: VoiceSettingsPanelProps)
               ? "Tersedia"
               : "Belum terdeteksi di perangkat ini (menggunakan suara default browser)"}
           </p>
+          <div className="mt-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={testingMic}
+              onClick={async () => {
+                setTestingMic(true);
+                const res = await testMicrophoneAccess();
+                setTestingMic(false);
+                setFeedback({
+                  type: res.ok ? "ok" : "error",
+                  message: res.message,
+                });
+              }}
+              className="min-h-9 text-xs"
+            >
+              {testingMic ? "Menguji Mikrofon..." : "Uji Mikrofon"}
+            </Button>
+          </div>
         </div>
       )}
 
