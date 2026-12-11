@@ -14,6 +14,12 @@ export interface AgentEvaluationResult {
   evidenceRefs: string[];
 }
 
+export {
+  evaluateResponseQualityDeterministic,
+  type SelfEvaluationInput,
+  type SelfEvaluationReport,
+} from "../ai/intelligence-pure.ts";
+
 /**
  * Deterministic Result Evaluator.
  * Evaluates completion strictly from verified step statuses and tool outputs,

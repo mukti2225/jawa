@@ -14,6 +14,7 @@ import {
 } from "@/core/ai/budget-manager";
 import { buildJawirPersonalityPrompt } from "@/core/ai/personality";
 import { createJarvisTools, type ToolContextCollector } from "@/core/ai/tools";
+import { selectToolsForPrompt } from "@/core/tools/selector";
 import { getDailyAiUsage, recordAiUsage } from "@/core/ai/usage";
 
 export interface RouteCommandResult {
@@ -170,7 +171,10 @@ export async function routeAssistantCommand(input: {
     }));
 
   const collector: ToolContextCollector = { pendingAction: null };
-  const tools = createJarvisTools(ownerId, collector);
+  const toolSelection = selectToolsForPrompt({ prompt: trimmed });
+  const tools = toolSelection.needsTools
+    ? createJarvisTools(ownerId, collector, toolSelection.selectedChatTools)
+    : {};
 
   const systemPrompt = [
     buildJawirPersonalityPrompt("chat"),

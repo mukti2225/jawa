@@ -1,7 +1,7 @@
 # JAWIR — System Architecture
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 03, 04, 05, and 07) and `docs/decisions/001-neon-database.md` (ADR-001).  
-> Status: **Phase 08A Complete** — includes `JAWIR General Agent` (`src/core/agent/`, `docs/AGENT_ORCHESTRATOR.md`), HTTP security headers/CSP, Agent Safety foundation, Vercel Hobby production deployment (`https://ai-jawir.vercel.app`), Neon PostgreSQL (`39` tables), Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler (`cron-job.org`), Daily Intelligence, Proactive Recommendations, Notification Engine & Web Push, and standalone PWA.
+> Status: **Phase 10F Complete** — includes `JAWIR General Agent` (`src/core/agent/`), Adaptive Execution Modes & Self-Evaluation (`src/core/ai/intelligence-pure.ts`), project-scoped `ContextEngine` & `ContextTrace`, HTTP security headers/CSP, Agent Safety foundation, Vercel Hobby production deployment (`https://ai-jawir.vercel.app`), Neon PostgreSQL, Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler (`cron-job.org`), Daily Intelligence, Proactive Recommendations, Notification Engine & Web Push, and standalone PWA.
 
 ## 1. Architectural Principles
 

@@ -25,7 +25,7 @@ It helps its owner understand what is happening, know what needs attention, and 
 - **UI Primitives & Components:** shadcn/ui (`base-nova` preset) built on `@base-ui/react`
 - **Typography:** Geist (`Geist` and `Geist_Mono`)
 - **Icons:** Lucide (`lucide-react`)
-- **AI Layer (Phase 04–09):** Provider-agnostic AI architecture (`src/core/ai/`) initially configured exclusively with **Google Gemini** via Vercel AI SDK (`ai` + `@ai-sdk/google`, configurable `AI_MODEL` / `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`), governed by the centralized AI Budget Manager (`src/core/ai/budget-manager.ts`, default `400` RPD, `12` RPM, `200000` TPM, `2` concurrent, `5` tool steps, reset `America/Los_Angeles`) and integrated with the Personal Knowledge Graph (`src/core/knowledge/`). No other AI providers or active fallbacks are connected yet.
+- **AI Layer (Phase 04–10F):** Provider-agnostic AI architecture (`src/core/ai/`) initially configured exclusively with **Google Gemini** via Vercel AI SDK (`ai` + `@ai-sdk/google`, configurable `AI_MODEL` / `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`), governed by the centralized AI Budget Manager (`src/core/ai/budget-manager.ts`, default `400` RPD, `12` RPM, `200000` TPM, `2` concurrent, `5` tool steps, reset `America/Los_Angeles`), Adaptive Execution Modes (`src/core/ai/intelligence-pure.ts`), and integrated with the Personal Knowledge Graph (`src/core/knowledge/`). No other AI providers or active fallbacks are connected yet.
 
 Do not add new dependencies, external integrations, or alternative UI libraries without explicit justification and owner approval.
 

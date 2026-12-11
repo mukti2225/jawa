@@ -61,23 +61,50 @@ export async function recordAiUsage(input: {
   outputTokens?: number;
   totalTokens?: number;
   requestCount?: number;
-  status: "ok" | "rate_limited" | "quota_exhausted" | "error";
+  status: "ok" | "rate_limited" | "quota_exhausted" | "error" | "reserved";
   errorMessage?: string | null;
 }) {
-  await db.insert(aiUsage).values({
-    ownerId: input.ownerId,
-    provider: input.provider,
-    model: input.model,
-    route: input.route ?? "assistant",
-    agentId: input.agentId ?? null,
-    executionMode: input.executionMode ?? "manual",
-    inputTokens: input.inputTokens ?? 0,
-    outputTokens: input.outputTokens ?? 0,
-    totalTokens: input.totalTokens ?? 0,
-    requestCount: input.requestCount ?? 1,
-    status: input.status,
-    errorMessage: input.errorMessage ?? null,
-  });
+  const [inserted] = await db
+    .insert(aiUsage)
+    .values({
+      ownerId: input.ownerId,
+      provider: input.provider,
+      model: input.model,
+      route: input.route ?? "assistant",
+      agentId: input.agentId ?? null,
+      executionMode: input.executionMode ?? "manual",
+      inputTokens: input.inputTokens ?? 0,
+      outputTokens: input.outputTokens ?? 0,
+      totalTokens: input.totalTokens ?? 0,
+      requestCount: input.requestCount ?? 1,
+      status: input.status,
+      errorMessage: input.errorMessage ?? null,
+    })
+    .returning({ id: aiUsage.id });
+  return inserted?.id;
+}
+
+export async function finalizeAiUsageReservation(input: {
+  reservationId?: string;
+  status: "ok" | "rate_limited" | "quota_exhausted" | "error";
+  requestCount?: number;
+  totalTokens?: number;
+  errorMessage?: string | null;
+}) {
+  if (!input.reservationId) return;
+  await db
+    .update(aiUsage)
+    .set({
+      status: input.status,
+      ...(input.requestCount !== undefined
+        ? { requestCount: Math.max(1, input.requestCount) }
+        : {}),
+      ...(input.totalTokens !== undefined
+        ? { totalTokens: Math.max(0, input.totalTokens) }
+        : {}),
+      errorMessage: input.errorMessage ?? null,
+    })
+    .where(eq(aiUsage.id, input.reservationId));
 }
 
 export async function getRecentAiUsage(

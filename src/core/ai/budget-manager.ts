@@ -219,3 +219,152 @@ export async function getDetailedAiMonitoring(
     })),
   };
 }
+
+export type SearchBudgetKind = "web_search" | "url_fetch" | "rss_fetch";
+
+const DAILY_SEARCH_KIND_LIMITS: Record<SearchBudgetKind, number> = {
+  web_search: 15,
+  url_fetch: 20,
+  rss_fetch: 20,
+};
+
+const MONTHLY_FREE_SEARCH_CAP = 200;
+
+/**
+ * Persistent Neon-backed atomic budget check & reservation for Web Search, URL Fetch, and RSS Fetch.
+ * Uses pg_advisory_xact_lock inside a transaction so concurrent requests cannot race past limits,
+ * and inserts a "reserved" aiUsage row BEFORE the external provider request is made.
+ */
+export async function checkAtomicSearchBudget(input: {
+  ownerId: string;
+  kind: SearchBudgetKind;
+  allowPaid: boolean;
+  globalDailyLimit?: number;
+  provider?: string;
+  model?: string;
+}): Promise<{
+  allowed: boolean;
+  reservationId?: string;
+  usedToday: number;
+  dailyLimit: number;
+  usedThisMonth: number;
+  reason?: string;
+}> {
+  const { windowStartUtc } = getGeminiProviderResetWindow(new Date());
+  const monthStartUtc = new Date(
+    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
+  );
+  const dailyLimit = DAILY_SEARCH_KIND_LIMITS[input.kind];
+
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${`${input.ownerId}:search_budget`}))`
+    );
+
+    const [todayKindRow, monthSearchRow, globalTodayRow] = await Promise.all([
+      tx
+        .select({
+          requests: sql<number>`coalesce(sum(${aiUsage.requestCount}), 0)::int`,
+        })
+        .from(aiUsage)
+        .where(
+          and(
+            eq(aiUsage.ownerId, input.ownerId),
+            eq(aiUsage.route, input.kind),
+            gte(aiUsage.createdAt, windowStartUtc)
+          )
+        ),
+      tx
+        .select({
+          requests: sql<number>`coalesce(sum(${aiUsage.requestCount}), 0)::int`,
+        })
+        .from(aiUsage)
+        .where(
+          and(
+            eq(aiUsage.ownerId, input.ownerId),
+            eq(aiUsage.route, "web_search"),
+            gte(aiUsage.createdAt, monthStartUtc)
+          )
+        ),
+      tx
+        .select({
+          requests: sql<number>`coalesce(sum(${aiUsage.requestCount}), 0)::int`,
+        })
+        .from(aiUsage)
+        .where(
+          and(
+            eq(aiUsage.ownerId, input.ownerId),
+            gte(aiUsage.createdAt, windowStartUtc)
+          )
+        ),
+    ]);
+
+    const usedToday = todayKindRow[0]?.requests ?? 0;
+    const usedThisMonth = monthSearchRow[0]?.requests ?? 0;
+    const globalUsedToday = globalTodayRow[0]?.requests ?? 0;
+
+    if (usedToday >= dailyLimit) {
+      return {
+        allowed: false,
+        usedToday,
+        dailyLimit,
+        usedThisMonth,
+        reason: `Batas harian ${input.kind} tercapai (${usedToday}/${dailyLimit}).`,
+      };
+    }
+
+    if (input.kind === "web_search") {
+      if (!input.allowPaid && usedThisMonth >= MONTHLY_FREE_SEARCH_CAP) {
+        return {
+          allowed: false,
+          usedToday,
+          dailyLimit,
+          usedThisMonth,
+          reason: `Batas aman bulanan aplikasi Google Search Grounding tercapai (${usedThisMonth}/${MONTHLY_FREE_SEARCH_CAP}) dengan WEB_SEARCH_ALLOW_PAID=false.`,
+        };
+      }
+
+      const globalCap =
+        input.globalDailyLimit ?? DEFAULT_AI_BUDGET_LIMITS.dailyRequestLimit;
+      if (globalUsedToday >= globalCap) {
+        return {
+          allowed: false,
+          usedToday,
+          dailyLimit,
+          usedThisMonth,
+          reason: `Batas kuota AI harian global tercapai (${globalUsedToday}/${globalCap}).`,
+        };
+      }
+    }
+
+    const defaultProvider =
+      input.kind === "web_search"
+        ? "gemini"
+        : input.kind === "rss_fetch"
+          ? "rss"
+          : "public_web_reader";
+
+    const [reserved] = await tx
+      .insert(aiUsage)
+      .values({
+        ownerId: input.ownerId,
+        provider: input.provider ?? defaultProvider,
+        model: input.model ?? "deterministic",
+        route: input.kind,
+        executionMode: "manual",
+        requestCount: 1,
+        totalTokens: 0,
+        status: "reserved",
+      })
+      .returning({ id: aiUsage.id });
+
+    return {
+      allowed: true,
+      reservationId: reserved?.id,
+      usedToday: usedToday + 1,
+      dailyLimit,
+      usedThisMonth:
+        input.kind === "web_search" ? usedThisMonth + 1 : usedThisMonth,
+    };
+  });
+}

@@ -100,3 +100,21 @@ export function getAIConfig(profileDailyLimit?: number): AIConfig {
     ),
   };
 }
+
+export interface SearchModelConfig {
+  searchModel: string;
+  groundingEnabled: boolean;
+  allowPaid: boolean;
+}
+
+export function getSearchModelConfig(): SearchModelConfig {
+  return {
+    searchModel:
+      process.env.AI_SEARCH_MODEL?.trim() || "gemini-2.5-flash-lite",
+    groundingEnabled:
+      process.env.GEMINI_SEARCH_GROUNDING_ENABLED?.trim().toLowerCase() ===
+      "true",
+    allowPaid:
+      process.env.WEB_SEARCH_ALLOW_PAID?.trim().toLowerCase() === "true",
+  };
+}

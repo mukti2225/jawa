@@ -19,6 +19,8 @@ import {
   ShieldCheck,
   Sparkles,
   SquarePen,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   Volume2,
   VolumeX,
@@ -34,6 +36,7 @@ import {
   createNewConversationAction,
   resolveAssistantAction,
   sendAssistantCommandAction,
+  submitResponseFeedbackAction,
 } from "@/lib/workspace/ai-actions";
 import { createMemoryAction } from "@/lib/workspace/actions";
 import {
@@ -216,7 +219,6 @@ export function AssistantView({
   messages,
   quota,
   aiConfig,
-  excludedSensitiveCount: _excludedSensitiveCount,
   agentWorkspace,
   collaborationWorkflows,
   voiceSettings,
@@ -231,6 +233,7 @@ export function AssistantView({
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [speakingId, setSpeakingId] = React.useState<string | null>(null);
   const [savedId, setSavedId] = React.useState<string | null>(null);
+  const [feedbackSentId, setFeedbackSentId] = React.useState<string | null>(null);
   const [showScrollBottom, setShowScrollBottom] = React.useState(false);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const scrollContainerRef = React.useRef<HTMLElement | null>(null);
@@ -1164,15 +1167,27 @@ export function AssistantView({
                           Sumber ({msg.sourceCitations.length})
                         </summary>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {msg.sourceCitations.map((c, idx) => (
-                            <span
-                              key={idx}
-                              className="rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground"
-                            >
-                              {c.label}
-                              {c.locator ? ` (${c.locator})` : ""}
-                            </span>
-                          ))}
+                          {msg.sourceCitations.map((c, idx) =>
+                            c.locator && /^https?:\/\//i.test(c.locator) ? (
+                              <a
+                                key={idx}
+                                href={c.locator}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-8 items-center rounded-md border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-primary underline underline-offset-2 hover:opacity-80"
+                              >
+                                {c.label}
+                              </a>
+                            ) : (
+                              <span
+                                key={idx}
+                                className="rounded-md border border-border bg-surface-subtle px-2 py-0.5 text-[11px] text-muted-foreground"
+                              >
+                                {c.label}
+                                {c.locator ? ` (${c.locator})` : ""}
+                              </span>
+                            )
+                          )}
                         </div>
                       </details>
                     )}
@@ -1282,6 +1297,54 @@ export function AssistantView({
                         ) : (
                           <Bookmark className="size-4" />
                         )}
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Jawaban membantu"
+                        title="Membantu"
+                        onClick={async () => {
+                          const res = await submitResponseFeedbackAction({
+                            messageId: msg.id,
+                            kind: "helpful",
+                          });
+                          if (res.ok) {
+                            setFeedbackSentId(msg.id);
+                          }
+                        }}
+                        className="min-h-10 min-w-10 text-muted-foreground hover:text-foreground"
+                      >
+                        <ThumbsUp
+                          className={cn(
+                            "size-4",
+                            feedbackSentId === msg.id && "text-primary"
+                          )}
+                        />
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Kurang relevan atau terlalu panjang"
+                        title="Kurang relevan"
+                        onClick={async () => {
+                          const res = await submitResponseFeedbackAction({
+                            messageId: msg.id,
+                            kind: "less_relevant",
+                          });
+                          if (res.ok) {
+                            setFeedback({
+                              type: "ok",
+                              message: res.data.message,
+                            });
+                          }
+                        }}
+                        className="min-h-10 min-w-10 text-muted-foreground hover:text-foreground"
+                      >
+                        <ThumbsDown className="size-4" />
                       </Button>
                     </div>
                   </div>

@@ -217,3 +217,27 @@ export async function getGmailDetailAction(input: {
     };
   }
 }
+
+export async function toggleGoogleCalendarWriteAction(
+  enabled: boolean
+): Promise<ActionResult<{ writeCapabilityEnabled: boolean }>> {
+  try {
+    const owner = await requireOwnerForAction();
+    const { setGoogleCalendarWriteEnabled } = await import(
+      "@/core/integrations/google-oauth"
+    );
+    const res = await setGoogleCalendarWriteEnabled(owner.userId, enabled);
+    if (!res.ok) {
+      return { ok: false, error: res.reason ?? "Gagal mengubah hak tulis kalender." };
+    }
+    revalidatePath("/settings");
+    revalidatePath("/settings/capabilities");
+    return { ok: true, data: { writeCapabilityEnabled: res.writeCapabilityEnabled } };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Gagal mengubah izin kalender.",
+    };
+  }
+}

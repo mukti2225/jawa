@@ -103,6 +103,12 @@
 ### Phase 10E — Mobile-First Personal AI Agent UX Refinement *(Completed)*
 - **Deliverables:** Warm local light theme (`#FAF9F6`, `#594236`, `#24211E`, `#EEE9E1`), 5-destination navigation (`Beranda`, `JAWIR`, `Proyek`, `Ingatan`, `Pengaturan`) with keyboard-aware `MobileBottomNav`, `UnifiedComposer` with `Sheet` bottom sheet for attachments & advanced agent selection, XSS-safe `MarkdownContent` renderer (`src/lib/markdown-pure.ts`), concise `JAWIR_PERSONALITY`, grouped native mobile Settings (`Preferensi` & `Sistem`) with sub-views, List → Detail navigation for Proyek & Ingatan, `Permissions-Policy: microphone=(self)`, `tests/phase10e-ux.test.ts` (`106/106` tests), and updated `DESIGN_SYSTEM.md`, `JAWIR_PERSONALITY.md`, and `DEVELOPMENT_STATUS.md`.
 
+### Phase 10F — Intelligence & Agent Optimization *(Completed)*
+- **Deliverables:** `src/core/ai/intelligence-pure.ts`, deterministic Adaptive Execution Modes (`Quick`, `Deep`, `Agent`, `auto` default) integrated in `src/core/multimodal/orchestrator.ts`, project-scoped context isolation & `ContextTrace` in `src/core/ai/context-engine.ts`, memory deduplication & contradiction flagging, feedback learning (`submitResponseFeedbackAction`), deterministic Self-Evaluation Layer (`src/core/agent/evaluator.ts`), `tests/phase10f-intelligence.test.ts`, and `tests/phase10f-benchmark.test.ts` (`113/113` tests).
+
+### Phase 11A — Web Search & Research Intelligence *(Completed)*
+- **Deliverables:** `src/core/research/` (`types.ts`, `ssrf.ts`, `pure.ts`, `providers.ts`, `engine.ts`), SSRF-hardened `PublicWebReader`, XXE-safe `RSSProvider`, opt-in `GeminiGroundingProvider` (`GEMINI_SEARCH_GROUNDING_ENABLED="false"` default), `ResearchCacheProvider`, clickable URL citations, `UnifiedComposer` Web mode selector, `run_scheduled_research` job (`defaultEnabled: false`), `tests/phase11a-research.test.ts` (`117/117` tests), and `docs/WEB_SEARCH_ARCHITECTURE.md`, `RESEARCH_*.md`, `SEARCH_PROVIDER_CONFIGURATION.md`, `SCHEDULED_RESEARCH.md`.
+
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 

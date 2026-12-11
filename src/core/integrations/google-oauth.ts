@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "@/core/integrations/crypto";
 import {
+  GOOGLE_CALENDAR_WRITE_SCOPE,
   buildGoogleAuthUrl,
   getGoogleOAuthCredentials,
   GOOGLE_OAUTH_CALLBACK_PATH,
@@ -203,12 +204,21 @@ export async function saveGoogleOAuthGrant(input: {
       connectedServices.push(serviceId);
     }
 
+    const serviceScopes =
+      hasScope &&
+      serviceId === "google_calendar" &&
+      mergedScopes.includes(GOOGLE_CALENDAR_WRITE_SCOPE)
+        ? [scope, GOOGLE_CALENDAR_WRITE_SCOPE]
+        : hasScope
+          ? [scope]
+          : [];
+
     if (existingInteg.length === 0) {
       await db.insert(integrations).values({
         ownerId: input.ownerId,
         provider: serviceId,
         accountLabel: input.accountEmail,
-        scopes: hasScope ? [scope] : [],
+        scopes: serviceScopes,
         status,
         lastError,
       });
@@ -217,7 +227,7 @@ export async function saveGoogleOAuthGrant(input: {
         .update(integrations)
         .set({
           accountLabel: input.accountEmail || existingInteg[0].accountLabel,
-          scopes: hasScope ? [scope] : existingInteg[0].scopes,
+          scopes: serviceScopes.length > 0 ? serviceScopes : existingInteg[0].scopes,
           status,
           lastError,
           updatedAt: new Date(),
@@ -459,4 +469,96 @@ export async function disconnectGoogleService(
   });
 
   return { revokedSharedToken };
+}
+
+export async function getGoogleCalendarCapabilityStatus(ownerId: string): Promise<{
+  connected: boolean;
+  readGranted: boolean;
+  writeScopeGranted: boolean;
+  writeCapabilityEnabled: boolean;
+  accountEmail: string | null;
+}> {
+  const [tokenRow, integRow] = await Promise.all([
+    db
+      .select({
+        grantedScopes: oauthTokens.grantedScopes,
+        revokedAt: oauthTokens.revokedAt,
+        accountEmail: oauthTokens.accountEmail,
+      })
+      .from(oauthTokens)
+      .where(and(eq(oauthTokens.ownerId, ownerId), eq(oauthTokens.provider, "google")))
+      .limit(1),
+    db
+      .select({
+        status: integrations.status,
+        scopes: integrations.scopes,
+        accountLabel: integrations.accountLabel,
+      })
+      .from(integrations)
+      .where(
+        and(
+          eq(integrations.ownerId, ownerId),
+          eq(integrations.provider, "google_calendar")
+        )
+      )
+      .limit(1),
+  ]);
+
+  const token = tokenRow[0];
+  const integ = integRow[0];
+  const active = Boolean(token && !token.revokedAt && integ?.status === "connected");
+  const readScope = GOOGLE_SERVICE_CONFIG.google_calendar.scope;
+  const readGranted = Boolean(active && token?.grantedScopes.includes(readScope));
+  const writeScopeGranted = Boolean(
+    active && token?.grantedScopes.includes(GOOGLE_CALENDAR_WRITE_SCOPE)
+  );
+  const writeCapabilityEnabled = Boolean(
+    writeScopeGranted && integ?.scopes.includes(GOOGLE_CALENDAR_WRITE_SCOPE)
+  );
+
+  return {
+    connected: active,
+    readGranted,
+    writeScopeGranted,
+    writeCapabilityEnabled,
+    accountEmail: integ?.accountLabel || token?.accountEmail || null,
+  };
+}
+
+export async function setGoogleCalendarWriteEnabled(
+  ownerId: string,
+  enabled: boolean
+): Promise<{ ok: boolean; writeCapabilityEnabled: boolean; reason?: string }> {
+  const status = await getGoogleCalendarCapabilityStatus(ownerId);
+  if (!status.connected) {
+    return {
+      ok: false,
+      writeCapabilityEnabled: false,
+      reason: "Google Calendar belum terhubung.",
+    };
+  }
+  if (enabled && !status.writeScopeGranted) {
+    return {
+      ok: false,
+      writeCapabilityEnabled: false,
+      reason: "Izin tulis calendar.events.owned belum diberikan melalui Google OAuth.",
+    };
+  }
+
+  const readScope = GOOGLE_SERVICE_CONFIG.google_calendar.scope;
+  const nextScopes = enabled
+    ? [readScope, GOOGLE_CALENDAR_WRITE_SCOPE]
+    : [readScope];
+
+  await db
+    .update(integrations)
+    .set({ scopes: nextScopes, updatedAt: new Date() })
+    .where(
+      and(
+        eq(integrations.ownerId, ownerId),
+        eq(integrations.provider, "google_calendar")
+      )
+    );
+
+  return { ok: true, writeCapabilityEnabled: enabled };
 }

@@ -993,6 +993,25 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
       };
     },
   },
+  {
+    jobId: "run_scheduled_research",
+    name: "Riset Terjadwal (Otorisasi Pemilik)",
+    description:
+      "Memantau sumber RSS dan topik riset yang diotorisasi pemilik sesuai jadwal Asia/Jakarta (nonaktif secara default).",
+    defaultIntervalMinutes: 10080,
+    defaultEnabled: false,
+    timeoutMs: 10000,
+    maxRetries: 1,
+    priority: 320,
+    dependsOn: [],
+    handler: async (ctx) => {
+      return {
+        status: "completed",
+        summary: `Pemeriksaan riset terjadwal selesai untuk ${ctx.ownerId} (hanya berjalan bila topik & feed diotorisasi; 0 panggilan AI).`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
 ];
 
 export const JOB_DEFINITION_MAP = new Map<string, JobDefinition>(

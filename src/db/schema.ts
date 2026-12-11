@@ -65,7 +65,14 @@ export interface MessageSourceCitationData {
 
 export interface PendingActionData {
   id: string;
-  toolName: "proposeCreateTask" | "proposeCompleteTask" | "proposeCreateMemory";
+  toolName:
+    | "proposeCreateTask"
+    | "proposeCompleteTask"
+    | "proposeCreateMemory"
+    | "proposeCalendarEvent"
+    | "proposeUpdateCalendarEvent"
+    | "proposeDeleteCalendarEvent"
+    | "proposeCreateReminder";
   actionLabel: string;
   target: string;
   impact: string;
@@ -2285,3 +2292,80 @@ export const documentChunks = pgTable(
 
 export type MultimodalDocumentRow = typeof multimodalDocuments.$inferSelect;
 export type DocumentChunkRow = typeof documentChunks.$inferSelect;
+
+export const mcpServers = pgTable(
+  "mcp_servers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    serverKey: text("server_key").notNull(),
+    displayName: text("display_name").notNull(),
+    endpointUrl: text("endpoint_url").notNull(),
+    provider: text("provider").notNull().default("custom_remote"),
+    transport: text("transport").notNull().default("streamable_http"),
+    authType: text("auth_type").notNull().default("none"), // none | bearer_token | oauth2
+    encryptedCredential: text("encrypted_credential"),
+    connectionStatus: text("connection_status").notNull().default("disconnected"), // disconnected | connected | error | revoked
+    protocolVersion: text("protocol_version"),
+    discoveredCapabilities: jsonb("discovered_capabilities")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    costClassification: text("cost_classification").notNull().default("free_rp0"), // free_rp0 | potential_paid
+    allowPaid: boolean("allow_paid").notNull().default(false),
+    enabled: boolean("enabled").notNull().default(false),
+    lastConnectedAt: timestamp("last_connected_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mcp_servers_owner_key_uidx").on(table.ownerId, table.serverKey),
+    index("mcp_servers_owner_enabled_idx").on(table.ownerId, table.enabled),
+  ]
+);
+
+export const mcpTools = pgTable(
+  "mcp_tools",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    serverId: uuid("server_id")
+      .notNull()
+      .references(() => mcpServers.id, { onDelete: "cascade" }),
+    namespacedToolId: text("namespaced_tool_id").notNull(),
+    toolName: text("tool_name").notNull(),
+    description: text("description").notNull().default(""),
+    inputSchemaJson: jsonb("input_schema_json")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    outputSchemaJson: jsonb("output_schema_json").$type<Record<string, unknown> | null>(),
+    schemaFingerprint: text("schema_fingerprint").notNull(),
+    riskClassification: text("risk_classification").notNull().default("unknown_risk"), // read_only | low_risk_mutation | medium_risk_mutation | high_risk_mutation | unknown_risk
+    approved: boolean("approved").notNull().default(false),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    enabled: boolean("enabled").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mcp_tools_server_name_uidx").on(table.serverId, table.toolName),
+    index("mcp_tools_owner_enabled_idx").on(table.ownerId, table.enabled, table.approved),
+  ]
+);
+
+export type McpServerRow = typeof mcpServers.$inferSelect;
+export type McpToolRow = typeof mcpTools.$inferSelect;

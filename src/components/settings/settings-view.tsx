@@ -26,6 +26,7 @@ import {
   Sun,
   Unplug,
   User,
+  Wrench,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
@@ -45,6 +46,7 @@ import {
   disconnectGoogleServiceAction,
   syncGitHubAction,
   syncGoogleServiceAction,
+  toggleGoogleCalendarWriteAction,
   updateGitHubReposAction,
   verifyGitHubAction,
 } from "@/lib/workspace/integration-actions";
@@ -844,6 +846,7 @@ export function SettingsView({
               items: [
                 { id: "automation", label: "Otomatisasi", icon: Clock },
                 { id: "agents", label: "Aktivitas agen", icon: Sparkles },
+                { id: "capabilities", label: "Kemampuan JAWIR", icon: Wrench, href: "/settings/capabilities" },
                 { id: "ai_usage", label: "Penggunaan AI", icon: Gauge },
                 {
                   id: "privacy",
@@ -870,7 +873,11 @@ export function SettingsView({
                       key={item.id}
                       type="button"
                       onClick={() =>
-                        router.push(`/settings?section=${item.id}`)
+                        router.push(
+                          "href" in item && typeof item.href === "string"
+                            ? item.href
+                            : `/settings?section=${item.id}`
+                        )
                       }
                       className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60"
                     >
@@ -1025,6 +1032,32 @@ export function SettingsView({
                           {isConnected || isError ? "Hubungkan Ulang" : "Hubungkan"}
                         </span>
                       </a>
+                    )}
+
+                    {svc.id === "google_calendar" && isConnected && googleOAuthReady && (
+                      svc.grantedScopes.includes("https://www.googleapis.com/auth/calendar.events.owned") ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={googleBusy !== null}
+                          onClick={async () => {
+                            setGoogleBusy("cal-write-off");
+                            await toggleGoogleCalendarWriteAction(false);
+                            setGoogleBusy(null);
+                            router.refresh();
+                          }}
+                          className="min-h-11 gap-1.5"
+                        >
+                          <span>Nonaktifkan Hak Tulis</span>
+                        </Button>
+                      ) : (
+                        <a
+                          href="/api/integrations/google/connect?service=google_calendar&capability=calendar_write"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-medium text-foreground transition-colors hover:bg-primary/20"
+                        >
+                          <span>Aktifkan Pengelolaan Agenda</span>
+                        </a>
+                      )
                     )}
 
                     {(isConnected || isError) && (

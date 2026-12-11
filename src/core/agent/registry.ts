@@ -1,16 +1,31 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activityLogs,
   agentDefinitions,
   externalEvents,
   goals,
+  integrations,
   intelligenceInsights,
+  knowledgeEntities,
   memories,
+  multimodalDocuments,
+  notifications,
+  profiles,
   projects,
   tasks,
+  visualAnalyses,
   type AgentDefinitionRow,
 } from "@/db/schema";
+import { analyzeCalendarSchedule } from "@/core/tools/calendar";
+import {
+  executeCalculator,
+  executeDataProcessing,
+  executeDateTimeUtility,
+  executeTextProcessing,
+} from "@/core/tools/utilities";
+import { fetchRssFeedEntries, readPublicWebPage } from "@/core/research/providers";
+import { runResearchPipeline } from "@/core/research/engine";
 import {
   AGENT_IDS,
   AGENT_REGISTRY_SPECS,
@@ -240,18 +255,22 @@ export async function executeAuthorizedAgentTool(input: {
           )
         )
         .orderBy(desc(externalEvents.occurredAt))
-        .limit(15);
+        .limit(20);
 
-      const busyHours = rows.map((e) => e.occurredAt.toISOString());
+      const targetDateJakarta =
+        typeof input.params.targetDateJakarta === "string"
+          ? input.params.targetDateJakarta
+          : undefined;
+      const analysis = analyzeCalendarSchedule({
+        events: rows.map((e) => ({ title: e.title, startAt: e.occurredAt })),
+        targetDateJakarta,
+      });
+
       return {
-        summary: `Memeriksa ${rows.length} agenda tersinkron untuk mendeteksi slot waktu kosong.`,
+        summary: `Menganalisis ${analysis.totalEvents} agenda pada ${analysis.targetDateJakarta}: ${analysis.conflicts.length} konflik, ${analysis.freeWindows.length} slot kosong.`,
         sanitizedData: {
+          ...analysis,
           syncedEventCount: rows.length,
-          busyTimestamps: busyHours,
-          note:
-            rows.length === 0
-              ? "Tidak ada agenda kalender tersinkron; seluruh blok kerja besok tercatat kosong di data lokal."
-              : "Gunakan daftar waktu sibuk di atas untuk memilih blok fokus yang tidak bertabrakan.",
         },
       };
     }
@@ -522,6 +541,352 @@ export async function executeAuthorizedAgentTool(input: {
           count: rows.length,
           recentTitles: rows.slice(0, 6).map((r) => `${r.title} (${r.engine})`),
         },
+      };
+    }
+
+    case "read_project_detail": {
+      const queryName =
+        typeof input.params.projectName === "string"
+          ? input.params.projectName.trim().toLowerCase()
+          : "";
+      const projRows = await db
+        .select({
+          id: projects.id,
+          name: projects.name,
+          summary: projects.summary,
+          status: projects.status,
+          updatedAt: projects.updatedAt,
+        })
+        .from(projects)
+        .where(eq(projects.ownerId, input.ownerId))
+        .orderBy(desc(projects.updatedAt))
+        .limit(10);
+      const target =
+        (queryName
+          ? projRows.find((p) => p.name.toLowerCase().includes(queryName))
+          : projRows[0]) ?? null;
+      if (!target) {
+        return {
+          summary: "Proyek yang dimaksud tidak ditemukan.",
+          sanitizedData: { found: false, project: null },
+        };
+      }
+      const linkedTasks = await db
+        .select({
+          title: tasks.title,
+          completed: tasks.completed,
+          isPriority: tasks.isPriority,
+          dueAt: tasks.dueAt,
+        })
+        .from(tasks)
+        .where(and(eq(tasks.ownerId, input.ownerId), eq(tasks.projectId, target.id)))
+        .limit(15);
+      return {
+        summary: `Detail proyek ${target.name} (${linkedTasks.length} tugas terkait).`,
+        sanitizedData: {
+          found: true,
+          project: {
+            name: target.name,
+            summary: target.summary,
+            status: target.status,
+          },
+          tasks: linkedTasks.map((t) => ({
+            title: t.title,
+            completed: t.completed,
+            isPriority: t.isPriority,
+            dueAt: t.dueAt ? t.dueAt.toISOString().slice(0, 10) : null,
+          })),
+        },
+      };
+    }
+
+    case "find_overdue_tasks": {
+      const now = new Date();
+      const rows = await db
+        .select({
+          title: tasks.title,
+          isPriority: tasks.isPriority,
+          dueAt: tasks.dueAt,
+        })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.ownerId, input.ownerId),
+            eq(tasks.completed, false),
+            lt(tasks.dueAt, now)
+          )
+        )
+        .orderBy(desc(tasks.isPriority))
+        .limit(15);
+      return {
+        summary: `Ditemukan ${rows.length} tugas terbuka yang melewati tenggat.`,
+        sanitizedData: {
+          count: rows.length,
+          overdueTasks: rows.map((t) => ({
+            title: t.title,
+            isPriority: t.isPriority,
+            dueAt: t.dueAt ? t.dueAt.toISOString().slice(0, 10) : null,
+          })),
+        },
+      };
+    }
+
+    case "read_knowledge_graph": {
+      const rows = await db
+        .select({
+          entityType: knowledgeEntities.entityType,
+          canonicalName: knowledgeEntities.canonicalName,
+          description: knowledgeEntities.description,
+          verificationStatus: knowledgeEntities.verificationStatus,
+        })
+        .from(knowledgeEntities)
+        .where(
+          and(
+            eq(knowledgeEntities.ownerId, input.ownerId),
+            eq(knowledgeEntities.aiProcessingAllowed, true),
+            isNull(knowledgeEntities.mergedIntoId)
+          )
+        )
+        .orderBy(desc(knowledgeEntities.updatedAt))
+        .limit(15);
+      return {
+        summary: `Mengambil ${rows.length} entitas Knowledge Graph yang diizinkan.`,
+        sanitizedData: { count: rows.length, entities: rows },
+      };
+    }
+
+    case "read_preferences": {
+      const [prof] = await db
+        .select({
+          displayName: profiles.displayName,
+          timezone: profiles.timezone,
+        })
+        .from(profiles)
+        .where(eq(profiles.id, input.ownerId))
+        .limit(1);
+      return {
+        summary: "Mengambil preferensi dasar pemilik.",
+        sanitizedData: {
+          displayName: prof?.displayName ?? "Pemilik",
+          timezone: prof?.timezone ?? "Asia/Jakarta",
+        },
+      };
+    }
+
+    case "read_notifications_summary": {
+      const rows = await db
+        .select({
+          title: notifications.title,
+          priority: notifications.priority,
+          category: notifications.category,
+        })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.ownerId, input.ownerId),
+            isNull(notifications.readAt),
+            isNull(notifications.dismissedAt)
+          )
+        )
+        .orderBy(desc(notifications.createdAt))
+        .limit(10);
+      return {
+        summary: `Terdapat ${rows.length} notifikasi belum dibaca.`,
+        sanitizedData: { unreadCount: rows.length, notifications: rows },
+      };
+    }
+
+    case "read_system_health": {
+      const [intRows, profRows] = await Promise.all([
+        db
+          .select({
+            provider: integrations.provider,
+            status: integrations.status,
+            lastSyncAt: integrations.lastSyncAt,
+          })
+          .from(integrations)
+          .where(eq(integrations.ownerId, input.ownerId)),
+        db
+          .select({ aiDailyLimit: profiles.aiDailyLimit })
+          .from(profiles)
+          .where(eq(profiles.id, input.ownerId))
+          .limit(1),
+      ]);
+      return {
+        summary: `Memeriksa kondisi sistem (${intRows.length} integrasi terdaftar).`,
+        sanitizedData: {
+          aiDailyLimit: profRows[0]?.aiDailyLimit ?? 400,
+          integrations: intRows.map((i) => ({
+            provider: i.provider,
+            status: i.status,
+            lastSyncAt: i.lastSyncAt?.toISOString() ?? null,
+          })),
+        },
+      };
+    }
+
+    case "read_document_summary": {
+      const rows = await db
+        .select({
+          fileName: multimodalDocuments.fileName,
+          documentKind: multimodalDocuments.documentKind,
+          chunkCount: multimodalDocuments.chunkCount,
+          spreadsheetSummary: multimodalDocuments.spreadsheetSummary,
+        })
+        .from(multimodalDocuments)
+        .where(
+          and(
+            eq(multimodalDocuments.ownerId, input.ownerId),
+            eq(multimodalDocuments.status, "processed"),
+            eq(multimodalDocuments.aiProcessingAllowed, true)
+          )
+        )
+        .orderBy(desc(multimodalDocuments.createdAt))
+        .limit(8);
+      return {
+        summary: `Mengambil metadata ${rows.length} dokumen terproses.`,
+        sanitizedData: { count: rows.length, documents: rows },
+      };
+    }
+
+    case "read_visual_analysis": {
+      const rows = await db
+        .select({
+          analysisMode: visualAnalyses.analysisMode,
+          prompt: visualAnalyses.prompt,
+          resultStructured: visualAnalyses.resultStructured,
+          createdAt: visualAnalyses.createdAt,
+        })
+        .from(visualAnalyses)
+        .where(eq(visualAnalyses.ownerId, input.ownerId))
+        .orderBy(desc(visualAnalyses.createdAt))
+        .limit(5);
+      return {
+        summary: `Mengambil ${rows.length} hasil analisis visual terbaru.`,
+        sanitizedData: {
+          count: rows.length,
+          analyses: rows.map((r) => ({
+            mode: r.analysisMode,
+            prompt: r.prompt.slice(0, 120),
+            summary: r.resultStructured.summary,
+            createdAt: r.createdAt.toISOString(),
+          })),
+        },
+      };
+    }
+
+    case "read_public_web": {
+      const url = typeof input.params.url === "string" ? input.params.url.trim() : "";
+      if (!url) throw new Error("Parameter url wajib diisi.");
+      const page = await readPublicWebPage(url);
+      return {
+        summary: `Membaca halaman publik: ${page.title}`,
+        sanitizedData: {
+          url: page.url,
+          title: page.title,
+          domain: page.domain,
+          excerpt: page.mainText.slice(0, 800),
+          retrievedAt: page.retrievedAt,
+        },
+      };
+    }
+
+    case "fetch_rss_feed": {
+      const feedUrl =
+        typeof input.params.feedUrl === "string" ? input.params.feedUrl.trim() : "";
+      if (!feedUrl) throw new Error("Parameter feedUrl wajib diisi.");
+      const { entries } = await fetchRssFeedEntries(feedUrl);
+      return {
+        summary: `Mengambil ${entries.length} entri RSS terverifikasi.`,
+        sanitizedData: {
+          count: entries.length,
+          entries: entries.slice(0, 5),
+        },
+      };
+    }
+
+    case "run_research_synthesis": {
+      const query =
+        typeof input.params.query === "string" ? input.params.query.trim() : "";
+      if (!query) throw new Error("Parameter query wajib diisi.");
+      const report = await runResearchPipeline({
+        ownerId: input.ownerId,
+        prompt: query,
+        searchPreference: "auto",
+      });
+      return {
+        summary: report.directAnswer,
+        sanitizedData: {
+          status: report.status,
+          citations: report.citations,
+          limitations: report.limitations,
+        },
+      };
+    }
+
+    case "calculate_math": {
+      const res = executeCalculator({
+        operation: (input.params.operation as never) ?? "sum",
+        values: Array.isArray(input.params.values)
+          ? (input.params.values as number[])
+          : [],
+      });
+      if (!res.ok) throw new Error(res.error);
+      return {
+        summary: `Hasil kalkulasi (${res.operation}): ${res.formatted}`,
+        sanitizedData: res,
+      };
+    }
+
+    case "calculate_datetime": {
+      const res = executeDateTimeUtility({
+        operation: (input.params.operation as never) ?? "date_diff",
+        startIso:
+          typeof input.params.startIso === "string"
+            ? input.params.startIso
+            : new Date().toISOString(),
+        endIso:
+          typeof input.params.endIso === "string" ? input.params.endIso : undefined,
+        targetTimeZone:
+          typeof input.params.targetTimeZone === "string"
+            ? input.params.targetTimeZone
+            : "Asia/Jakarta",
+      });
+      if (!res.ok) throw new Error(res.error);
+      return {
+        summary: `Hasil kalkulasi waktu (${res.operation}).`,
+        sanitizedData: res.data,
+      };
+    }
+
+    case "process_structured_data": {
+      const res = executeDataProcessing({
+        operation: (input.params.operation as never) ?? "count",
+        items: Array.isArray(input.params.items)
+          ? (input.params.items as Array<Record<string, unknown>>)
+          : [],
+        field: typeof input.params.field === "string" ? input.params.field : undefined,
+      });
+      if (!res.ok) throw new Error(res.error);
+      return {
+        summary: `Pemrosesan data (${res.operation}) selesai.`,
+        sanitizedData: res.data,
+      };
+    }
+
+    case "process_text": {
+      const res = executeTextProcessing({
+        operation: (input.params.operation as never) ?? "word_count",
+        text: typeof input.params.text === "string" ? input.params.text : "",
+        compareText:
+          typeof input.params.compareText === "string"
+            ? input.params.compareText
+            : undefined,
+      });
+      if (!res.ok) throw new Error(res.error);
+      return {
+        summary: `Pemrosesan teks (${res.operation}) selesai.`,
+        sanitizedData: res.data,
       };
     }
 

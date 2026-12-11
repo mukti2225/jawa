@@ -33,6 +33,10 @@ export const ALLOWED_MUTATION_PROPOSAL_TOOLS = [
   "proposeCreateTask",
   "proposeCompleteTask",
   "proposeCreateMemory",
+  "proposeCalendarEvent",
+  "proposeUpdateCalendarEvent",
+  "proposeDeleteCalendarEvent",
+  "proposeCreateReminder",
 ] as const;
 
 export type AllowedToolName =
@@ -174,6 +178,36 @@ export async function resolvePendingAction(input: {
     });
 
     summary = `Saved memory "${title}".`;
+  } else if (
+    action.toolName === "proposeCalendarEvent" ||
+    action.toolName === "proposeUpdateCalendarEvent" ||
+    action.toolName === "proposeDeleteCalendarEvent" ||
+    action.toolName === "proposeCreateReminder"
+  ) {
+    const { executeApprovedUniversalAction } = await import("@/core/actions/engine");
+    const actionMap: Record<string, string> = {
+      proposeCalendarEvent: "calendar.create_event",
+      proposeUpdateCalendarEvent: "calendar.update_event",
+      proposeDeleteCalendarEvent: "calendar.delete_event",
+      proposeCreateReminder: "internal.create_reminder",
+    };
+    const actionId = actionMap[action.toolName];
+    const res = await executeApprovedUniversalAction({
+      ownerId: input.ownerId,
+      actionId,
+      params: action.payload,
+      expectedParamsHash:
+        typeof action.payload.__paramsHash === "string"
+          ? action.payload.__paramsHash
+          : undefined,
+      idempotencyKey: action.id,
+    });
+    if (res.state !== "succeeded") {
+      return { ok: false, error: res.summary };
+    }
+    summary = res.resourceUrl
+      ? `${res.summary} (${res.resourceUrl})`
+      : res.summary;
   } else {
     return { ok: false, error: "Unsupported tool action." };
   }

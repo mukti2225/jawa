@@ -1,6 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { db } from "@/db";
+import { activityLogs } from "@/db/schema";
+import {
+  invalidateOwnerContextCache,
+  setOwnerSessionStyleHint,
+} from "@/core/ai/context-engine";
+import {
+  interpretResponseFeedback,
+  type ResponseFeedbackKind,
+} from "@/core/ai/intelligence-pure";
 import {
   clearConversationMessages,
   createNewConversation,
@@ -162,6 +172,43 @@ export async function deleteConversationAction(input: {
         error instanceof Error
           ? error.message
           : "Gagal menghapus percakapan.",
+    };
+  }
+}
+
+export async function submitResponseFeedbackAction(input: {
+  messageId: string;
+  kind: ResponseFeedbackKind;
+}): Promise<ActionResult<{ message: string }>> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!isValidUuid(input.messageId)) {
+      return { ok: false, error: "ID pesan tidak valid." };
+    }
+    const interpreted = interpretResponseFeedback(input.kind);
+    setOwnerSessionStyleHint(owner.userId, interpreted.temporaryStyleAdjustment);
+    if (interpreted.shouldInvalidateContextCache) {
+      invalidateOwnerContextCache(owner.userId);
+    }
+
+    await db.insert(activityLogs).values({
+      ownerId: owner.userId,
+      title: `Feedback respons JAWIR (${input.kind})`,
+      detail: interpreted.temporaryStyleAdjustment,
+      category: "intelligence",
+      engine: "Feedback Learning",
+      status: "ok",
+      aiCallsUsed: 0,
+    });
+
+    return { ok: true, data: { message: interpreted.userConfirmationMessage } };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menyimpan masukan respons.",
     };
   }
 }

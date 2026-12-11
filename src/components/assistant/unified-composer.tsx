@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   Camera,
   FileText,
+  Globe,
   ImagePlus,
   Mic,
   MicOff,
@@ -81,6 +82,12 @@ export function UnifiedComposer({
   const [newDocs, setNewDocs] = React.useState<NewDocumentAttachment[]>([]);
   const [selectedDocIds, setSelectedDocIds] = React.useState<string[]>([]);
   const [manualAgentId, setManualAgentId] = React.useState<string>("auto");
+  const [executionModePreference, setExecutionModePreference] = React.useState<
+    "auto" | "quick" | "deep" | "agent"
+  >("auto");
+  const [searchPreference, setSearchPreference] = React.useState<
+    "auto" | "on" | "off"
+  >("auto");
   const [sending, setSending] = React.useState(false);
   const [showToolsTray, setShowToolsTray] = React.useState(false);
   const [listening, setListening] = React.useState(false);
@@ -269,14 +276,17 @@ export function UnifiedComposer({
     e.preventDefault();
     if (!prompt.trim() || sending) return;
     cancelledRef.current = false;
+    const hasUrl = /https?:\/\//i.test(prompt);
     const statusLabel =
       images.length > 0
         ? "Menganalisis gambar..."
         : newDocs.length > 0 || selectedDocIds.length > 0
           ? "Membaca dokumen..."
-          : manualAgentId !== "auto"
-            ? "Mengerjakan permintaanmu..."
-            : "Menyiapkan jawaban...";
+          : searchPreference === "on" || hasUrl
+            ? "Mencari informasi..."
+            : manualAgentId !== "auto"
+              ? "Mengerjakan permintaanmu..."
+              : "Menyiapkan jawaban...";
     setSending(true);
     onSendingChange?.(true, statusLabel);
     onErrorFeedback?.("");
@@ -286,6 +296,8 @@ export function UnifiedComposer({
       prompt: prompt.trim(),
       hasVoiceTranscript,
       manualAgentId,
+      executionModePreference,
+      searchPreference,
       images,
       newDocuments: newDocs,
       existingDocumentIds: selectedDocIds,
@@ -566,9 +578,43 @@ export function UnifiedComposer({
 
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <SlidersHorizontal className="size-3.5 text-muted-foreground" />
-                Pemilihan Agen
+                <Globe className="size-3.5 text-muted-foreground" />
+                Pencarian Web &amp; URL Publik
               </label>
+              <select
+                aria-label="Mode pencarian web"
+                value={searchPreference}
+                onChange={(e) =>
+                  setSearchPreference(e.target.value as "auto" | "on" | "off")
+                }
+                className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+              >
+                <option value="auto">Web: Otomatis (Saat relevan / ada URL)</option>
+                <option value="on">Web: Aktif</option>
+                <option value="off">Web: Nonaktif</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+                Mode Eksekusi &amp; Agen
+              </label>
+              <select
+                aria-label="Mode eksekusi"
+                value={executionModePreference}
+                onChange={(e) =>
+                  setExecutionModePreference(
+                    e.target.value as "auto" | "quick" | "deep" | "agent"
+                  )
+                }
+                className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+              >
+                <option value="auto">Mode: Otomatis (Disarankan)</option>
+                <option value="quick">Cepat (Quick Mode)</option>
+                <option value="deep">Mendalam (Deep Mode)</option>
+                <option value="agent">Agen (Agent Mode)</option>
+              </select>
               <select
                 aria-label="Pengaturan lanjutan agen"
                 value={manualAgentId}

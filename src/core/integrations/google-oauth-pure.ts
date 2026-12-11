@@ -2,6 +2,9 @@ export type GoogleServiceId = "google_calendar" | "gmail" | "google_drive";
 
 export const GOOGLE_OAUTH_CALLBACK_PATH = "/api/integrations/google/callback";
 
+export const GOOGLE_CALENDAR_WRITE_SCOPE =
+  "https://www.googleapis.com/auth/calendar.events.owned";
+
 export const GOOGLE_SERVICE_CONFIG: Record<
   GoogleServiceId,
   { label: string; scope: string }
@@ -125,15 +128,18 @@ export function buildGoogleAuthUrl(
     service: GoogleServiceId;
     state: string;
     forceConsent?: boolean;
+    extraScopes?: string[];
   },
   env: Record<string, string | undefined> = process.env
 ): string {
   const { clientId, redirectUri } = getGoogleOAuthCredentials(env);
-  const scope = [
+  const scopeSet = new Set([
     "openid",
     "email",
     GOOGLE_SERVICE_CONFIG[input.service].scope,
-  ].join(" ");
+    ...(input.extraScopes ?? []),
+  ]);
+  const scope = Array.from(scopeSet).join(" ");
 
   const params = new URLSearchParams({
     client_id: clientId,

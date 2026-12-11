@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
+  GOOGLE_CALENDAR_WRITE_SCOPE,
   buildGoogleAuthUrl,
   isGoogleOAuthConfigured,
   isGoogleServiceId,
-} from "@/core/integrations/google-oauth";
+} from "@/core/integrations/google-oauth-pure";
 import { getOwnerContext } from "@/lib/auth/owner";
 
 const STATE_COOKIE_NAME = "jarvis_google_oauth_state";
@@ -35,10 +36,19 @@ export async function GET(request: NextRequest) {
     service: serviceParam,
   });
 
+  const capability = request.nextUrl.searchParams.get("capability") ?? "";
+  const extraScopes =
+    serviceParam === "google_calendar" && capability === "calendar_write"
+      ? [GOOGLE_CALENDAR_WRITE_SCOPE]
+      : undefined;
+
   const authUrl = buildGoogleAuthUrl({
     service: serviceParam,
     state: nonce,
-    forceConsent: request.nextUrl.searchParams.get("reconnect") === "1",
+    forceConsent:
+      request.nextUrl.searchParams.get("reconnect") === "1" ||
+      Boolean(extraScopes),
+    extraScopes,
   });
 
   const response = NextResponse.redirect(authUrl);

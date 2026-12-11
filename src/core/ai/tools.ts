@@ -21,6 +21,13 @@ import {
   searchDriveMetadata,
 } from "@/core/integrations/google-drive";
 import { getDueThreshold } from "@/lib/workspace/queries";
+import {
+  executeCalculator,
+  executeDateTimeUtility,
+} from "@/core/tools/utilities";
+import type { ChatToolKey } from "@/core/tools/selector";
+import { prepareUniversalActionProposal } from "@/core/actions/engine";
+import { parseIndonesianSchedule } from "@/core/actions/scheduling";
 
 function isGoogleWorkspaceAiAllowed(): boolean {
   return process.env.ALLOW_GOOGLE_WORKSPACE_AI?.trim().toLowerCase() === "true";
@@ -45,9 +52,10 @@ export interface ToolContextCollector {
  */
 export function createJarvisTools(
   ownerId: string,
-  collector: ToolContextCollector
+  collector: ToolContextCollector,
+  selectedKeys?: ChatToolKey[]
 ): ToolSet {
-  return {
+  const allTools: ToolSet = {
     listProjects: tool({
       description: "List the owner's projects and their current status.",
       inputSchema: z.object({}),
@@ -395,5 +403,215 @@ export function createJarvisTools(
         };
       },
     }),
+
+    calculateMath: tool({
+      description:
+        "Perform deterministic arithmetic, percentage, average, sum, ratio, or growth comparison.",
+      inputSchema: z.object({
+        operation: z.enum([
+          "add",
+          "subtract",
+          "multiply",
+          "divide",
+          "percentage",
+          "average",
+          "sum",
+          "difference",
+          "ratio",
+          "growth_comparison",
+        ]),
+        values: z.array(z.number()).min(1).max(200),
+      }),
+      execute: async ({ operation, values }) => {
+        return executeCalculator({ operation, values });
+      },
+    }),
+
+    calculateDateTime: tool({
+      description:
+        "Perform deterministic date difference, deadline countdown, working time, or Asia/Jakarta timezone conversions.",
+      inputSchema: z.object({
+        operation: z.enum([
+          "date_diff",
+          "deadline_countdown",
+          "timezone_convert",
+          "working_time",
+          "date_range",
+        ]),
+        startIso: z.string(),
+        endIso: z.string().optional(),
+        targetTimeZone: z.string().optional(),
+      }),
+      execute: async (params) => {
+        return executeDateTimeUtility(params);
+      },
+    }),
+
+    proposeCalendarEvent: tool({
+      description:
+        "Prepare a confirmation-gated proposal to create a Google Calendar event on the owner's primary calendar (no external attendees).",
+      inputSchema: z.object({
+        title: z.string().min(1).max(200),
+        scheduleText: z.string().max(200).optional(),
+        startAtUtc: z.string().optional(),
+        endAtUtc: z.string().optional(),
+        location: z.string().max(200).optional(),
+        description: z.string().max(1000).optional(),
+      }),
+      execute: async ({ title, scheduleText, startAtUtc, endAtUtc, location, description }) => {
+        let resolvedStart = startAtUtc;
+        let resolvedEnd = endAtUtc;
+        if ((!resolvedStart || !resolvedEnd) && scheduleText) {
+          const parsed = parseIndonesianSchedule(scheduleText);
+          if (!parsed.ok) return { error: parsed.reason };
+          resolvedStart = parsed.startAtUtc;
+          resolvedEnd = parsed.endAtUtc;
+        }
+        if (!resolvedStart || !resolvedEnd) {
+          return { error: "Waktu mulai dan selesai agenda perlu ditentukan." };
+        }
+        const idKey = `act-${Date.now()}`;
+        const prep = await prepareUniversalActionProposal({
+          ownerId,
+          actionId: "calendar.create_event",
+          params: {
+            title,
+            startAtUtc: resolvedStart,
+            endAtUtc: resolvedEnd,
+            location,
+            description,
+          },
+          idempotencyKey: idKey,
+        });
+        if (!prep.ok) {
+          return { error: prep.error, missingScope: prep.missingScope };
+        }
+        collector.pendingAction = {
+          id: idKey,
+          toolName: "proposeCalendarEvent",
+          actionLabel: prep.preview.timeRangeLabelJakarta
+            ? `${prep.preview.title} (${prep.preview.timeRangeLabelJakarta})`
+            : prep.preview.summary,
+          target: prep.preview.targetResource,
+          impact:
+            prep.preview.warnings && prep.preview.warnings.length > 0
+              ? prep.preview.warnings[0]
+              : "Menambahkan agenda ke Google Calendar utama",
+          payload: {
+            ...prep.preview.params,
+            __paramsHash: prep.preview.paramsHash,
+          },
+          status: "pending",
+        };
+        return {
+          queuedForConfirmation: true,
+          preview: prep.preview,
+        };
+      },
+    }),
+
+    proposeUpdateCalendarEvent: tool({
+      description:
+        "Prepare a confirmation-gated proposal to update/reschedule an existing Google Calendar event.",
+      inputSchema: z.object({
+        eventId: z.string().min(1).max(200),
+        title: z.string().min(1).max(200).optional(),
+        startAtUtc: z.string().optional(),
+        endAtUtc: z.string().optional(),
+        etag: z.string().optional(),
+      }),
+      execute: async (params) => {
+        const idKey = `act-${Date.now()}`;
+        const prep = await prepareUniversalActionProposal({
+          ownerId,
+          actionId: "calendar.update_event",
+          params,
+          idempotencyKey: idKey,
+        });
+        if (!prep.ok) return { error: prep.error, missingScope: prep.missingScope };
+        collector.pendingAction = {
+          id: idKey,
+          toolName: "proposeUpdateCalendarEvent",
+          actionLabel: prep.preview.summary,
+          target: prep.preview.targetResource,
+          impact: prep.preview.warnings?.[0] ?? "Memperbarui agenda Google Calendar",
+          payload: { ...prep.preview.params, __paramsHash: prep.preview.paramsHash },
+          status: "pending",
+        };
+        return { queuedForConfirmation: true, preview: prep.preview };
+      },
+    }),
+
+    proposeDeleteCalendarEvent: tool({
+      description:
+        "Prepare a confirmation-gated proposal to delete a Google Calendar event.",
+      inputSchema: z.object({
+        eventId: z.string().min(1).max(200),
+        title: z.string().optional(),
+        etag: z.string().optional(),
+      }),
+      execute: async (params) => {
+        const idKey = `act-${Date.now()}`;
+        const prep = await prepareUniversalActionProposal({
+          ownerId,
+          actionId: "calendar.delete_event",
+          params,
+          idempotencyKey: idKey,
+        });
+        if (!prep.ok) return { error: prep.error, missingScope: prep.missingScope };
+        collector.pendingAction = {
+          id: idKey,
+          toolName: "proposeDeleteCalendarEvent",
+          actionLabel: prep.preview.summary,
+          target: prep.preview.targetResource,
+          impact: "Menghapus agenda dari Google Calendar utama",
+          payload: { ...prep.preview.params, __paramsHash: prep.preview.paramsHash },
+          status: "pending",
+        };
+        return { queuedForConfirmation: true, preview: prep.preview };
+      },
+    }),
+
+    proposeCreateReminder: tool({
+      description:
+        "Prepare a confirmation-gated proposal to create an internal reminder notification.",
+      inputSchema: z.object({
+        title: z.string().min(1).max(200),
+        message: z.string().max(400).optional(),
+      }),
+      execute: async (params) => {
+        const idKey = `act-${Date.now()}`;
+        const prep = await prepareUniversalActionProposal({
+          ownerId,
+          actionId: "internal.create_reminder",
+          params,
+          idempotencyKey: idKey,
+        });
+        if (!prep.ok) return { error: prep.error };
+        collector.pendingAction = {
+          id: idKey,
+          toolName: "proposeCreateReminder",
+          actionLabel: prep.preview.summary,
+          target: prep.preview.targetResource,
+          impact: "Membuat pengingat internal di pusat notifikasi",
+          payload: { ...prep.preview.params, __paramsHash: prep.preview.paramsHash },
+          status: "pending",
+        };
+        return { queuedForConfirmation: true, preview: prep.preview };
+      },
+    }),
   };
+
+  if (!selectedKeys) {
+    return allTools;
+  }
+
+  const allowSet = new Set<string>(selectedKeys);
+  const filtered: ToolSet = {};
+  for (const [key, def] of Object.entries(allTools)) {
+    if (allowSet.has(key)) {
+      filtered[key] = def;
+    }
+  }
+  return filtered;
 }
