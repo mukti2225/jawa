@@ -322,6 +322,7 @@ async function SettingsContent() {
         allJobsPaused: activeJobsCount === 0,
         aiPaused: owner.profile.aiDailyLimit === 0,
       }}
+      voiceSettings={owner.profile.voiceSettings}
     />
   );
 }

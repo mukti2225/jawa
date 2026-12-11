@@ -4,6 +4,7 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { MemoryView } from "@/components/memory/memory-view";
 import { requireOwnerForPage } from "@/lib/auth/owner";
 import { getKnowledgeWorkspaceSnapshot } from "@/core/knowledge/retrieval";
+import { getRecentMultimodalDocuments } from "@/core/documents/engine";
 import {
   formatJakartaTimestamp,
   getMemories,
@@ -12,10 +13,11 @@ import {
 
 async function MemoryContent() {
   const owner = await requireOwnerForPage();
-  const [memoryRows, projectRows, graphSnapshot] = await Promise.all([
+  const [memoryRows, projectRows, graphSnapshot, documentRows] = await Promise.all([
     getMemories(owner.userId),
     getProjectsWithTasks(owner.userId),
     getKnowledgeWorkspaceSnapshot(owner.userId),
+    getRecentMultimodalDocuments(owner.userId, 24),
   ]);
 
   const projectNames = new Map(projectRows.map((p) => [p.id, p.name]));
@@ -50,6 +52,18 @@ async function MemoryContent() {
       graphNodes={graphSnapshot.nodes}
       graphEdges={graphSnapshot.edges}
       suggestions={graphSnapshot.suggestions}
+      documents={documentRows.map((d) => ({
+        id: d.id,
+        fileName: d.fileName,
+        documentKind: d.documentKind,
+        sizeBytes: d.sizeBytes,
+        chunkCount: d.chunkCount,
+        status: d.status,
+        aiProcessingAllowed: d.aiProcessingAllowed,
+        retentionPolicy: d.retentionPolicy,
+        spreadsheetSummary: d.spreadsheetSummary,
+        createdAt: formatJakartaTimestamp(d.createdAt, owner.profile.timezone),
+      }))}
     />
   );
 }

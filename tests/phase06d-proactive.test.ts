@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   RECOMMENDATION_CATEGORIES,
-  computeParamsHash,
   computeRecommendationRankScore,
 } from "../src/core/proactive/types.ts";
+import { computeParamsHash } from "../src/core/proactive/hash.ts";
 import {
   buildDeterministicRecommendationsPure,
   calculateGoalProgressPure,

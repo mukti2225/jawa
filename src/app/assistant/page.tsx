@@ -12,6 +12,8 @@ import { getDailyAiUsage } from "@/core/ai/usage";
 import { getAgentWorkspaceData } from "@/core/agent/orchestrator";
 import { getAgentSpec } from "@/core/agent/types";
 import { getCollaborationWorkspaceData } from "@/core/collaboration/orchestrator";
+import { getRecentVisualAnalyses } from "@/core/visual/analyzer";
+import { getRecentMultimodalDocuments } from "@/core/documents/engine";
 import { PageContainer } from "@/components/layout/page-container";
 import { LoadingState } from "@/components/shared/loading-state";
 import { AssistantView } from "@/components/assistant/assistant-view";
@@ -23,7 +25,7 @@ async function AssistantContent() {
   const config = getAIConfig(owner.profile.aiDailyLimit);
   const provider = getActiveAIProvider(config.model);
 
-  const [conversation, quota, sensitiveRow, agentData, collabBundles] = await Promise.all([
+  const [conversation, quota, sensitiveRow, agentData, collabBundles, visualRows, docRows] = await Promise.all([
     getOrCreateActiveConversation(owner.userId),
     getDailyAiUsage(owner.userId, owner.profile.timezone, config.dailyLimit),
     db
@@ -34,6 +36,8 @@ async function AssistantContent() {
       ),
     getAgentWorkspaceData(owner.userId),
     getCollaborationWorkspaceData(owner.userId),
+    getRecentVisualAnalyses(owner.userId, 8),
+    getRecentMultimodalDocuments(owner.userId, 12),
   ]);
 
   const messageRows = await getConversationMessages(
@@ -52,6 +56,7 @@ async function AssistantContent() {
         provenance: m.provenance,
         toolCalls: m.toolCalls,
         pendingAction: m.pendingAction,
+        sourceCitations: m.sourceCitations ?? [],
         timestamp: formatJakartaTimestamp(m.createdAt, owner.profile.timezone),
       }))}
       quota={{
@@ -163,6 +168,22 @@ async function AssistantContent() {
           relevantOutput: h.relevantOutput,
           expectedNextAction: h.expectedNextAction,
         })),
+      }))}
+      voiceSettings={owner.profile.voiceSettings}
+      visualHistory={visualRows.map((v) => ({
+        id: v.id,
+        analysisMode: v.analysisMode,
+        agentId: v.agentId,
+        prompt: v.prompt,
+        resultStructured: v.resultStructured,
+        tokensUsed: v.tokensUsed,
+        createdAt: formatJakartaTimestamp(v.createdAt, owner.profile.timezone),
+      }))}
+      existingDocuments={docRows.map((d) => ({
+        id: d.id,
+        fileName: d.fileName,
+        documentKind: d.documentKind,
+        chunkCount: d.chunkCount,
       }))}
     />
   );

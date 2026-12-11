@@ -51,13 +51,17 @@ export function DesktopSidebar({
       <div className="flex h-16 items-center justify-between px-5">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground"
+          aria-label="Beranda JAWIR AI"
+          className="flex items-center text-sm font-semibold tracking-tight text-foreground"
         >
-          <span
-            aria-hidden="true"
-            className="size-2 rounded-full bg-lavender"
-          />
-          <span>JAWIR</span>
+          <span className="inline-flex items-center rounded-md px-1.5 py-0.5 dark:bg-white/95">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/Logo%20Jawir%20AI.png"
+              alt="JAWIR AI"
+              className="h-5 w-auto object-contain"
+            />
+          </span>
         </Link>
         <NotificationBell unreadCount={unreadNotifications} compact />
       </div>

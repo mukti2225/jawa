@@ -46,6 +46,7 @@ import {
 } from "@/core/collaboration/orchestrator";
 import { goals, memories } from "@/db/schema";
 import { syncDeterministicKnowledgeGraph } from "@/core/knowledge/extractor";
+import { cleanupExpiredDocuments } from "@/core/documents/engine";
 
 export interface JobExecutionContext {
   ownerId: string;
@@ -968,6 +969,26 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
       return {
         status: "completed",
         summary: `Memperbarui ${updated.length} ingatan yang melewati batas valid_until.`,
+        aiCallsUsed: 0,
+      };
+    },
+  },
+  {
+    jobId: "cleanup_expired_documents",
+    name: "Bersihkan Dokumen Kedaluwarsa",
+    description:
+      "Menghapus dokumen dan chunk teks yang melewati batas retensi secara deterministik.",
+    defaultIntervalMinutes: 1440,
+    defaultEnabled: true,
+    timeoutMs: 8000,
+    maxRetries: 1,
+    priority: 310,
+    dependsOn: [],
+    handler: async (ctx) => {
+      const count = await cleanupExpiredDocuments(ctx.ownerId, ctx.now);
+      return {
+        status: "completed",
+        summary: `Membersihkan ${count} dokumen kedaluwarsa beserta chunk terkait (0 panggilan AI).`,
         aiCallsUsed: 0,
       };
     },

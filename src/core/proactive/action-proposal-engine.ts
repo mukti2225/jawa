@@ -9,7 +9,8 @@ import {
   type ActionProposalRow,
 } from "@/db/schema";
 import { isValidUuid, normalizeRequiredText } from "@/lib/workspace/validation";
-import { computeParamsHash, type ActionProposalType } from "./types.ts";
+import { computeParamsHash } from "./hash.ts";
+import type { ActionProposalType } from "./types.ts";
 
 export async function createActionProposal(input: {
   ownerId: string;

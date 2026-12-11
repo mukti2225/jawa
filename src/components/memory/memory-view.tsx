@@ -23,6 +23,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KnowledgeGraphPanel } from "@/components/memory/knowledge-graph-panel";
 import {
+  DocumentLibraryPanel,
+  type DocumentLibraryItem,
+} from "@/components/memory/document-library-panel";
+import { FileText } from "lucide-react";
+import {
   MEMORY_TYPES,
   MEMORY_TYPE_LABELS,
   VERIFICATION_STATUS_LABELS,
@@ -75,6 +80,7 @@ interface MemoryViewProps {
   graphNodes: KnowledgeGraphNodeView[];
   graphEdges: KnowledgeGraphEdgeView[];
   suggestions: KnowledgeSuggestionView[];
+  documents: DocumentLibraryItem[];
 }
 
 export function MemoryView({
@@ -83,8 +89,9 @@ export function MemoryView({
   graphNodes,
   graphEdges,
   suggestions,
+  documents,
 }: MemoryViewProps) {
-  const [activeTab, setActiveTab] = React.useState<"memories" | "graph">(
+  const [activeTab, setActiveTab] = React.useState<"memories" | "graph" | "documents">(
     "memories"
   );
   const [query, setQuery] = React.useState("");
@@ -311,6 +318,19 @@ export function MemoryView({
             </span>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("documents")}
+          className={cn(
+            "inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-sm font-medium transition-colors",
+            activeTab === "documents"
+              ? "border-foreground bg-foreground text-background"
+              : "border-border bg-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <FileText className="size-4" />
+          Pustaka Dokumen ({documents.length})
+        </button>
       </div>
 
       {feedback && (
@@ -327,7 +347,9 @@ export function MemoryView({
         </div>
       )}
 
-      {activeTab === "graph" ? (
+      {activeTab === "documents" ? (
+        <DocumentLibraryPanel documents={documents} />
+      ) : activeTab === "graph" ? (
         <KnowledgeGraphPanel
           nodes={graphNodes}
           edges={graphEdges}

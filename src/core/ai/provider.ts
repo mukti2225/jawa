@@ -17,10 +17,13 @@ export interface AIConfig {
   maxOutputTokens: number;
 }
 
-export interface AIMessageInput {
-  role: "user" | "assistant";
-  content: string;
-}
+export type AIMessageContentPart =
+  | { type: "text"; text: string }
+  | { type: "file"; data: string; mediaType: string };
+
+export type AIMessageInput =
+  | { role: "user"; content: string | AIMessageContentPart[] }
+  | { role: "assistant"; content: string };
 
 export interface AIGenerateRequest {
   system: string;

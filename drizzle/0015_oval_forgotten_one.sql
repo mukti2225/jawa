@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "voice_settings" jsonb DEFAULT '{"enabled":true,"language":"id-ID","preferredVoiceUri":null,"rate":1,"pitch":1,"volume":1,"autoSpeak":true,"showTranscript":true,"saveTranscriptHistory":false}'::jsonb NOT NULL;

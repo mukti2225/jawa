@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/components/theme/theme-provider";
 import { InstallCard } from "@/components/pwa/install-card";
+import { VoiceSettingsPanel } from "@/components/settings/voice-settings-panel";
+import type { VoiceSettingsConfig } from "@/core/voice/types";
 import { authClient } from "@/lib/auth/client";
 import { updateProfileSettingsAction } from "@/lib/workspace/actions";
 import {
@@ -248,6 +250,7 @@ interface SettingsViewProps {
   agentSettings: AgentSettingsItem;
   specializedAgents: SpecializedAgentSettingsItem[];
   systemHealth: SystemHealthSummary;
+  voiceSettings: VoiceSettingsConfig;
 }
 
 const GOOGLE_SERVICE_ICON: Record<GoogleServiceId, typeof Calendar> = {
@@ -274,6 +277,7 @@ export function SettingsView({
   agentSettings,
   specializedAgents,
   systemHealth,
+  voiceSettings,
 }: SettingsViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -2593,6 +2597,8 @@ export function SettingsView({
           </div>
         </div>
       </section>
+
+      <VoiceSettingsPanel initialSettings={voiceSettings} />
     </PageContainer>
   );
 }

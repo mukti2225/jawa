@@ -73,13 +73,17 @@ export function AppShell({
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-3 backdrop-blur-md md:hidden">
         <Link
           href="/"
-          className="flex min-h-11 items-center gap-2 px-1 text-sm font-semibold tracking-tight text-foreground"
+          aria-label="Beranda JAWIR AI"
+          className="flex min-h-11 items-center px-1 text-sm font-semibold tracking-tight text-foreground"
         >
-          <span
-            aria-hidden="true"
-            className="size-2 rounded-full bg-lavender"
-          />
-          <span>JAWIR</span>
+          <span className="inline-flex items-center rounded-md px-1.5 py-0.5 dark:bg-white/95">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/Logo%20Jawir%20AI.png"
+              alt="JAWIR AI"
+              className="h-4 w-auto object-contain"
+            />
+          </span>
         </Link>
 
         <div className="flex items-center gap-0.5">

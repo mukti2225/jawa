@@ -11,6 +11,58 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+export interface VoiceSettingsData {
+  enabled: boolean;
+  language: string;
+  preferredVoiceUri: string | null;
+  rate: number;
+  pitch: number;
+  volume: number;
+  autoSpeak: boolean;
+  showTranscript: boolean;
+  saveTranscriptHistory: boolean;
+}
+
+export const DEFAULT_VOICE_SETTINGS_DATA: VoiceSettingsData = {
+  enabled: true,
+  language: "id-ID",
+  preferredVoiceUri: null,
+  rate: 1.0,
+  pitch: 1.0,
+  volume: 1.0,
+  autoSpeak: true,
+  showTranscript: true,
+  saveTranscriptHistory: false,
+};
+
+export interface MessageContentPartData {
+  id: string;
+  type:
+    | "text"
+    | "voice_transcript"
+    | "image_ref"
+    | "document_ref"
+    | "extracted_text_ref"
+    | "knowledge_ref"
+    | "tool_result_ref"
+    | "agent_result_ref"
+    | "deliverable_ref";
+  label: string;
+  sourceRef?: string;
+  status: "ready" | "processed" | "failed" | "expired";
+  accessScope: "owner" | "agents_allowed" | "restricted";
+  sensitivity: "normal" | "sensitive";
+  retentionPolicy: "permanent" | "extracted_only" | "metadata_only" | "ephemeral";
+  createdAt: string;
+}
+
+export interface MessageSourceCitationData {
+  sourceType: "document" | "spreadsheet" | "image" | "knowledge" | "project" | "agent";
+  label: string;
+  locator?: string;
+  available: boolean;
+}
+
 export interface PendingActionData {
   id: string;
   toolName: "proposeCreateTask" | "proposeCompleteTask" | "proposeCreateMemory";
@@ -31,6 +83,10 @@ export const profiles = pgTable("profiles", {
   aiRequestsPerMinute: integer("ai_requests_per_minute").notNull().default(12),
   aiTokensPerMinute: integer("ai_tokens_per_minute").notNull().default(200000),
   aiMaxConcurrentRequests: integer("ai_max_concurrent_requests").notNull().default(2),
+  voiceSettings: jsonb("voice_settings")
+    .$type<VoiceSettingsData>()
+    .notNull()
+    .default(sql`'{"enabled":true,"language":"id-ID","preferredVoiceUri":null,"rate":1,"pitch":1,"volume":1,"autoSpeak":true,"showTranscript":true,"saveTranscriptHistory":false}'::jsonb`),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -184,6 +240,14 @@ export const messages = pgTable(
     pendingAction: jsonb("pending_action")
       .$type<PendingActionData | null>()
       .default(null),
+    contentParts: jsonb("content_parts")
+      .$type<MessageContentPartData[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    sourceCitations: jsonb("source_citations")
+      .$type<MessageSourceCitationData[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2076,3 +2140,148 @@ export type KnowledgeRelationshipRow = typeof knowledgeRelationships.$inferSelec
 export type KnowledgeSourceRow = typeof knowledgeSources.$inferSelect;
 export type KnowledgeSuggestionRow = typeof knowledgeSuggestions.$inferSelect;
 export type KnowledgeEmbeddingRow = typeof knowledgeEmbeddings.$inferSelect;
+
+export interface VisualAttachmentMeta {
+  fileName: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  contentHash: string;
+  redacted: boolean;
+}
+
+export interface VisualStructuredResult {
+  summary: string;
+  observations: string[];
+  findings: string[];
+  priorities: string[];
+  recommendations: string[];
+  limitations: string[];
+  nextActions: string[];
+}
+
+export const visualAnalyses = pgTable(
+  "visual_analyses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id").references(() => conversations.id, {
+      onDelete: "set null",
+    }),
+    agentRunId: uuid("agent_run_id").references(() => agentRuns.id, {
+      onDelete: "set null",
+    }),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    analysisMode: text("analysis_mode").notNull(),
+    agentId: text("agent_id").notNull().default("general_agent"),
+    prompt: text("prompt").notNull(),
+    attachmentsMeta: jsonb("attachments_meta")
+      .$type<VisualAttachmentMeta[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    resultStructured: jsonb("result_structured")
+      .$type<VisualStructuredResult>()
+      .notNull(),
+    sourceReferences: jsonb("source_references")
+      .$type<{ source: string; label: string }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    tokensUsed: integer("tokens_used").notNull().default(0),
+    retentionPolicy: text("retention_policy").notNull().default("metadata_only"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("visual_analyses_owner_created_idx").on(
+      table.ownerId,
+      table.createdAt
+    ),
+  ]
+);
+
+export type VisualAnalysisRow = typeof visualAnalyses.$inferSelect;
+
+export interface DocumentSpreadsheetSummary {
+  rowCount: number;
+  columnCount: number;
+  headers: string[];
+  numericColumns: Array<{
+    column: string;
+    count: number;
+    sum: number;
+    avg: number;
+    min: number;
+    max: number;
+  }>;
+}
+
+export const multimodalDocuments = pgTable(
+  "multimodal_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    documentKind: text("document_kind").notNull().default("text"), // text | markdown | csv | tsv | json
+    sizeBytes: integer("size_bytes").notNull(),
+    contentHash: text("content_hash").notNull(),
+    chunkCount: integer("chunk_count").notNull().default(0),
+    spreadsheetSummary: jsonb("spreadsheet_summary")
+      .$type<DocumentSpreadsheetSummary | null>()
+      .default(null),
+    status: text("status").notNull().default("processed"), // processed | failed | expired
+    aiProcessingAllowed: boolean("ai_processing_allowed").notNull().default(true),
+    retentionPolicy: text("retention_policy").notNull().default("extracted_only"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("multimodal_docs_owner_created_idx").on(table.ownerId, table.createdAt),
+    uniqueIndex("multimodal_docs_owner_hash_uidx").on(
+      table.ownerId,
+      table.contentHash
+    ),
+  ]
+);
+
+export const documentChunks = pgTable(
+  "document_chunks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => multimodalDocuments.id, { onDelete: "cascade" }),
+    chunkIndex: integer("chunk_index").notNull(),
+    sectionLabel: text("section_label").notNull(),
+    content: text("content").notNull(),
+    tokenEstimate: integer("token_estimate").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("document_chunks_doc_idx").on(table.documentId, table.chunkIndex),
+  ]
+);
+
+export type MultimodalDocumentRow = typeof multimodalDocuments.$inferSelect;
+export type DocumentChunkRow = typeof documentChunks.$inferSelect;

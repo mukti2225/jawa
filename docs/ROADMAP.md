@@ -88,6 +88,18 @@
 ### Phase 09 — Personal Knowledge Graph & Intelligent Memory *(Completed)*
 - **Deliverables:** Extended `memories` + 6 Knowledge Graph tables (`knowledge_entities`, `knowledge_aliases`, `knowledge_relationships`, `knowledge_sources`, `knowledge_suggestions`, `knowledge_embeddings`, `drizzle/0014_red_moonstone.sql`), `src/core/knowledge/` (deterministic extraction, optional Zod-validated Gemini suggestions, entity resolution with manual review for ambiguous `person`/`organization`/`project` matches, temporal history, bounded hybrid retrieval, per-agent isolation, secure deletion), Context Engine & Background Jobs integration, `/memory` **Peta Pengetahuan** UI, and `docs/PERSONAL_KNOWLEDGE_GRAPH.md`, `docs/MEMORY_ARCHITECTURE.md`, `docs/ENTITY_RELATIONSHIPS.md`, `docs/KNOWLEDGE_RETRIEVAL.md`, `docs/KNOWLEDGE_PRIVACY.md`, `docs/SEMANTIC_SEARCH.md`.
 
+### Phase 10A — Voice Interaction System *(Completed)*
+- **Deliverables:** Browser-native Voice Interaction (`src/core/voice/types.ts`, `pure.ts`, `client.ts`) with capability detection, explicit mic permission, 60s max session, `AnalyserNode` amplitude metering, 12-state machine preventing `speaking -> listening` feedback loop, deterministic Voice Command Router (Quick Capture with approval, Voice Briefing, Memory Search, Specialized Agents, Chat), `profiles.voice_settings` (`drizzle/0015_oval_forgotten_one.sql`), `/assistant` **Mode Suara** UI, `/settings` **Suara & Mode Interaksi** panel, and `docs/VOICE_*.md`.
+
+### Phase 10B — Visual Intelligence System *(Completed)*
+- **Deliverables:** Multimodal `AIMessageInput` using AI SDK v7 `file` content parts (`src/core/ai/provider.ts`), `src/core/visual/` (magic-byte JPEG/PNG/WEBP validation, 3-image & 5 MB limits, anti-decompression bomb <=8192px/25MP, client Canvas resize & EXIF stripping, 6-mode deterministic router, sensitive visual hint guard, Knowledge Graph context integration), `visual_analyses` metadata-only table (`drizzle/0016_slow_junta.sql`), `/assistant` **Analisis Visual** tab, and `docs/VISUAL_INTELLIGENCE.md`, `docs/MULTIMODAL_ARCHITECTURE.md`, `docs/IMAGE_PROCESSING.md`, `docs/VISUAL_PRIVACY.md`, `docs/VISUAL_ANALYSIS_MODES.md`.
+
+### Phase 10C — Document Intelligence & Document RAG *(Completed)*
+- **Deliverables:** `src/core/documents/` (`unpdf@3.0.0`, `mammoth@1.13.1`, `read-excel-file@9.3.25` supporting PDF, DOCX, XLSX, CSV, TSV, TXT, MD, JSON; magic-byte & anti-executable validation, 8 analysis modes, deterministic spreadsheet `sum`/`avg`/`min`/`max`, deterministic diff & action-item extraction, page/section-cited RAG retrieval), `multimodal_documents` & `document_chunks` (`drizzle/0017_cool_juggernaut.sql`), `/memory` **Pustaka Dokumen** panel, `cleanup_expired_documents` job, `tests/phase10c-documents.test.ts`, and `docs/DOCUMENT_*.md`, `docs/SPREADSHEET_ANALYSIS.md`.
+
+### Phase 10D — Unified Multimodal Agent Integration *(Completed)*
+- **Deliverables:** `messages.content_parts` & `messages.source_citations` (`drizzle/0018_faulty_gabe_jones.sql`), `src/core/multimodal/` (Attachment Lifecycle, Capability Registry, mixed payload validator <=3.8 MB, Multimodal Intent Router, Context Builder & Orchestrator), `/assistant` `UnifiedComposer` (text + voice + image + document + agent routing + TTS read-aloud + source citations), `tests/phase10d-multimodal.test.ts`, and `docs/UNIFIED_MULTIMODAL_SYSTEM.md`, `docs/MULTIMODAL_*.md`, `docs/ATTACHMENT_LIFECYCLE.md`.
+
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 

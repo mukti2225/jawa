@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 export const RECOMMENDATION_CATEGORIES = [
   "task_prioritization",
   "deadline_risk",
@@ -138,11 +136,6 @@ export function isRecommendationCategory(
   value: string
 ): value is RecommendationCategory {
   return (RECOMMENDATION_CATEGORIES as readonly string[]).includes(value);
-}
-
-export function computeParamsHash(params: Record<string, unknown>): string {
-  const normalized = JSON.stringify(params, Object.keys(params).sort());
-  return createHash("sha256").update(normalized).digest("hex");
 }
 
 /**

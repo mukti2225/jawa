@@ -10,7 +10,6 @@ import {
   Cpu,
   Lock,
   Search,
-  Send,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -39,7 +38,20 @@ import {
   executeCollaborationWorkflowAction,
   updateCollaborationStatusAction,
 } from "@/lib/workspace/collaboration-actions";
-import type { PendingActionData } from "@/db/schema";
+import type {
+  MessageSourceCitationData,
+  PendingActionData,
+} from "@/db/schema";
+import { VoiceModePanel } from "@/components/assistant/voice-mode-panel";
+import {
+  VisualAnalysisPanel,
+  type VisualAnalysisHistoryItem,
+} from "@/components/assistant/visual-analysis-panel";
+import {
+  UnifiedComposer,
+  type ExistingDocumentOption,
+} from "@/components/assistant/unified-composer";
+import type { VoiceSettingsConfig } from "@/core/voice/types";
 import { translateStatusId } from "@/lib/i18n/id";
 import { cn } from "cn";
 
@@ -50,6 +62,7 @@ export interface AssistantMessageView {
   provenance: string;
   toolCalls: string[] | null;
   pendingAction: PendingActionData | null;
+  sourceCitations?: MessageSourceCitationData[];
   timestamp: string;
 }
 
@@ -169,6 +182,9 @@ interface AssistantViewProps {
     runs: AgentRunView[];
   };
   collaborationWorkflows: CollaborationWorkflowView[];
+  voiceSettings: VoiceSettingsConfig;
+  visualHistory: VisualAnalysisHistoryItem[];
+  existingDocuments: ExistingDocumentOption[];
 }
 
 const AGENT_ICONS = {
@@ -195,8 +211,11 @@ export function AssistantView({
   excludedSensitiveCount,
   agentWorkspace,
   collaborationWorkflows,
+  voiceSettings,
+  visualHistory,
+  existingDocuments,
 }: AssistantViewProps) {
-  const [mode, setMode] = React.useState<"chat" | "agent" | "team">("chat");
+  const [mode, setMode] = React.useState<"chat" | "agent" | "team" | "voice" | "visual">("chat");
   const [collabObjective, setCollabObjective] = React.useState("");
   const [collabScenario, setCollabScenario] = React.useState("");
   const [collabExecMode, setCollabExecMode] = React.useState<"sequential" | "parallel_bounded">("sequential");
@@ -213,7 +232,6 @@ export function AssistantView({
   const [approvalBusyId, setApprovalBusyId] = React.useState<string | null>(
     null
   );
-  const [input, setInput] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [resolvingId, setResolvingId] = React.useState<string | null>(null);
   const [clearing, setClearing] = React.useState(false);
@@ -228,18 +246,12 @@ export function AssistantView({
 
     setSending(true);
     setFeedback(null);
-    setInput("");
     const result = await sendAssistantCommandAction({ prompt: trimmed });
     setSending(false);
 
     if (!result.ok) {
       setFeedback({ type: "error", message: result.error });
     }
-  };
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    await sendPrompt(input);
   };
 
   const handleConfirm = async (
@@ -358,10 +370,42 @@ export function AssistantView({
           >
             Kolaborasi Tim
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "voice"}
+            onClick={() => setMode("voice")}
+            className={cn(
+              "min-h-9 rounded-md border px-2.5 text-xs font-medium transition-colors",
+              mode === "voice"
+                ? "border-lavender/50 bg-lavender/15 text-foreground"
+                : "border-border bg-surface text-muted-foreground"
+            )}
+          >
+            Mode Suara
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "visual"}
+            onClick={() => setMode("visual")}
+            className={cn(
+              "min-h-9 rounded-md border px-2.5 text-xs font-medium transition-colors",
+              mode === "visual"
+                ? "border-lavender/50 bg-lavender/15 text-foreground"
+                : "border-border bg-surface text-muted-foreground"
+            )}
+          >
+            Analisis Visual
+          </button>
         </div>
       </div>
 
-      {mode === "team" ? (
+      {mode === "visual" ? (
+        <VisualAnalysisPanel history={visualHistory} />
+      ) : mode === "voice" ? (
+        <VoiceModePanel voiceSettings={voiceSettings} />
+      ) : mode === "team" ? (
         <div className="space-y-5">
           <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1004,6 +1048,20 @@ export function AssistantView({
                   </p>
                 )}
 
+                {msg.sourceCitations && msg.sourceCitations.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {msg.sourceCitations.map((c, idx) => (
+                      <span
+                        key={idx}
+                        className="rounded border border-border/70 bg-background/70 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                      >
+                        Sumber: {c.label}
+                        {c.locator ? ` (${c.locator})` : ""}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {msg.pendingAction && (
                   <div className="mt-3 rounded-lg border border-lavender/35 bg-lavender-soft p-3.5">
                     <div className="flex items-start gap-2.5">
@@ -1061,36 +1119,24 @@ export function AssistantView({
         )}
       </section>
 
-      {/* Command composer */}
-      <form onSubmit={handleSubmit} className="space-y-2">
-        <label htmlFor="assistant-command" className="sr-only">
-          Kirim perintah ke JAWIR
-        </label>
-        <div className="flex gap-2">
-          <Input
-            id="assistant-command"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={sending}
-            placeholder="Tanyakan konteks atau usulkan aksi..."
-            className="min-h-11 flex-1 bg-surface"
-          />
-          <Button
-            type="submit"
-            disabled={!input.trim() || sending}
-            className="min-h-11 shrink-0 gap-1.5 px-4"
-          >
-            <Send className="size-4" />
-            <span className="hidden sm:inline">
-              {sending ? "Mengirim..." : "Kirim"}
-            </span>
-          </Button>
-        </div>
+      {/* Unified Multimodal Command Composer */}
+      <div className="space-y-2">
+        <UnifiedComposer
+          voiceSettings={voiceSettings}
+          existingDocuments={existingDocuments}
+          latestAssistantContent={
+            [...messages].reverse().find((m) => m.role === "jarvis")?.content
+          }
+          onSuccessFeedback={(msg) => setFeedback({ type: "ok", message: msg })}
+          onErrorFeedback={(msg) =>
+            setFeedback(msg ? { type: "error", message: msg } : null)
+          }
+        />
         <p className="font-mono text-[11px] text-muted-foreground">
           Catatan Gemini Free Tier: hindari mengirim rahasia; tandai catatan
-          pribadi sebagai Sensitif di Ingatan.
+          pribadi sebagai Sensitif di Ingatan. Gambar & audio mentah tidak disimpan permanen.
         </p>
-      </form>
+      </div>
         </>
       )}
     </PageContainer>
