@@ -36,6 +36,7 @@ import {
 
 export interface UnifiedMultimodalInput {
   ownerId: string;
+  conversationId?: string;
   prompt: string;
   hasVoiceTranscript?: boolean;
   manualAgentId?: string | null;
@@ -199,7 +200,10 @@ export async function runUnifiedMultimodalInteraction(
     return { ok: false, error: budget.reason };
   }
 
-  const conversation = await getOrCreateActiveConversation(input.ownerId);
+  const conversation = await getOrCreateActiveConversation(
+    input.ownerId,
+    input.conversationId
+  );
   const recentHistory = await getConversationMessages(
     input.ownerId,
     conversation.id,

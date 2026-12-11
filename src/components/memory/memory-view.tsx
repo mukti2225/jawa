@@ -1,9 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   Bookmark,
   CheckCircle2,
+  ChevronRight,
   GitBranch,
   History,
   Lock,
@@ -91,12 +94,38 @@ export function MemoryView({
   suggestions,
   documents,
 }: MemoryViewProps) {
-  const [activeTab, setActiveTab] = React.useState<"memories" | "graph" | "documents">(
-    "memories"
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const viewParam = searchParams.get("view");
+  const [tabOverride, setTabOverride] = React.useState<
+    "memories" | "graph" | "documents" | null
+  >(null);
+  const [typeOverride, setTypeOverride] = React.useState<string | null>(null);
+  const activeTab: "memories" | "graph" | "documents" =
+    tabOverride ??
+    (viewParam === "documents"
+      ? "documents"
+      : viewParam === "graph"
+        ? "graph"
+        : "memories");
+  const setActiveTab = React.useCallback(
+    (next: "memories" | "graph" | "documents") => setTabOverride(next),
+    []
   );
   const [query, setQuery] = React.useState("");
   const [selectedTag, setSelectedTag] = React.useState<string | null>(null);
-  const [selectedType, setSelectedType] = React.useState<string>("all");
+  const selectedType =
+    typeOverride ??
+    (viewParam &&
+    viewParam !== "documents" &&
+    viewParam !== "graph" &&
+    viewParam !== "all"
+      ? viewParam
+      : "all");
+  const setSelectedType = React.useCallback(
+    (next: string) => setTypeOverride(next),
+    []
+  );
   const [showOutdated, setShowOutdated] = React.useState(false);
   const [composerOpen, setComposerOpen] = React.useState(false);
 
@@ -268,8 +297,8 @@ export function MemoryView({
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        title="Ingatan & Pengetahuan"
-        description="Pengetahuan pribadi, preferensi, riwayat temporal, dan Peta Pengetahuan yang terkontrol penuh oleh pemilik."
+        title="Ingatan"
+        description="Preferensi, catatan, pengetahuan proyek, pustaka dokumen, dan keputusan yang tersimpan untukmu."
         actions={
           <Button
             type="button"
@@ -284,6 +313,131 @@ export function MemoryView({
           </Button>
         }
       />
+
+      {!viewParam && !query.trim() && !composerOpen ? (
+        <div className="space-y-6">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari ingatan, preferensi, atau keputusan..."
+              aria-label="Cari ingatan"
+              className="min-h-11 bg-surface pl-10"
+            />
+          </div>
+
+          <section className="space-y-2">
+            <h2 className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Kategori Ingatan
+            </h2>
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+              {[
+                {
+                  id: "semantic",
+                  label: "Pengetahuan",
+                  count: memories.filter((m) => m.memoryType === "semantic").length,
+                  icon: Sparkles,
+                },
+                {
+                  id: "preference",
+                  label: "Preferensi",
+                  count: memories.filter((m) => m.memoryType === "preference").length,
+                  icon: Bookmark,
+                },
+                {
+                  id: "documents",
+                  label: "Dokumen",
+                  count: documents.length,
+                  icon: FileText,
+                },
+                {
+                  id: "episodic",
+                  label: "Catatan",
+                  count: memories.filter((m) => m.memoryType === "episodic").length,
+                  icon: History,
+                },
+                {
+                  id: "decision",
+                  label: "Keputusan",
+                  count: memories.filter((m) => m.memoryType === "decision").length,
+                  icon: CheckCircle2,
+                },
+                {
+                  id: "all",
+                  label: "Semua Ingatan",
+                  count: memories.length,
+                  icon: Bookmark,
+                },
+              ].map((cat) => {
+                const Icon = cat.icon;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => router.push(`/memory?view=${cat.id}`)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {cat.label}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {cat.count}
+                      </span>
+                      <ChevronRight className="size-4 text-muted-foreground" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Tampilan Lanjutan
+            </h2>
+            <div className="overflow-hidden rounded-xl border border-border bg-surface">
+              <button
+                type="button"
+                onClick={() => router.push("/memory?view=graph")}
+                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60"
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <GitBranch className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="truncate text-sm font-medium text-foreground">
+                    Peta Pengetahuan
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {graphNodes.length} simpul
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </span>
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : (
+        <>
+          {viewParam && (
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push("/memory")}
+                className="min-h-11 gap-2 px-2 text-sm font-medium"
+              >
+                <ArrowLeft className="size-4" />
+                <span>Kembali ke Ingatan</span>
+              </Button>
+            </div>
+          )}
 
       {/* Tab Switcher */}
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">
@@ -781,6 +935,8 @@ export function MemoryView({
               </div>
             )}
           </section>
+        </>
+      )}
         </>
       )}
     </PageContainer>

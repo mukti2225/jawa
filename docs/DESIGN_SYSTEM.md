@@ -16,15 +16,15 @@ Centralized in `src/app/globals.css`:
 
 | Role | Dark Mode (Default) | Light Mode | CSS Variable | Usage |
 | --- | --- | --- | --- | --- |
-| Base Background | `#101010` | `#FAFAFA` | `--background` | App canvas and page background |
+| Base Background | `#101010` | `#FAF9F6` | `--background` | App canvas and page background |
 | Elevated Surface | `#202020` | `#FFFFFF` | `--surface`, `--card`, `--popover` | Primary briefing panels, sheets, dialogs |
-| Subtle Surface | `#181818` | `#F3F3F4` | `--surface-subtle`, `--muted` | Quiet containers, badges, filter tabs |
-| Sidebar Surface | `#161616` | `#F5F5F6` | `--sidebar` | Desktop persistent command sidebar |
-| Border / Divider | `#333333` | `#E5E5E5` | `--border`, `--input` | Hairline structural separation |
-| Primary Text | `#F5F5F5` | `#141414` | `--foreground`, `--card-foreground` | Headings, body copy, high-contrast icons |
-| Muted Text | `#A0A0A0` | `#666666` | `--muted-foreground` | Timestamps, provenance labels, helper copy |
-| Accent (Lavender) | `#B5B8EF` | `#5B5EA6` | `--primary`, `--lavender`, `--ring` | Active navigation indicators, primary CTAs, focus rings |
-| Accent Tint | `rgba(181,184,239,0.12)` | `rgba(91,94,166,0.10)` | `--lavender-soft` | Subtle active pills and confirmation highlights |
+| Subtle Surface | `#181818` | `#F4F1EB` | `--surface-subtle`, `--secondary` (`#EEE9E1`) | Quiet containers, badges, filter tabs |
+| Sidebar Surface | `#161616` | `#F4F1EB` | `--sidebar` | Desktop persistent command sidebar |
+| Border / Divider | `#333333` | `#E2DBD0` | `--border`, `--input` (`#D8D0C4`) | Hairline structural separation |
+| Primary Text | `#F5F5F5` | `#24211E` | `--foreground`, `--card-foreground` | Headings, body copy, high-contrast icons |
+| Muted Text | `#A0A0A0` | `#5C554E` | `--muted-foreground` | Timestamps, provenance labels, helper copy |
+| Accent (Primary) | `#B5B8EF` | `#594236` | `--primary`, `--lavender`, `--ring` | Active navigation indicators, primary CTAs, focus rings |
+| Accent Tint | `rgba(181,184,239,0.12)` | `rgba(89,66,54,0.10)` | `--lavender-soft` | Subtle active pills and confirmation highlights |
 
 ### Contrast & Semantic Guidance
 - Prefer hairline dividers (`border-y` / `divide-y`) and generous whitespace over wrapping every row in a separate card.
@@ -33,7 +33,7 @@ Centralized in `src/app/globals.css`:
 
 ## 3. Typography
 
-- **Primary Sans:** `Geist` (`--font-geist-sans` mapped to `--font-sans` and `--font-heading`)
+- **Primary Sans:** `Plus Jakarta Sans` (`--font-plus-jakarta-sans` mapped to `--font-sans` and `--font-heading`)
 - **Monospace:** `Geist_Mono` (`--font-geist-mono` mapped to `--font-mono`) for timestamps, provenance tags, quota counters, and technical metadata.
 - **Hierarchy:** Keep page headers concise (`text-2xl sm:text-[1.75rem] font-semibold tracking-tight`) and section labels quiet (`text-xs font-medium uppercase tracking-wider text-muted-foreground`).
 
@@ -47,11 +47,11 @@ Centralized in `src/app/globals.css`:
 ## 5. Navigation Architecture
 
 ### Mobile (`< 768 px`)
-- **Bottom Navigation (5 primary Blueprint destinations):** `Beranda` (`/`), `Aktivitas` (`/activity`), `JAWIR` (`/assistant`), `Ingatan` (`/memory`), `Pengaturan` (`/settings`).
-- **Compact Mobile Top Bar:** Brand mark (`JAWIR`), direct 1-tap `Proyek` (`/projects`) link, global Catat Cepat trigger, Notifikasi bell, and Theme Toggle.
+- **Bottom Navigation (5 primary destinations):** `Beranda` (`/`), `JAWIR` (`/assistant`), `Proyek` (`/projects`), `Ingatan` (`/memory`), `Pengaturan` (`/settings`). Automatically hides while the virtual keyboard is open (`visualViewport`) to avoid overlapping the composer.
+- **Compact Mobile Top Bar:** Brand mark (`JAWIR`), global Catat Cepat trigger, Notifikasi bell, and Theme Toggle.
 
 ### Desktop (`>= 768 px`)
-- **Persistent Left Sidebar (`DesktopSidebar`):** All 6 destinations (`Beranda`, `Aktivitas`, `JAWIR`, `Ingatan`, `Proyek`, `Pengaturan`), global Catat Cepat button, Theme Toggle, and single-user status footer.
+- **Persistent Left Sidebar (`DesktopSidebar`):** Aligned 5-destination structure (`Beranda`, `JAWIR`, `Proyek`, `Ingatan`, `Pengaturan`), global Catat Cepat button, Theme Toggle, and single-user status footer. Secondary archives (`/activity`, `/briefings`, `/recommendations`, `/notifications`) remain accessible from Beranda and Pengaturan.
 - **Wider Workspace (`PageContainer`):** Centered max-width containers (`narrow`, `default`, `wide`) with responsive two-column layout on Home at `lg:`+.
 
 ## 6. Reusable Component Architecture

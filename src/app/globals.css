@@ -9,9 +9,9 @@
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-subtle: var(--surface-subtle);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-plus-jakarta-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-plus-jakarta-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,44 +52,44 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light mode — clean neutral monochrome with accessible lavender accent */
+/* Light mode — warm local JAWIR palette with accessible contrast */
 :root {
-  --background: #fafafa;
-  --foreground: #141414;
+  --background: #faf9f6;
+  --foreground: #24211e;
   --surface: #ffffff;
-  --surface-subtle: #f3f3f4;
+  --surface-subtle: #f4f1eb;
   --card: #ffffff;
-  --card-foreground: #141414;
+  --card-foreground: #24211e;
   --popover: #ffffff;
-  --popover-foreground: #141414;
-  --primary: #5b5ea6;
-  --primary-foreground: #ffffff;
-  --secondary: #f0f0f2;
-  --secondary-foreground: #141414;
-  --muted: #f3f3f4;
-  --muted-foreground: #666666;
-  --accent: #efeff6;
-  --accent-foreground: #141414;
-  --destructive: #c93b3b;
-  --border: #e5e5e5;
-  --input: #dcdcdc;
-  --ring: #5b5ea6;
-  --lavender: #5b5ea6;
-  --lavender-soft: rgba(91, 94, 166, 0.1);
-  --chart-1: #5b5ea6;
-  --chart-2: #7c7fbe;
-  --chart-3: #9da0d4;
-  --chart-4: #b5b8ef;
-  --chart-5: #d4d6f5;
+  --popover-foreground: #24211e;
+  --primary: #594236;
+  --primary-foreground: #faf9f6;
+  --secondary: #eee9e1;
+  --secondary-foreground: #24211e;
+  --muted: #eee9e1;
+  --muted-foreground: #5c554e;
+  --accent: #eae4da;
+  --accent-foreground: #24211e;
+  --destructive: #b42318;
+  --border: #e2dbd0;
+  --input: #d8d0c4;
+  --ring: #594236;
+  --lavender: #594236;
+  --lavender-soft: rgba(89, 66, 54, 0.1);
+  --chart-1: #594236;
+  --chart-2: #7b6052;
+  --chart-3: #9c8273;
+  --chart-4: #bfaa9c;
+  --chart-5: #eee9e1;
   --radius: 0.625rem;
-  --sidebar: #f5f5f6;
-  --sidebar-foreground: #141414;
-  --sidebar-primary: #5b5ea6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebebee;
-  --sidebar-accent-foreground: #141414;
-  --sidebar-border: #e5e5e5;
-  --sidebar-ring: #5b5ea6;
+  --sidebar: #f4f1eb;
+  --sidebar-foreground: #24211e;
+  --sidebar-primary: #594236;
+  --sidebar-primary-foreground: #faf9f6;
+  --sidebar-accent: #eae4da;
+  --sidebar-accent-foreground: #24211e;
+  --sidebar-border: #e2dbd0;
+  --sidebar-ring: #594236;
 }
 
 /* Dark mode (default per Product Blueprint) */

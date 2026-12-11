@@ -3,19 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FolderKanban, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   DesktopSidebar,
   type ShellOwner,
 } from "@/components/layout/desktop-sidebar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { PwaStatusBanner } from "@/components/pwa/pwa-status-banner";
 import { QuickCaptureDialog } from "@/components/shared/quick-capture-dialog";
 import { parseCaptureShortcut } from "@/lib/pwa/shortcuts";
 import { Button } from "@/components/ui/button";
-import { cn } from "cn";
 
 interface AppShellProps {
   owner: ShellOwner | null;
@@ -36,7 +34,6 @@ export function AppShell({
   const shortcutKind = parseCaptureShortcut(searchParams.get("capture"));
 
   const isAuthRoute = pathname.startsWith("/auth");
-  const isProjectsActive = pathname.startsWith("/projects");
 
   const handleCapture = React.useCallback(
     (entry: { kind: string; text: string }) => {
@@ -87,25 +84,6 @@ export function AppShell({
         </Link>
 
         <div className="flex items-center gap-0.5">
-          <Link
-            href="/projects"
-            aria-current={isProjectsActive ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
-              isProjectsActive
-                ? "bg-accent text-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <FolderKanban
-              className={cn(
-                "size-4",
-                isProjectsActive ? "text-lavender" : "text-muted-foreground"
-              )}
-            />
-            <span>Proyek</span>
-          </Link>
-
           <Button
             type="button"
             variant="ghost"
@@ -118,8 +96,6 @@ export function AppShell({
           </Button>
 
           <NotificationBell unreadCount={unreadNotifications} compact />
-
-          <ThemeToggle compact />
         </div>
       </header>
 

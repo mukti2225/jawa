@@ -1,7 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Check, FolderKanban, Plus, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  FolderKanban,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeader } from "@/components/shared/section-header";
@@ -38,8 +48,13 @@ export interface ProjectViewItem {
 }
 
 type ProjectFilter = "all" | "Active" | "Monitoring" | "Paused";
+type ProjectDetailTab = "overview" | "tasks" | "goals" | "documents" | "activity";
 
 export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const selectedProjectId = searchParams.get("projectId");
+  const [detailTab, setDetailTab] = React.useState<ProjectDetailTab>("tasks");
   const [filter, setFilter] = React.useState<ProjectFilter>("all");
   const [composerOpen, setComposerOpen] = React.useState(false);
 
@@ -163,11 +178,16 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
     }
   };
 
+  const selectedProject = selectedProjectId
+    ? projects.find((p) => p.id === selectedProjectId) ?? null
+    : null;
+  const displayProjects = selectedProject ? [selectedProject] : visibleProjects;
+
   return (
     <PageContainer className="space-y-8">
       <PageHeader
         meta={`${projects.length} proyek · ${totalOpenTasks} tugas terbuka`}
-        badge="Neon Terhubung"
+        badge="Aktif"
         title="Proyek"
         description="Pantau proyek personal, tugas, dan ambang tenggat deterministik."
         actions={
@@ -314,9 +334,143 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
             )
           }
         />
+      ) : !selectedProject ? (
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          {displayProjects.map((project) => {
+            const doneCount = project.tasks.filter((t) => t.completed).length;
+            const statusLabel =
+              project.status === "Active"
+                ? "Aktif"
+                : project.status === "Monitoring"
+                  ? "Dipantau"
+                  : project.status === "Paused"
+                    ? "Dijeda"
+                    : project.status;
+            const urgentCount = project.tasks.filter(
+              (t) => !t.completed && (t.threshold === "Overdue" || t.threshold === "Today" || t.isPriority)
+            ).length;
+
+            return (
+              <button
+                key={project.id}
+                type="button"
+                onClick={() => {
+                  setDetailTab("tasks");
+                  router.push(`/projects?projectId=${project.id}`);
+                }}
+                className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/60"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {project.name}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                    <span>{statusLabel}</span>
+                    <span>·</span>
+                    <span>
+                      {doneCount}/{project.tasks.length} tugas
+                    </span>
+                    {urgentCount > 0 && (
+                      <>
+                        <span>·</span>
+                        <span className="text-destructive">
+                          {urgentCount} perlu perhatian
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            );
+          })}
+        </div>
       ) : (
-        <div className="space-y-10">
-          {visibleProjects.map((project) => {
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push("/projects")}
+              className="min-h-11 gap-2 px-2 text-sm font-medium"
+            >
+              <ArrowLeft className="size-4" />
+              <span>Kembali ke Proyek</span>
+            </Button>
+          </div>
+
+          <div
+            className="flex gap-1.5 overflow-x-auto pb-1"
+            role="tablist"
+            aria-label="Detail proyek"
+          >
+            {(
+              [
+                ["overview", "Ringkasan"],
+                ["tasks", "Tugas"],
+                ["goals", "Target"],
+                ["documents", "Dokumen"],
+                ["activity", "Aktivitas"],
+              ] as const
+            ).map(([tabId, label]) => (
+              <button
+                key={tabId}
+                type="button"
+                role="tab"
+                aria-selected={detailTab === tabId}
+                onClick={() => setDetailTab(tabId)}
+                className={cn(
+                  "min-h-10 shrink-0 rounded-md border px-3 text-xs font-medium transition-colors",
+                  detailTab === tabId
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {detailTab === "goals" ? (
+            <div className="rounded-xl border border-border bg-surface p-5 text-sm text-muted-foreground">
+              <p className="mb-3">
+                Target proyek terhubung dengan Target Saya di halaman Rekomendasi.
+              </p>
+              <Link
+                href="/recommendations"
+                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 text-xs font-medium text-foreground hover:bg-accent"
+              >
+                Buka Target Saya
+              </Link>
+            </div>
+          ) : detailTab === "documents" ? (
+            <div className="rounded-xl border border-border bg-surface p-5 text-sm text-muted-foreground">
+              <p className="mb-3">
+                Dokumen yang terkait dengan proyek ini tersedia di Pustaka Dokumen Ingatan.
+              </p>
+              <Link
+                href="/memory"
+                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 text-xs font-medium text-foreground hover:bg-accent"
+              >
+                Buka Dokumen di Ingatan
+              </Link>
+            </div>
+          ) : detailTab === "activity" ? (
+            <div className="rounded-xl border border-border bg-surface p-5 text-sm text-muted-foreground">
+              <p className="mb-3">
+                Riwayat aktivitas dan eksekusi agen untuk proyek ini tercatat di Riwayat Pekerjaan.
+              </p>
+              <Link
+                href="/activity"
+                className="inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 text-xs font-medium text-foreground hover:bg-accent"
+              >
+                Buka Riwayat Pekerjaan
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-10">
+          {[selectedProject].map((project) => {
             const doneCount = project.tasks.filter((t) => t.completed).length;
 
             return (
@@ -514,6 +668,8 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
               </section>
             );
           })}
+            </div>
+          )}
         </div>
       )}
     </PageContainer>

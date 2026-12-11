@@ -1,19 +1,31 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
+  Bell,
   Calendar,
   Check,
+  ChevronRight,
+  Clock,
   FileText,
+  Gauge,
   GitBranch,
+  Link2,
   LogOut,
   Mail,
+  Mic,
   Moon,
+  Palette,
   RefreshCw,
   Shield,
+  SlidersHorizontal,
+  Sparkles,
   Sun,
   Unplug,
+  User,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
@@ -519,6 +531,10 @@ export function SettingsView({
 
   const oauthConnectedParam = searchParams.get("google_connected");
   const oauthErrorParam = searchParams.get("google_error");
+  const activeSection =
+    searchParams.get("section") ||
+    (oauthConnectedParam || oauthErrorParam ? "integrations" : null);
+  const selectedApp = searchParams.get("app");
 
   const handleSaveProfile = async (
     event: React.FormEvent<HTMLFormElement>
@@ -760,20 +776,28 @@ export function SettingsView({
     <PageContainer size="narrow" className="space-y-10">
       <PageHeader
         meta={`${profile.email} · ${timezone}`}
-        badge="Neon Terhubung"
-        title="Pengaturan"
-        description="Kelola aplikasi terhubung, profil pemilik, tampilan, batas kuota gratis, dan keamanan."
+        badge="Terhubung"
+        title="Profil & Pengaturan"
+        description="Kelola aplikasi terhubung, notifikasi, suara, personalisasi, penggunaan AI, privasi, dan kondisi sistem."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            disabled={signingOut}
-            onClick={handleSignOut}
-            className="min-h-11 gap-2"
-          >
-            <LogOut className="size-4" />
-            <span>{signingOut ? "Keluar..." : "Keluar"}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/activity"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              <span>Riwayat Pekerjaan</span>
+            </Link>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={signingOut}
+              onClick={handleSignOut}
+              className="min-h-11 gap-2"
+            >
+              <LogOut className="size-4" />
+              <span>{signingOut ? "Keluar..." : "Keluar"}</span>
+            </Button>
+          </div>
         }
       />
 
@@ -794,7 +818,108 @@ export function SettingsView({
         </div>
       )}
 
+      {!activeSection ? (
+        <div className="space-y-6">
+          {[
+            {
+              group: "Preferensi",
+              items: [
+                { id: "account", label: "Akun dan personalisasi", icon: User },
+                {
+                  id: "integrations",
+                  label: "Aplikasi terhubung",
+                  icon: Link2,
+                  badge: `${
+                    googleServices.filter((s) => s.status === "connected")
+                      .length + (github.status === "connected" ? 1 : 0)
+                  }/4`,
+                },
+                { id: "notifications", label: "Notifikasi", icon: Bell },
+                { id: "voice", label: "Suara dan bahasa", icon: Mic },
+                { id: "appearance", label: "Tampilan", icon: Palette },
+              ],
+            },
+            {
+              group: "Sistem",
+              items: [
+                { id: "automation", label: "Otomatisasi", icon: Clock },
+                { id: "agents", label: "Aktivitas agen", icon: Sparkles },
+                { id: "ai_usage", label: "Penggunaan AI", icon: Gauge },
+                {
+                  id: "privacy",
+                  label: "Privasi dan keamanan",
+                  icon: Shield,
+                },
+                {
+                  id: "advanced",
+                  label: "Pengaturan lanjutan",
+                  icon: SlidersHorizontal,
+                },
+              ],
+            },
+          ].map((grp) => (
+            <section key={grp.group} className="space-y-2">
+              <h2 className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                {grp.group}
+              </h2>
+              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+                {grp.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        router.push(`/settings?section=${item.id}`)
+                      }
+                      className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {item.label}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {"badge" in item && item.badge && (
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {item.badge}
+                          </span>
+                        )}
+                        <ChevronRight className="size-4 text-muted-foreground" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-8">
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                selectedApp
+                  ? router.push("/settings?section=integrations")
+                  : router.push("/settings")
+              }
+              className="min-h-11 gap-2 px-2 text-sm font-medium"
+            >
+              <ArrowLeft className="size-4" />
+              <span>
+                {selectedApp
+                  ? "Kembali ke Aplikasi terhubung"
+                  : "Kembali ke Pengaturan"}
+              </span>
+            </Button>
+          </div>
+
       {/* 1. Connected Applications */}
+      {activeSection === "integrations" && (
       <section aria-labelledby="integrations-heading">
         <SectionHeader
           title="Aplikasi Terhubung (Baca-Saja)"
@@ -1046,8 +1171,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* 2. Proactive Rules & Observer Engine */}
+      {activeSection === "automation" && (
       <section aria-labelledby="rules-heading">
         <SectionHeader
           title="Pengamat & Mesin Aturan"
@@ -1160,8 +1287,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* 3. Automation & Background Jobs */}
+      {activeSection === "automation" && (
       <section aria-labelledby="jobs-heading">
         <SectionHeader
           title="Otomatisasi & Pekerjaan Latar"
@@ -1325,8 +1454,10 @@ export function SettingsView({
           )}
         </div>
       </section>
+      )}
 
       {/* 3B. Daily Intelligence & Schedules */}
+      {activeSection === "automation" && (
       <section aria-labelledby="daily-intelligence-heading">
         <SectionHeader
           title="Kecerdasan Harian & Jadwal"
@@ -1505,8 +1636,10 @@ export function SettingsView({
           })}
         </div>
       </section>
+      )}
 
       {/* 3C. Proactive Recommendations & Preferences */}
+      {activeSection === "automation" && (
       <section aria-labelledby="proactive-prefs-heading">
         <SectionHeader
           title="Rekomendasi Proaktif"
@@ -1671,8 +1804,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* 3D. Notifications & Web Push */}
+      {activeSection === "notifications" && (
       <section aria-labelledby="notifications-settings-heading">
         <SectionHeader
           title="Notifikasi & Web Push"
@@ -1928,8 +2063,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* 4. Owner Profile & Preferences — Persisted to Neon */}
+      {(activeSection === "account" || activeSection === "ai_usage") && (
       <section aria-labelledby="profile-heading">
         <SectionHeader
           title="Profil Pemilik & Preferensi"
@@ -2096,8 +2233,10 @@ export function SettingsView({
           </div>
         </form>
       </section>
+      )}
 
       {/* 3. Appearance */}
+      {activeSection === "appearance" && (
       <section aria-labelledby="appearance-heading">
         <SectionHeader title="Tampilan" />
         <div
@@ -2149,8 +2288,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* 4. Security & Isolation */}
+      {activeSection === "privacy" && (
       <section aria-labelledby="privacy-heading">
         <SectionHeader
           title="Keamanan & Isolasi"
@@ -2178,8 +2319,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* 5. Mandatory UI States Preview */}
+      {activeSection === "advanced" && (
       <section aria-labelledby="states-preview-heading">
         <SectionHeader
           title="Pratinjau Status Sistem"
@@ -2267,8 +2410,10 @@ export function SettingsView({
           )}
         </div>
       </section>
+      )}
 
       {/* Data & Backup */}
+      {(activeSection === "privacy" || activeSection === "advanced") && (
       <section aria-labelledby="backup-heading" className="space-y-4">
         <SectionHeader title="Aplikasi & Data" />
         <InstallCard />
@@ -2293,8 +2438,10 @@ export function SettingsView({
           </a>
         </div>
       </section>
+      )}
 
       {/* System Health & Emergency Controls */}
+      {(activeSection === "advanced" || activeSection === "ai_usage") && (
       <section aria-labelledby="system-health-heading" className="space-y-4">
         <SectionHeader
           title="Kesehatan Sistem & Kontrol Darurat"
@@ -2418,8 +2565,10 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
       {/* Agent Orchestrator Settings */}
+      {activeSection === "agents" && (
       <section aria-labelledby="agent-settings-heading" className="space-y-4">
         <SectionHeader
           title="Orkestrator Agen"
@@ -2597,8 +2746,13 @@ export function SettingsView({
           </div>
         </div>
       </section>
+      )}
 
-      <VoiceSettingsPanel initialSettings={voiceSettings} />
+      {activeSection === "voice" && (
+        <VoiceSettingsPanel initialSettings={voiceSettings} />
+      )}
+        </div>
+      )}
     </PageContainer>
   );
 }

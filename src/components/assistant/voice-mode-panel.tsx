@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import {
   detectVoiceCapabilities,
   pauseBrowserSpeech,
@@ -593,9 +594,7 @@ export function VoiceModePanel({ voiceSettings }: VoiceModePanelProps) {
               )}
             </div>
           </div>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-            {responseText}
-          </p>
+          <MarkdownContent content={responseText} />
         </div>
       )}
     </div>

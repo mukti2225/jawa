@@ -100,6 +100,9 @@
 ### Phase 10D — Unified Multimodal Agent Integration *(Completed)*
 - **Deliverables:** `messages.content_parts` & `messages.source_citations` (`drizzle/0018_faulty_gabe_jones.sql`), `src/core/multimodal/` (Attachment Lifecycle, Capability Registry, mixed payload validator <=3.8 MB, Multimodal Intent Router, Context Builder & Orchestrator), `/assistant` `UnifiedComposer` (text + voice + image + document + agent routing + TTS read-aloud + source citations), `tests/phase10d-multimodal.test.ts`, and `docs/UNIFIED_MULTIMODAL_SYSTEM.md`, `docs/MULTIMODAL_*.md`, `docs/ATTACHMENT_LIFECYCLE.md`.
 
+### Phase 10E — Mobile-First Personal AI Agent UX Refinement *(Completed)*
+- **Deliverables:** Warm local light theme (`#FAF9F6`, `#594236`, `#24211E`, `#EEE9E1`), 5-destination navigation (`Beranda`, `JAWIR`, `Proyek`, `Ingatan`, `Pengaturan`) with keyboard-aware `MobileBottomNav`, `UnifiedComposer` with `Sheet` bottom sheet for attachments & advanced agent selection, XSS-safe `MarkdownContent` renderer (`src/lib/markdown-pure.ts`), concise `JAWIR_PERSONALITY`, grouped native mobile Settings (`Preferensi` & `Sistem`) with sub-views, List → Detail navigation for Proyek & Ingatan, `Permissions-Policy: microphone=(self)`, `tests/phase10e-ux.test.ts` (`106/106` tests), and updated `DESIGN_SYSTEM.md`, `JAWIR_PERSONALITY.md`, and `DEVELOPMENT_STATUS.md`.
+
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 

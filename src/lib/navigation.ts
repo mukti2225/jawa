@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity,
   Bookmark,
   FolderKanban,
   Home,
@@ -11,7 +10,7 @@ import {
 import { ID_TERMS } from "@/lib/i18n/id";
 
 export interface NavItem {
-  id: "home" | "activity" | "assistant" | "memory" | "projects" | "settings";
+  id: "home" | "assistant" | "projects" | "memory" | "settings";
   label: string;
   mobileLabel: string;
   href: string;
@@ -31,13 +30,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     description: ID_TERMS.navDescriptions.home,
   },
   {
-    id: "activity",
-    label: ID_TERMS.nav.activity,
-    mobileLabel: ID_TERMS.nav.activity,
-    href: "/activity",
-    icon: Activity,
+    id: "projects",
+    label: ID_TERMS.nav.projects,
+    mobileLabel: ID_TERMS.nav.projects,
+    href: "/projects",
+    icon: FolderKanban,
     showInMobileBottomBar: true,
-    description: ID_TERMS.navDescriptions.activity,
+    description: ID_TERMS.navDescriptions.projects,
   },
   {
     id: "assistant",
@@ -56,15 +55,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Bookmark,
     showInMobileBottomBar: true,
     description: ID_TERMS.navDescriptions.memory,
-  },
-  {
-    id: "projects",
-    label: ID_TERMS.nav.projects,
-    mobileLabel: ID_TERMS.nav.projects,
-    href: "/projects",
-    icon: FolderKanban,
-    showInMobileBottomBar: false,
-    description: ID_TERMS.navDescriptions.projects,
   },
   {
     id: "settings",

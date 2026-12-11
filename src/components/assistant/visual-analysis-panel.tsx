@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { processImageFileClient } from "@/core/visual/client-processing";
 import { detectSensitiveVisualHints } from "@/core/visual/pure";
 import {
@@ -424,7 +425,7 @@ export function VisualAnalysisPanel({ history }: VisualAnalysisPanelProps) {
               </Button>
             </div>
           </div>
-          <p className="text-sm leading-relaxed">{latestResult.result.summary}</p>
+          <MarkdownContent content={latestResult.result.summary} />
           {[
             { label: "Observasi Visual", items: latestResult.result.observations },
             { label: "Temuan Utama", items: latestResult.result.findings },
@@ -468,9 +469,10 @@ export function VisualAnalysisPanel({ history }: VisualAnalysisPanelProps) {
                       item.analysisMode}{" "}
                     · {item.createdAt}
                   </p>
-                  <p className="mt-1 truncate text-xs text-muted-foreground">
-                    {item.resultStructured.summary}
-                  </p>
+                  <MarkdownContent
+                    content={item.resultStructured.summary}
+                    className="mt-1 text-sm text-muted-foreground"
+                  />
                 </div>
                 <Button
                   type="button"

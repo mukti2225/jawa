@@ -7,7 +7,6 @@ import { LogOut, Plus } from "lucide-react";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { cn } from "cn";
 
@@ -105,21 +104,33 @@ export function DesktopSidebar({
                   : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
               )}
             >
-              <Icon
-                className={cn(
-                  "size-4 shrink-0",
-                  isActive ? "text-lavender" : "text-muted-foreground"
-                )}
-              />
+              {item.id === "assistant" ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/icons/Icon%20Jawir%20app.png"
+                  alt=""
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 shrink-0 rounded object-contain transition-opacity",
+                    isActive ? "opacity-100" : "opacity-80"
+                  )}
+                />
+              ) : (
+                <Icon
+                  className={cn(
+                    "size-4 shrink-0",
+                    isActive ? "text-lavender" : "text-muted-foreground"
+                  )}
+                />
+              )}
               <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
       </nav>
 
-      {/* Footer: theme + owner metadata + sign out */}
+      {/* Footer: owner metadata + sign out */}
       <div className="space-y-2 border-t border-sidebar-border p-3">
-        <ThemeToggle />
         {owner && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle px-3 py-2.5">
             <div className="min-w-0">

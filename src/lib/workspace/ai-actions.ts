@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { clearConversationMessages } from "@/core/ai/conversation-engine";
+import {
+  clearConversationMessages,
+  createNewConversation,
+  deleteConversation,
+  renameConversation,
+} from "@/core/ai/conversation-engine";
 import { resolvePendingAction } from "@/core/ai/permission-engine";
 import { routeAssistantCommand } from "@/core/ai/router";
 import { requireOwnerForAction } from "@/lib/auth/owner";
@@ -82,12 +87,81 @@ export async function clearAssistantHistoryAction(input: {
     }
     await clearConversationMessages(owner.userId, input.conversationId);
     revalidatePath("/assistant");
+    revalidatePath("/assistant/history");
     return { ok: true, data: undefined };
   } catch (error) {
     return {
       ok: false,
       error:
         error instanceof Error ? error.message : "Unable to clear history.",
+    };
+  }
+}
+
+export async function createNewConversationAction(): Promise<
+  ActionResult<{ conversationId: string }>
+> {
+  try {
+    const owner = await requireOwnerForAction();
+    const conv = await createNewConversation(owner.userId);
+    revalidatePath("/assistant");
+    revalidatePath("/assistant/history");
+    return { ok: true, data: { conversationId: conv.id } };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal membuat percakapan baru.",
+    };
+  }
+}
+
+export async function renameConversationAction(input: {
+  conversationId: string;
+  title: string;
+}): Promise<ActionResult> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!isValidUuid(input.conversationId)) {
+      return { ok: false, error: "ID percakapan tidak valid." };
+    }
+    const title = normalizeRequiredText(input.title, "Judul percakapan", 120);
+    await renameConversation(owner.userId, input.conversationId, title);
+    revalidatePath("/assistant");
+    revalidatePath("/assistant/history");
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal mengubah judul percakapan.",
+    };
+  }
+}
+
+export async function deleteConversationAction(input: {
+  conversationId: string;
+}): Promise<ActionResult> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!isValidUuid(input.conversationId)) {
+      return { ok: false, error: "ID percakapan tidak valid." };
+    }
+    await deleteConversation(owner.userId, input.conversationId);
+    revalidatePath("/assistant");
+    revalidatePath("/assistant/history");
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menghapus percakapan.",
     };
   }
 }

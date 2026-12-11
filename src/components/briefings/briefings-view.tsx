@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { generateBriefingAction } from "@/lib/workspace/intelligence-briefing-actions";
@@ -215,15 +216,17 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
                     <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-lavender">
                       Ringkasan Berbantuan AI (Gemini · {item.aiCallsUsed} panggilan)
                     </p>
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/95">
-                      {item.aiSummary}
-                    </p>
+                    <MarkdownContent
+                      content={item.aiSummary}
+                      className="text-foreground/95"
+                    />
                   </div>
                 )}
 
-                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                  {item.deterministicSummary}
-                </p>
+                <MarkdownContent
+                  content={item.deterministicSummary}
+                  className="mt-3 text-muted-foreground"
+                />
 
                 {(item.sourceReferences.length > 0 ||
                   item.dataFreshness.length > 0) && (

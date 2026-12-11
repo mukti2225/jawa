@@ -9,15 +9,14 @@ import {
   Clock,
   ExternalLink,
   FileText,
-  GitBranch,
   Mail,
   Plus,
   RefreshCw,
-  Sparkles,
   X,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { SectionHeader } from "@/components/shared/section-header";
 import {
   ActivityItem,
@@ -403,16 +402,22 @@ export function HomeView({
     <PageContainer size="wide" className="space-y-8">
       <PageHeader
         meta={`${dateLabel} · ${timezone}`}
-        badge="Neon Connected"
+        badge="Aktif"
         title={`${greeting}, ${ownerName}`}
-        description="Personal Intelligence System · Deterministic workspace overview."
+        description="Ringkasan harian, agenda, dan hal yang perlu kamu perhatikan."
         actions={
           <Link
             href="/assistant"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            <Sparkles className="size-4 text-lavender" />
-            <span>Ask Jawir</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/Icon%20Jawir%20app.png"
+              alt=""
+              aria-hidden="true"
+              className="size-4 shrink-0 rounded object-contain"
+            />
+            <span>Tanya JAWIR</span>
             <ArrowRight className="size-3.5 text-muted-foreground" />
           </Link>
         }
@@ -423,14 +428,14 @@ export function HomeView({
           {/* Daily Briefing */}
           <section aria-labelledby="briefing-heading">
             <SectionHeader
-              title="Daily Intelligence"
+              title="Ringkasan Hari Ini"
               action={
                 <div className="flex items-center gap-2">
                   <Link
                     href="/briefings"
                     className="inline-flex min-h-9 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    History
+                    Riwayat
                   </Link>
                   <Button
                     type="button"
@@ -578,9 +583,10 @@ export function HomeView({
                 >
                   {briefing.headline}
                 </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                  {briefing.summary}
-                </p>
+                <MarkdownContent
+                  content={briefing.summary}
+                  className="mt-2.5 text-muted-foreground"
+                />
 
                 <ul className="mt-5 divide-y divide-border border-t border-border">
                   {briefing.signals.map((signal) => (
@@ -604,7 +610,7 @@ export function HomeView({
           {/* Recommended for You & Suggested Next Actions */}
           <section aria-labelledby="recommended-heading">
             <SectionHeader
-              title="Rekomendasi untuk Kamu"
+              title="Saran untukmu"
               count={recommendations.length}
               action={
                 <div className="flex items-center gap-2">
@@ -764,9 +770,10 @@ export function HomeView({
                       >
                         {rec.title}
                       </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        {rec.description}
-                      </p>
+                      <MarkdownContent
+                        content={rec.description}
+                        className="mt-1 text-sm text-muted-foreground"
+                      />
                     </div>
 
                     {rec.supportingEvidence.facts.length > 0 && (
@@ -923,9 +930,10 @@ export function HomeView({
                             </span>
                           )}
                         </div>
-                        <p className="pl-3.5 text-xs leading-relaxed text-muted-foreground">
-                          {insight.description}
-                        </p>
+                        <MarkdownContent
+                          content={insight.description}
+                          className="pl-3.5 text-sm text-muted-foreground"
+                        />
                       </div>
                       <span className="shrink-0 rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
                         {insight.priority}
@@ -1212,25 +1220,37 @@ export function HomeView({
               href="/assistant"
               className="group flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle px-4 py-3.5 transition-colors hover:border-lavender/40 hover:bg-surface"
             >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium text-foreground">
-                  Buka ruang perintah JAWIR
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  Asisten Gemini · perintah kontekstual &amp; persetujuan aksi
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/icons/Icon%20Jawir%20app.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="size-6 shrink-0 rounded-md object-contain"
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium text-foreground">
+                    Buka ruang perintah JAWIR
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    Obrolan, suara, gambar, dokumen &amp; konfirmasi tindakan
+                  </p>
+                </div>
               </div>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lavender" />
             </Link>
           </section>
 
+          {(importantEmails.length > 0 ||
+            recentDriveFiles.length > 0 ||
+            recentCalendarEvents.length > 0) && (
           <section aria-labelledby="google-signals-heading">
             <SectionHeader
               title="Sinyal Gmail & Drive"
               count={`${unreadEmailCount} belum dibaca`}
               action={
                 <Link
-                  href="/settings"
+                  href="/settings?section=integrations"
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <span>Kelola</span>
@@ -1238,15 +1258,6 @@ export function HomeView({
                 </Link>
               }
             />
-            {importantEmails.length === 0 &&
-            recentDriveFiles.length === 0 &&
-            recentCalendarEvents.length === 0 ? (
-              <EmptyState
-                icon={Mail}
-                title="Belum ada sinyal Google Workspace"
-                description="Hubungkan Google Calendar, Gmail, atau Drive di Pengaturan untuk menampilkan sinyal penting di sini."
-              />
-            ) : (
               <div
                 id="google-signals-heading"
                 className="divide-y divide-border border-y border-border"
@@ -1328,16 +1339,17 @@ export function HomeView({
                   </div>
                 ))}
               </div>
-            )}
           </section>
+          )}
 
+          {recentGitHubEvents.length > 0 && (
           <section aria-labelledby="github-activity-heading">
             <SectionHeader
               title="Aktivitas GitHub"
               count={recentGitHubEvents.length}
               action={
                 <Link
-                  href="/settings"
+                  href="/settings?section=integrations"
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <span>Sinkronkan</span>
@@ -1345,13 +1357,6 @@ export function HomeView({
                 </Link>
               }
             />
-            {recentGitHubEvents.length === 0 ? (
-              <EmptyState
-                icon={GitBranch}
-                title="Belum ada aktivitas GitHub"
-                description="Verifikasi dan sinkronkan repositorimu di Pengaturan untuk melihat commit, issue, dan PR terbaru."
-              />
-            ) : (
               <div
                 id="github-activity-heading"
                 className="divide-y divide-border border-y border-border"
@@ -1380,8 +1385,8 @@ export function HomeView({
                   </div>
                 ))}
               </div>
-            )}
           </section>
+          )}
 
           <section aria-labelledby="recent-activity-heading">
             <SectionHeader

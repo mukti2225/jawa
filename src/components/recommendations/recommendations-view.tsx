@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Plus, RefreshCw } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { SectionHeader } from "@/components/shared/section-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -552,9 +553,10 @@ export function RecommendationsView({
                             {del.generationMethod === "ai_assisted" ? "Berbantuan AI" : "Deterministik"} · v{del.version} · {del.createdAt}
                           </span>
                         </div>
-                        <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
-                          {del.content}
-                        </p>
+                        <MarkdownContent
+                          content={del.content}
+                          className="text-sm text-muted-foreground"
+                        />
                         <div className="flex flex-wrap gap-1.5">
                           <Button
                             type="button"
@@ -637,9 +639,10 @@ export function RecommendationsView({
                 <h3 className="text-sm font-medium text-foreground">
                   {rec.title}
                 </h3>
-                <p className="text-xs text-muted-foreground">
-                  {rec.description}
-                </p>
+                <MarkdownContent
+                  content={rec.description}
+                  className="text-sm text-muted-foreground"
+                />
                 {rec.supportingEvidence.facts.length > 0 && (
                   <ul className="space-y-0.5 border-l-2 border-border pl-3 text-[11px] text-muted-foreground">
                     {rec.supportingEvidence.facts.map((f, i) => (
@@ -767,9 +770,10 @@ export function RecommendationsView({
                         : `${p.confidence} · n=${p.sampleSize}`}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {p.description}
-                  </p>
+                  <MarkdownContent
+                    content={p.description}
+                    className="text-sm text-muted-foreground"
+                  />
                 </div>
               ))
             )}

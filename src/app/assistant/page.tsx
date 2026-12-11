@@ -20,13 +20,18 @@ import { AssistantView } from "@/components/assistant/assistant-view";
 import { requireOwnerForPage } from "@/lib/auth/owner";
 import { formatJakartaTimestamp } from "@/lib/workspace/queries";
 
-async function AssistantContent() {
+async function AssistantContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string }>;
+}) {
+  const resolved = await searchParams;
   const owner = await requireOwnerForPage();
   const config = getAIConfig(owner.profile.aiDailyLimit);
   const provider = getActiveAIProvider(config.model);
 
   const [conversation, quota, sensitiveRow, agentData, collabBundles, visualRows, docRows] = await Promise.all([
-    getOrCreateActiveConversation(owner.userId),
+    getOrCreateActiveConversation(owner.userId, resolved?.c),
     getDailyAiUsage(owner.userId, owner.profile.timezone, config.dailyLimit),
     db
       .select({ total: count() })
@@ -189,7 +194,11 @@ async function AssistantContent() {
   );
 }
 
-export default function AssistantPage() {
+export default function AssistantPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -199,7 +208,7 @@ export default function AssistantPage() {
         </PageContainer>
       }
     >
-      <AssistantContent />
+      <AssistantContent searchParams={searchParams} />
     </Suspense>
   );
 }

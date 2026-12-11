@@ -2,17 +2,27 @@
 
 import * as React from "react";
 import {
+  Camera,
   FileText,
   ImagePlus,
   Mic,
   MicOff,
+  Plus,
   Send,
+  SlidersHorizontal,
+  Square,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   detectDocumentKind,
   validateDocumentBatchCount,
@@ -45,17 +55,23 @@ interface NewDocumentAttachment {
 }
 
 interface UnifiedComposerProps {
+  conversationId?: string;
   voiceSettings: VoiceSettingsConfig;
   existingDocuments: ExistingDocumentOption[];
   latestAssistantContent?: string;
+  onSendingChange?: (sending: boolean, statusLabel: string | null) => void;
+  onOpenMode?: (mode: "agent" | "team" | "voice" | "visual") => void;
   onSuccessFeedback?: (message: string) => void;
   onErrorFeedback?: (message: string) => void;
 }
 
 export function UnifiedComposer({
+  conversationId,
   voiceSettings,
   existingDocuments,
   latestAssistantContent,
+  onSendingChange,
+  onOpenMode,
   onSuccessFeedback,
   onErrorFeedback,
 }: UnifiedComposerProps) {
@@ -66,13 +82,24 @@ export function UnifiedComposer({
   const [selectedDocIds, setSelectedDocIds] = React.useState<string[]>([]);
   const [manualAgentId, setManualAgentId] = React.useState<string>("auto");
   const [sending, setSending] = React.useState(false);
+  const [showToolsTray, setShowToolsTray] = React.useState(false);
   const [listening, setListening] = React.useState(false);
   const [speaking, setSpeaking] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
 
+  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const imgInputRef = React.useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const docInputRef = React.useRef<HTMLInputElement | null>(null);
   const captureRef = React.useRef<ActiveVoiceCaptureSession | null>(null);
+  const cancelledRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [prompt]);
 
   React.useEffect(() => {
     return () => {
@@ -241,10 +268,21 @@ export function UnifiedComposer({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim() || sending) return;
+    cancelledRef.current = false;
+    const statusLabel =
+      images.length > 0
+        ? "Menganalisis gambar..."
+        : newDocs.length > 0 || selectedDocIds.length > 0
+          ? "Membaca dokumen..."
+          : manualAgentId !== "auto"
+            ? "Mengerjakan permintaanmu..."
+            : "Menyiapkan jawaban...";
     setSending(true);
+    onSendingChange?.(true, statusLabel);
     onErrorFeedback?.("");
 
     const res = await sendUnifiedMultimodalAction({
+      conversationId,
       prompt: prompt.trim(),
       hasVoiceTranscript,
       manualAgentId,
@@ -253,7 +291,9 @@ export function UnifiedComposer({
       existingDocumentIds: selectedDocIds,
     });
 
+    if (cancelledRef.current) return;
     setSending(false);
+    onSendingChange?.(false, null);
     if (!res.ok) {
       onErrorFeedback?.(res.error);
       return;
@@ -264,9 +304,7 @@ export function UnifiedComposer({
     setImages([]);
     setNewDocs([]);
     setSelectedDocIds([]);
-    onSuccessFeedback?.(
-      `Diproses oleh ${res.data.agentId} (${res.data.tokensUsed} token)`
-    );
+    onSuccessFeedback?.("");
   };
 
   return (
@@ -367,114 +405,250 @@ export function UnifiedComposer({
         </div>
       )}
 
-      {/* Main Prompt Input */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
+      {/* Main Prompt Input (4 core controls: + Lampiran, Instruksi, Mikrofon, Kirim) */}
+      <div className="flex items-end gap-1.5">
+        <Button
+          type="button"
+          variant={showToolsTray ? "secondary" : "outline"}
+          size="icon"
+          aria-label="Tambah lampiran atau pengaturan lanjutan"
+          aria-expanded={showToolsTray}
+          className="min-h-11 min-w-11 shrink-0"
+          onClick={() => setShowToolsTray((prev) => !prev)}
+          disabled={sending}
+        >
+          <Plus className="size-4" />
+        </Button>
+
+        <textarea
+          ref={textareaRef}
+          rows={1}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Tanya JAWIR, tempel gambar, lampirkan dokumen, atau ucapkan perintah..."
-          className="min-h-11 flex-1"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              if (prompt.trim() && !sending) {
+                e.currentTarget.form?.requestSubmit();
+              }
+            }
+          }}
+          placeholder="Tanya JAWIR..."
+          aria-label="Kolom instruksi JAWIR"
+          className="min-h-11 max-h-36 min-w-0 flex-1 resize-none rounded-lg border border-input bg-background px-3 py-2.5 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           disabled={sending}
         />
+
         <Button
-          type="submit"
-          disabled={!prompt.trim() || sending}
-          className="min-h-11 gap-2"
+          type="button"
+          variant={listening ? "destructive" : "outline"}
+          size="icon"
+          aria-label={listening ? "Hentikan mikrofon" : "Gunakan mikrofon"}
+          className="min-h-11 min-w-11 shrink-0"
+          onClick={handleToggleMic}
+          disabled={sending}
         >
-          <Send className="size-4" />
-          {sending ? "Memproses..." : "Kirim"}
+          {listening ? (
+            <MicOff className="size-4" />
+          ) : (
+            <Mic className="size-4" />
+          )}
         </Button>
+
+        {sending ? (
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon"
+            aria-label="Hentikan respons"
+            onClick={() => {
+              cancelledRef.current = true;
+              setSending(false);
+              onSendingChange?.(false, null);
+            }}
+            className="min-h-11 min-w-11 shrink-0"
+          >
+            <Square className="size-4" />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Kirim perintah"
+            disabled={!prompt.trim()}
+            className="min-h-11 min-w-11 shrink-0"
+          >
+            <Send className="size-4" />
+          </Button>
+        )}
       </div>
 
-      {/* Modality & Agent Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            variant={listening ? "destructive" : "outline"}
-            size="sm"
-            className="min-h-10 gap-1.5 text-xs"
-            onClick={handleToggleMic}
-          >
-            {listening ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
-            {listening ? "Stop Suara" : "Suara"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-10 gap-1.5 text-xs"
-            onClick={() => imgInputRef.current?.click()}
-          >
-            <ImagePlus className="size-3.5" />
-            Gambar
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-10 gap-1.5 text-xs"
-            onClick={() => docInputRef.current?.click()}
-          >
-            <FileText className="size-3.5" />
-            Dokumen
-          </Button>
-          {latestAssistantContent && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-10 gap-1.5 text-xs"
-              onClick={handleSpeakLatest}
-            >
-              {speaking ? (
-                <VolumeX className="size-3.5" />
-              ) : (
-                <Volume2 className="size-3.5" />
-              )}
-              {speaking ? "Hentikan" : "Bacakan"}
-            </Button>
-          )}
-        </div>
+      {/* Bottom Sheet for Attachments & Advanced Agent Selection */}
+      <Sheet open={showToolsTray} onOpenChange={setShowToolsTray}>
+        <SheetContent side="bottom" className="pb-safe rounded-t-2xl">
+          <SheetHeader className="pb-2">
+            <SheetTitle>Tambah Lampiran &amp; Pengaturan</SheetTitle>
+            <SheetDescription>
+              Pilih gambar, kamera, dokumen, atau atur agen secara manual.
+            </SheetDescription>
+          </SheetHeader>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {existingDocuments.length > 0 && (
-            <select
-              aria-label="Pilih dokumen tersimpan"
-              value=""
-              onChange={(e) => {
-                const id = e.target.value;
-                if (id && !selectedDocIds.includes(id) && selectedDocIds.length < 3) {
-                  setSelectedDocIds((p) => [...p, id]);
-                }
-              }}
-              className="min-h-9 rounded-md border border-border bg-background px-2 text-xs"
-            >
-              <option value="">+ Dokumen Tersimpan</option>
-              {existingDocuments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.fileName} ({d.chunkCount} bagian)
-                </option>
-              ))}
-            </select>
-          )}
+          <div className="space-y-4 px-4 pb-5">
+            <div className="grid grid-cols-3 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-12 flex-col gap-1 py-2 text-xs"
+                onClick={() => {
+                  setShowToolsTray(false);
+                  imgInputRef.current?.click();
+                }}
+              >
+                <ImagePlus className="size-4" />
+                <span>Gambar</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-12 flex-col gap-1 py-2 text-xs"
+                onClick={() => {
+                  setShowToolsTray(false);
+                  cameraInputRef.current?.click();
+                }}
+              >
+                <Camera className="size-4" />
+                <span>Kamera</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-12 flex-col gap-1 py-2 text-xs"
+                onClick={() => {
+                  setShowToolsTray(false);
+                  docInputRef.current?.click();
+                }}
+              >
+                <FileText className="size-4" />
+                <span>Dokumen</span>
+              </Button>
+            </div>
 
-          <select
-            aria-label="Pilih agen"
-            value={manualAgentId}
-            onChange={(e) => setManualAgentId(e.target.value)}
-            className="min-h-9 rounded-md border border-border bg-background px-2 text-xs"
-          >
-            <option value="auto">Agen: Otomatis</option>
-            <option value="creative_agent">Agen Kreatif</option>
-            <option value="coding_agent">Agen Pengembangan</option>
-            <option value="analyst_agent">Agen Analisis</option>
-            <option value="research_agent">Agen Riset</option>
-            <option value="planning_agent">Agen Perencanaan</option>
-            <option value="memory_agent">Agen Ingatan</option>
-          </select>
-        </div>
-      </div>
+            {existingDocuments.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-foreground">
+                  Dokumen Tersimpan
+                </label>
+                <select
+                  aria-label="Pilih dokumen tersimpan"
+                  value=""
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    if (
+                      id &&
+                      !selectedDocIds.includes(id) &&
+                      selectedDocIds.length < 3
+                    ) {
+                      setSelectedDocIds((p) => [...p, id]);
+                      setShowToolsTray(false);
+                    }
+                  }}
+                  className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+                >
+                  <option value="">+ Pilih dokumen dari Ingatan</option>
+                  {existingDocuments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.fileName} ({d.chunkCount} bagian)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+                Pemilihan Agen
+              </label>
+              <select
+                aria-label="Pengaturan lanjutan agen"
+                value={manualAgentId}
+                onChange={(e) => setManualAgentId(e.target.value)}
+                className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+              >
+                <option value="auto">Otomatis (Disarankan)</option>
+                <option value="creative_agent">Agen Kreatif</option>
+                <option value="coding_agent">Agen Pengembangan</option>
+                <option value="analyst_agent">Agen Analisis</option>
+                <option value="research_agent">Agen Riset</option>
+                <option value="planning_agent">Agen Perencanaan</option>
+                <option value="memory_agent">Agen Ingatan</option>
+              </select>
+            </div>
+
+            {onOpenMode && (
+              <div className="space-y-1.5 border-t border-border pt-3">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Mode Khusus
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["voice", "Mode Suara"],
+                      ["visual", "Analisis Visual"],
+                      ["agent", "Pekerjaan Agen"],
+                      ["team", "Kolaborasi Tim"],
+                    ] as const
+                  ).map(([mId, mLabel]) => (
+                    <Button
+                      key={mId}
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 text-xs"
+                      onClick={() => {
+                        setShowToolsTray(false);
+                        onOpenMode(mId);
+                      }}
+                    >
+                      {mLabel}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {latestAssistantContent && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full gap-2 text-sm"
+                onClick={() => {
+                  handleSpeakLatest();
+                  setShowToolsTray(false);
+                }}
+              >
+                {speaking ? (
+                  <VolumeX className="size-4" />
+                ) : (
+                  <Volume2 className="size-4" />
+                )}
+                {speaking ? "Hentikan Suara" : "Bacakan Jawaban Terakhir"}
+              </Button>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files) void handleImages(e.target.files);
+          e.target.value = "";
+        }}
+      />
 
       <input
         ref={imgInputRef}

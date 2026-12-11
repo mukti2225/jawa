@@ -20,18 +20,18 @@ export const VOICE_SESSION_STATES = [
 export type VoiceSessionState = (typeof VOICE_SESSION_STATES)[number];
 
 export const VOICE_STATE_LABELS: Record<VoiceSessionState, string> = {
-  idle: "Siap",
-  requesting_permission: "Meminta Izin Mikrofon",
-  listening: "Mendengarkan...",
-  transcribing: "Mengubah Suara ke Teks",
-  reviewing_transcript: "Tinjau Transkrip",
-  processing: "Memproses Perintah",
-  awaiting_approval: "Menunggu Persetujuan Pemilik",
-  speaking: "JAWIR Sedang Berbicara",
-  paused: "Dijeda",
+  idle: "Ketuk untuk berbicara",
+  requesting_permission: "Meminta izin mikrofon",
+  listening: "Sedang mendengarkan",
+  transcribing: "Memproses suaramu",
+  reviewing_transcript: "Periksa hasil transkripsi",
+  processing: "Memproses suaramu",
+  awaiting_approval: "Menunggu persetujuanmu",
+  speaking: "JAWIR sedang berbicara",
+  paused: "Suara dijeda",
   completed: "Selesai",
   cancelled: "Dibatalkan",
-  error: "Terjadi Kendala",
+  error: "Perlu perhatian",
 };
 
 export interface VoiceSettingsConfig {

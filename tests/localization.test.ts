@@ -61,7 +61,7 @@ test("Standard Indonesian terminology and presentation-layer translations", () =
   assert.equal(ID_TERMS.nav.projects, "Proyek");
   assert.equal(ID_TERMS.nav.settings, "Pengaturan");
 
-  assert.equal(translateStatusId("awaiting_approval"), "Menunggu Persetujuan");
+  assert.equal(translateStatusId("awaiting_approval"), "Menunggu persetujuanmu");
   assert.equal(translatePriorityId("high"), "Tinggi");
   assert.equal(
     formatTemplate("{count} tugas terbuka", { count: 3 }),

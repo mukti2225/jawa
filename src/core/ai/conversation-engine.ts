@@ -9,8 +9,25 @@ import {
 } from "@/db/schema";
 
 export async function getOrCreateActiveConversation(
-  ownerId: string
+  ownerId: string,
+  preferredConversationId?: string
 ): Promise<ConversationRow> {
+  if (preferredConversationId) {
+    const preferred = await db
+      .select()
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.ownerId, ownerId),
+          eq(conversations.id, preferredConversationId)
+        )
+      )
+      .limit(1);
+    if (preferred.length > 0) {
+      return preferred[0];
+    }
+  }
+
   const existing = await db
     .select()
     .from(conversations)
@@ -26,11 +43,82 @@ export async function getOrCreateActiveConversation(
     .insert(conversations)
     .values({
       ownerId,
-      title: "Jawir Session",
+      title: "Percakapan Baru",
     })
     .returning();
 
   return created;
+}
+
+export async function listConversations(
+  ownerId: string,
+  limitCount = 50
+): Promise<ConversationRow[]> {
+  return db
+    .select()
+    .from(conversations)
+    .where(eq(conversations.ownerId, ownerId))
+    .orderBy(desc(conversations.updatedAt))
+    .limit(limitCount);
+}
+
+export async function createNewConversation(
+  ownerId: string,
+  title = "Percakapan Baru"
+): Promise<ConversationRow> {
+  const [created] = await db
+    .insert(conversations)
+    .values({
+      ownerId,
+      title,
+    })
+    .returning();
+
+  return created;
+}
+
+export async function renameConversation(
+  ownerId: string,
+  conversationId: string,
+  title: string
+): Promise<boolean> {
+  const updated = await db
+    .update(conversations)
+    .set({ title: title.trim().slice(0, 120), updatedAt: new Date() })
+    .where(
+      and(
+        eq(conversations.ownerId, ownerId),
+        eq(conversations.id, conversationId)
+      )
+    )
+    .returning({ id: conversations.id });
+  return updated.length > 0;
+}
+
+export async function deleteConversation(
+  ownerId: string,
+  conversationId: string
+): Promise<boolean> {
+  await db
+    .delete(messages)
+    .where(
+      and(
+        eq(messages.ownerId, ownerId),
+        eq(messages.conversationId, conversationId)
+      )
+    );
+
+  const deleted = await db
+    .delete(conversations)
+    .where(
+      and(
+        eq(conversations.ownerId, ownerId),
+        eq(conversations.id, conversationId)
+      )
+    )
+    .returning({ id: conversations.id });
+
+  return deleted.length > 0;
 }
 
 export async function getConversationMessages(
@@ -73,10 +161,35 @@ export async function appendMessage(input: {
     })
     .returning();
 
-  await db
-    .update(conversations)
-    .set({ updatedAt: new Date() })
-    .where(eq(conversations.id, input.conversationId));
+  if (input.role === "owner") {
+    const [conv] = await db
+      .select({ title: conversations.title })
+      .from(conversations)
+      .where(eq(conversations.id, input.conversationId))
+      .limit(1);
+    const isDefaultTitle =
+      conv?.title === "Percakapan Baru" || conv?.title === "Jawir Session";
+    if (isDefaultTitle) {
+      const autoTitle = input.content.trim().replace(/\s+/g, " ").slice(0, 56);
+      await db
+        .update(conversations)
+        .set({
+          title: autoTitle || conv.title,
+          updatedAt: new Date(),
+        })
+        .where(eq(conversations.id, input.conversationId));
+    } else {
+      await db
+        .update(conversations)
+        .set({ updatedAt: new Date() })
+        .where(eq(conversations.id, input.conversationId));
+    }
+  } else {
+    await db
+      .update(conversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(conversations.id, input.conversationId));
+  }
 
   return inserted;
 }
