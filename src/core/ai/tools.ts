@@ -28,6 +28,7 @@ import {
 import type { ChatToolKey } from "@/core/tools/selector";
 import { prepareUniversalActionProposal } from "@/core/actions/engine";
 import { parseIndonesianSchedule } from "@/core/actions/scheduling";
+import { GoogleCalendarActionAdapter } from "@/core/actions/adapters/google-calendar";
 
 function isGoogleWorkspaceAiAllowed(): boolean {
   return process.env.ALLOW_GOOGLE_WORKSPACE_AI?.trim().toLowerCase() === "true";
@@ -447,9 +448,48 @@ export function createJarvisTools(
       },
     }),
 
+    listCalendarEvents: tool({
+      description:
+        "List upcoming Google Calendar events from the owner's primary calendar (returns eventId, etag, summary, start/end).",
+      inputSchema: z.object({
+        timeMinIso: z.string().optional(),
+        timeMaxIso: z.string().optional(),
+        maxResults: z.number().int().min(1).max(25).optional(),
+      }),
+      execute: async (params) => {
+        const adapter = new GoogleCalendarActionAdapter();
+        const perm = await adapter.validatePermissions(ownerId, "calendar.list_events");
+        if (!perm.ok) return { error: perm.reason };
+        return adapter.execute(
+          { ownerId, idempotencyKey: `list-${Date.now()}` },
+          "calendar.list_events",
+          params
+        );
+      },
+    }),
+
+    checkCalendarConflicts: tool({
+      description:
+        "Check if a proposed start/end UTC time range conflicts with existing Google Calendar events.",
+      inputSchema: z.object({
+        startAtUtc: z.string(),
+        endAtUtc: z.string(),
+      }),
+      execute: async (params) => {
+        const adapter = new GoogleCalendarActionAdapter();
+        const perm = await adapter.validatePermissions(ownerId, "calendar.check_conflicts");
+        if (!perm.ok) return { error: perm.reason };
+        return adapter.execute(
+          { ownerId, idempotencyKey: `conflicts-${Date.now()}` },
+          "calendar.check_conflicts",
+          params
+        );
+      },
+    }),
+
     proposeCalendarEvent: tool({
       description:
-        "Prepare a confirmation-gated proposal to create a Google Calendar event on the owner's primary calendar (no external attendees).",
+        "Prepare a confirmation-gated proposal to create a Google Calendar event on the owner's primary calendar (no external attendees). Always pass scheduleText in Bahasa Indonesia (e.g. 'besok jam 10 pagi selama 30 menit') instead of guessing dates.",
       inputSchema: z.object({
         title: z.string().min(1).max(200),
         scheduleText: z.string().max(200).optional(),
@@ -461,11 +501,14 @@ export function createJarvisTools(
       execute: async ({ title, scheduleText, startAtUtc, endAtUtc, location, description }) => {
         let resolvedStart = startAtUtc;
         let resolvedEnd = endAtUtc;
-        if ((!resolvedStart || !resolvedEnd) && scheduleText) {
+        if (scheduleText) {
           const parsed = parseIndonesianSchedule(scheduleText);
-          if (!parsed.ok) return { error: parsed.reason };
-          resolvedStart = parsed.startAtUtc;
-          resolvedEnd = parsed.endAtUtc;
+          if (parsed.ok) {
+            resolvedStart = parsed.startAtUtc;
+            resolvedEnd = parsed.endAtUtc;
+          } else if (!resolvedStart || !resolvedEnd) {
+            return { error: parsed.reason };
+          }
         }
         if (!resolvedStart || !resolvedEnd) {
           return { error: "Waktu mulai dan selesai agenda perlu ditentukan." };
@@ -516,16 +559,34 @@ export function createJarvisTools(
       inputSchema: z.object({
         eventId: z.string().min(1).max(200),
         title: z.string().min(1).max(200).optional(),
+        scheduleText: z.string().max(200).optional(),
         startAtUtc: z.string().optional(),
         endAtUtc: z.string().optional(),
         etag: z.string().optional(),
       }),
-      execute: async (params) => {
+      execute: async ({ eventId, title, scheduleText, startAtUtc, endAtUtc, etag }) => {
+        let resolvedStart = startAtUtc;
+        let resolvedEnd = endAtUtc;
+        if (scheduleText) {
+          const parsed = parseIndonesianSchedule(scheduleText);
+          if (parsed.ok) {
+            resolvedStart = parsed.startAtUtc;
+            resolvedEnd = parsed.endAtUtc;
+          } else if (!resolvedStart || !resolvedEnd) {
+            return { error: parsed.reason };
+          }
+        }
         const idKey = `act-${Date.now()}`;
         const prep = await prepareUniversalActionProposal({
           ownerId,
           actionId: "calendar.update_event",
-          params,
+          params: {
+            eventId,
+            title,
+            startAtUtc: resolvedStart,
+            endAtUtc: resolvedEnd,
+            etag,
+          },
           idempotencyKey: idKey,
         });
         if (!prep.ok) return { error: prep.error, missingScope: prep.missingScope };

@@ -195,7 +195,26 @@ export function parseIndonesianSchedule(
   const d = baseDateUtc.getUTCDate();
   const dateKeyJakarta = `${y}-${pad2(m)}-${pad2(d)}`;
   const start = new Date(`${dateKeyJakarta}T${pad2(hour)}:${pad2(minute)}:00+07:00`);
-  const durationMinutes = parseDurationMinutes(lower);
+  let durationMinutes = parseDurationMinutes(lower);
+
+  // Support explicit end time range like "10:00 - 10:30" or "10.00-10.30"
+  const rangeMatch = lower.match(
+    /\b\d{1,2}[:.]\d{2}\s*[-–—]\s*(\d{1,2})[:.](\d{2})\b/
+  );
+  if (rangeMatch) {
+    const endHour = Number.parseInt(rangeMatch[1], 10);
+    const endMin = Number.parseInt(rangeMatch[2], 10);
+    if (endHour <= 23 && endMin <= 59) {
+      const candidateEnd = new Date(
+        `${dateKeyJakarta}T${pad2(endHour)}:${pad2(endMin)}:00+07:00`
+      );
+      const diffMins = Math.round((candidateEnd.getTime() - start.getTime()) / 60_000);
+      if (diffMins >= 15 && diffMins <= 480) {
+        durationMinutes = diffMins;
+      }
+    }
+  }
+
   const end = new Date(start.getTime() + durationMinutes * 60_000);
 
   return {

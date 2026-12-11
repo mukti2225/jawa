@@ -569,17 +569,45 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
         state: "outcome_unknown",
       };
     }
-    if (lower.includes("401") || lower.includes("expired") || lower.includes("revoked")) {
+    if (lower.includes("400") || lower.includes("bad request")) {
       return {
-        category: "auth_expired",
-        message: "Token Google Calendar kedaluwarsa atau dicabut. Silakan hubungkan ulang di Pengaturan.",
+        category: "bad_request",
+        message: "Parameter agenda ditolak oleh Google Calendar (HTTP 400). Periksa format waktu dan judul.",
         state: "failed",
       };
     }
-    if (lower.includes("403") || lower.includes("scope")) {
+    if (lower.includes("401") || lower.includes("expired") || lower.includes("revoked")) {
+      return {
+        category: "auth_expired",
+        message: "Token Google Calendar kedaluwarsa atau dicabut (HTTP 401). Silakan hubungkan ulang di Pengaturan.",
+        state: "failed",
+      };
+    }
+    if (lower.includes("403") || lower.includes("scope") || lower.includes("insufficient")) {
       return {
         category: "missing_scope",
-        message: "Izin tulis Google Calendar belum diberikan.",
+        message: "Izin tulis Google Calendar belum diberikan atau ditolak (HTTP 403).",
+        state: "failed",
+      };
+    }
+    if (lower.includes("404") || lower.includes("not found")) {
+      return {
+        category: "not_found",
+        message: "Agenda target tidak ditemukan di Google Calendar (HTTP 404).",
+        state: "failed",
+      };
+    }
+    if (lower.includes("409") || lower.includes("412") || lower.includes("conflict")) {
+      return {
+        category: "concurrency_conflict",
+        message: "Agenda telah berubah di Google Calendar sebelum diperbarui (HTTP 409/412).",
+        state: "failed",
+      };
+    }
+    if (lower.includes("429") || lower.includes("rate limit") || lower.includes("quota")) {
+      return {
+        category: "rate_limited",
+        message: "Batas permintaan Google Calendar API sementara tercapai (HTTP 429). Coba beberapa saat lagi.",
         state: "failed",
       };
     }

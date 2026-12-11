@@ -104,6 +104,7 @@ export async function resolvePendingAction(input: {
 
   // Execute the confirmed mutation safely
   let summary = "";
+  let resourceUrl: string | null = null;
 
   if (action.toolName === "proposeCreateTask") {
     const title = normalizeRequiredText(
@@ -208,11 +209,20 @@ export async function resolvePendingAction(input: {
     summary = res.resourceUrl
       ? `${res.summary} (${res.resourceUrl})`
       : res.summary;
+    resourceUrl = res.resourceUrl ?? null;
   } else {
     return { ok: false, error: "Unsupported tool action." };
   }
 
-  const confirmedAction: PendingActionData = { ...action, status: "confirmed" };
+  const confirmedAction: PendingActionData = {
+    ...action,
+    status: "confirmed",
+    payload: {
+      ...action.payload,
+      __executionSummary: summary,
+      ...(resourceUrl ? { __resourceUrl: resourceUrl } : {}),
+    },
+  };
   await db
     .update(messages)
     .set({ pendingAction: confirmedAction })

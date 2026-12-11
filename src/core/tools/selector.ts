@@ -7,6 +7,8 @@ export type ChatToolKey =
   | "proposeCreateTask"
   | "proposeCompleteTask"
   | "proposeCreateMemory"
+  | "listCalendarEvents"
+  | "checkCalendarConflicts"
   | "proposeCalendarEvent"
   | "proposeUpdateCalendarEvent"
   | "proposeDeleteCalendarEvent"
@@ -62,7 +64,9 @@ export function selectToolsForPrompt(input: {
     agentTools.add("analyze_task_metrics");
   }
 
-  if (/\b(jadwal|agenda|kalender|calendar|konflik|kosong|meeting|rapat|slot)\b/i.test(lower)) {
+  if (/\b(jadwal|agenda|kalender|calendar|konflik|kosong|meeting|rapat|slot|acara)\b/i.test(lower)) {
+    chatTools.add("listCalendarEvents");
+    chatTools.add("checkCalendarConflicts");
     agentTools.add("read_calendar");
     agentTools.add("find_free_calendar_windows");
     chatTools.add("calculateDateTime");
@@ -119,7 +123,9 @@ export function selectToolsForPrompt(input: {
     agentTools.add("propose_create_reminder");
   }
 
-  if (/\b(agenda|meeting|rapat|kalender|calendar)\b/i.test(lower) && /\b(buat|buatkan|jadwalkan|pindahkan|ubah|geser|hapus|batalkan)\b/i.test(lower)) {
+  if (/\b(agenda|meeting|rapat|kalender|calendar|jadwal|acara)\b/i.test(lower) && /\b(buat|buatkan|jadwalkan|tambah|tambahkan|pindahkan|ubah|ganti|geser|hapus|batalkan)\b/i.test(lower)) {
+    chatTools.add("listCalendarEvents");
+    chatTools.add("checkCalendarConflicts");
     chatTools.add("proposeCalendarEvent");
     chatTools.add("proposeUpdateCalendarEvent");
     chatTools.add("proposeDeleteCalendarEvent");

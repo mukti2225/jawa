@@ -314,6 +314,7 @@ export function AssistantView({
     }
 
     setFeedback({ type: "ok", message: result.data.summary });
+    router.refresh();
   };
 
   const handleClear = async () => {
@@ -1152,11 +1153,26 @@ export function AssistantView({
                             </Button>
                           </div>
                         ) : (
-                          <p className="mt-2.5 text-xs font-medium text-foreground">
-                            {msg.pendingAction.status === "confirmed"
-                              ? "Disetujui & dijalankan"
-                              : "Ditolak"}
-                          </p>
+                          <div className="mt-2.5 space-y-1 text-xs">
+                            <p className="font-medium text-foreground">
+                              {msg.pendingAction.status === "confirmed"
+                                ? typeof msg.pendingAction.payload?.__executionSummary === "string"
+                                  ? msg.pendingAction.payload.__executionSummary
+                                  : "Disetujui & dijalankan"
+                                : "Ditolak"}
+                            </p>
+                            {msg.pendingAction.status === "confirmed" &&
+                              typeof msg.pendingAction.payload?.__resourceUrl === "string" && (
+                                <a
+                                  href={msg.pendingAction.payload.__resourceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-block font-medium text-primary underline underline-offset-2"
+                                >
+                                  Buka di Google Calendar
+                                </a>
+                              )}
+                          </div>
                         )}
                       </div>
                     )}
