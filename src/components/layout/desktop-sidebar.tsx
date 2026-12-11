@@ -59,7 +59,7 @@ export function DesktopSidebar({
             <img
               src="/icons/Logo%20Jawir%20AI.png"
               alt="JAWIR AI"
-              className="h-5 w-auto object-contain"
+              className="h-7 w-auto object-contain"
             />
           </span>
         </Link>

@@ -81,7 +81,7 @@ export function AppShell({
             <img
               src="/icons/Logo%20Jawir%20AI.png"
               alt="JAWIR AI"
-              className="h-4 w-auto object-contain"
+              className="h-6 w-auto object-contain"
             />
           </span>
         </Link>

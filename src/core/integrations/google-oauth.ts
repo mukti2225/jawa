@@ -9,79 +9,28 @@ import {
   oauthTokens,
 } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "@/core/integrations/crypto";
+import {
+  buildGoogleAuthUrl,
+  getGoogleOAuthCredentials,
+  GOOGLE_OAUTH_CALLBACK_PATH,
+  GOOGLE_SERVICE_CONFIG,
+  GOOGLE_SERVICE_IDS,
+  isGoogleOAuthConfigured,
+  isGoogleServiceId,
+  resolveGoogleRedirectUri,
+  type GoogleServiceId,
+} from "@/core/integrations/google-oauth-pure";
 
-export type GoogleServiceId = "google_calendar" | "gmail" | "google_drive";
-
-export const GOOGLE_SERVICE_CONFIG: Record<
-  GoogleServiceId,
-  { label: string; scope: string }
-> = {
-  google_calendar: {
-    label: "Google Calendar",
-    scope: "https://www.googleapis.com/auth/calendar.readonly",
-  },
-  gmail: {
-    label: "Gmail",
-    scope: "https://www.googleapis.com/auth/gmail.readonly",
-  },
-  google_drive: {
-    label: "Google Drive",
-    scope: "https://www.googleapis.com/auth/drive.metadata.readonly",
-  },
+export {
+  buildGoogleAuthUrl,
+  GOOGLE_OAUTH_CALLBACK_PATH,
+  GOOGLE_SERVICE_CONFIG,
+  GOOGLE_SERVICE_IDS,
+  isGoogleOAuthConfigured,
+  isGoogleServiceId,
+  resolveGoogleRedirectUri,
+  type GoogleServiceId,
 };
-
-export const GOOGLE_SERVICE_IDS = Object.keys(
-  GOOGLE_SERVICE_CONFIG
-) as GoogleServiceId[];
-
-export function isGoogleServiceId(value: string): value is GoogleServiceId {
-  return value in GOOGLE_SERVICE_CONFIG;
-}
-
-export function isGoogleOAuthConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_CLIENT_ID?.trim() &&
-      process.env.GOOGLE_CLIENT_SECRET?.trim() &&
-      process.env.GOOGLE_REDIRECT_URI?.trim() &&
-      process.env.INTEGRATION_ENCRYPTION_KEY?.trim()
-  );
-}
-
-function getGoogleOAuthCredentials() {
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim();
-  if (!clientId || !clientSecret || !redirectUri) {
-    throw new Error("Google OAuth client credentials are not configured.");
-  }
-  return { clientId, clientSecret, redirectUri };
-}
-
-export function buildGoogleAuthUrl(input: {
-  service: GoogleServiceId;
-  state: string;
-  forceConsent?: boolean;
-}): string {
-  const { clientId, redirectUri } = getGoogleOAuthCredentials();
-  const scope = [
-    "openid",
-    "email",
-    GOOGLE_SERVICE_CONFIG[input.service].scope,
-  ].join(" ");
-
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    response_type: "code",
-    scope,
-    state: input.state,
-    access_type: "offline",
-    include_granted_scopes: "true",
-    prompt: input.forceConsent ? "consent" : "consent select_account",
-  });
-
-  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-}
 
 export async function exchangeGoogleCode(code: string): Promise<{
   accessToken: string;

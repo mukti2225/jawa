@@ -1,6 +1,10 @@
 "use client";
 
 import {
+  getMicrophonePermissionGuide,
+  isPermissionRelatedVoiceError,
+  mapMediaErrorToIndonesian,
+  mapSpeechErrorToIndonesian,
   MAX_VOICE_SESSION_SECONDS,
   sanitizeSpeechOutputText,
 } from "./pure";
@@ -101,23 +105,12 @@ export function detectVoiceCapabilities(): VoiceCapabilityReport {
   };
 }
 
-export function mapSpeechErrorToIndonesian(errorCode: string): string {
-  switch (errorCode) {
-    case "not-allowed":
-    case "service-not-allowed":
-      return "Izin mikrofon ditolak oleh browser. Aktifkan izin mikrofon di pengaturan situs atau gunakan input teks.";
-    case "audio-capture":
-      return "Mikrofon tidak ditemukan atau sedang dipakai aplikasi lain.";
-    case "no-speech":
-      return "Tidak ada suara yang terdeteksi. Coba bicara lebih dekat ke mikrofon.";
-    case "network":
-      return "Pengenalan suara browser memerlukan koneksi jaringan aktif.";
-    case "aborted":
-      return "Sesi mendengarkan dibatalkan.";
-    default:
-      return `Pengenalan suara berhenti (${errorCode || "tidak diketahui"}).`;
-  }
-}
+export {
+  getMicrophonePermissionGuide,
+  isPermissionRelatedVoiceError,
+  mapMediaErrorToIndonesian,
+  mapSpeechErrorToIndonesian,
+};
 
 export interface ActiveVoiceCaptureSession {
   stop: () => void;
@@ -132,6 +125,11 @@ export async function startBrowserVoiceCapture(params: {
   onError: (message: string) => void;
   onEnd: () => void;
 }): Promise<ActiveVoiceCaptureSession> {
+  if (typeof window === "undefined" || !window.isSecureContext) {
+    throw new Error(
+      "Akses mikrofon memerlukan koneksi aman (HTTPS) atau localhost."
+    );
+  }
   const Ctor = getSpeechRecognitionCtor();
   if (!Ctor) {
     throw new Error(
@@ -139,7 +137,9 @@ export async function startBrowserVoiceCapture(params: {
     );
   }
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Akses mikrofon tidak tersedia di browser ini.");
+    throw new Error(
+      "Akses mikrofon (getUserMedia) tidak tersedia di browser ini. Gunakan input teks di bawah."
+    );
   }
 
   let stream: MediaStream | null = null;
@@ -171,12 +171,7 @@ export async function startBrowserVoiceCapture(params: {
   } catch (err) {
     cleanup();
     const name = err instanceof DOMException ? err.name : "";
-    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-      throw new Error(
-        "Izin mikrofon ditolak. Izinkan akses mikrofon pada browser untuk menggunakan Mode Suara."
-      );
-    }
-    throw new Error("Mikrofon tidak tersedia atau tidak dapat diakses.");
+    throw new Error(mapMediaErrorToIndonesian(name));
   }
 
   // Real amplitude metering via Web Audio API AnalyserNode (no fake wave)
@@ -188,6 +183,9 @@ export async function startBrowserVoiceCapture(params: {
   if (AudioCtx && stream) {
     try {
       audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") {
+        void audioCtx.resume().catch(() => {});
+      }
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
@@ -260,7 +258,17 @@ export async function startBrowserVoiceCapture(params: {
     }
   }, MAX_VOICE_SESSION_SECONDS * 1000);
 
-  recognition.start();
+  try {
+    recognition.start();
+  } catch (err) {
+    cleanup();
+    const name = err instanceof DOMException ? err.name : "";
+    throw new Error(
+      name === "NotAllowedError" || name === "SecurityError"
+        ? mapMediaErrorToIndonesian(name)
+        : "Gagal memulai pengenalan suara browser. Gunakan input teks di bawah."
+    );
+  }
 
   return {
     stop: () => {

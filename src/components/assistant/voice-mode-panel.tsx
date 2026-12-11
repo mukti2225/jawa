@@ -26,6 +26,8 @@ import {
   type ActiveVoiceCaptureSession,
 } from "@/core/voice/client";
 import {
+  getMicrophonePermissionGuide,
+  isPermissionRelatedVoiceError,
   MAX_VOICE_SESSION_SECONDS,
   canTransitionVoiceState,
   routeVoiceTranscript,
@@ -350,7 +352,12 @@ export function VoiceModePanel({ voiceSettings }: VoiceModePanelProps) {
         </div>
       </div>
 
-      {/* Capability warning / fallback notice */}
+      {/* Secure context & capability warning / fallback notice */}
+      {caps && !caps.isSecureContext && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+          Akses mikrofon memerlukan koneksi aman (HTTPS) atau localhost. Gunakan input teks di bawah sebagai alternatif.
+        </div>
+      )}
       {caps && !caps.hasSpeechRecognition && (
         <div className="rounded-lg border border-border bg-surface-subtle p-3 text-xs text-muted-foreground">
           Browser ini tidak mendukung <code>SpeechRecognition</code>. Kamu tetap dapat mengetik perintah di bawah dan mendengarkan respons suara jika didukung.
@@ -437,7 +444,9 @@ export function VoiceModePanel({ voiceSettings }: VoiceModePanelProps) {
       </div>
 
       {/* Transcript Preview / Manual Fallback Editor */}
-      {voiceSettings.showTranscript && (
+      {(voiceSettings.showTranscript ||
+        !caps?.hasSpeechRecognition ||
+        Boolean(errorMessage)) && (
         <div className="space-y-2">
           <label
             htmlFor="voice-transcript-input"
@@ -501,8 +510,25 @@ export function VoiceModePanel({ voiceSettings }: VoiceModePanelProps) {
       )}
 
       {errorMessage && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
-          {errorMessage}
+        <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
+          <p>{errorMessage}</p>
+          {isPermissionRelatedVoiceError(errorMessage) && (
+            <div className="space-y-2 rounded-md border border-border/60 bg-background/80 p-3 text-foreground">
+              <p className="font-semibold">Panduan Mengaktifkan Izin Mikrofon:</p>
+              <ul className="space-y-1.5 text-muted-foreground">
+                {getMicrophonePermissionGuide(caps?.isStandalonePwa).map(
+                  (item) => (
+                    <li key={item.platform}>
+                      <strong className="text-foreground">
+                        {item.platform}:
+                      </strong>{" "}
+                      {item.steps}
+                    </li>
+                  )
+                )}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

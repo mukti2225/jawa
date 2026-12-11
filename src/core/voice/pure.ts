@@ -261,3 +261,77 @@ export function routeVoiceTranscript(rawTranscript: string): VoiceRouteDecision 
   // 5. General chat / orchestrator
   return { kind: "chat", prompt: body };
 }
+
+export function mapSpeechErrorToIndonesian(errorCode: string): string {
+  switch (errorCode) {
+    case "not-allowed":
+    case "service-not-allowed":
+      return "Izin mikrofon atau pengenalan suara ditolak oleh browser. Aktifkan izin mikrofon di pengaturan situs atau gunakan input teks di bawah.";
+    case "audio-capture":
+      return "Mikrofon tidak ditemukan atau sedang dipakai aplikasi lain.";
+    case "no-speech":
+      return "Tidak ada suara yang terdeteksi. Coba bicara lebih dekat ke mikrofon.";
+    case "network":
+      return "Pengenalan suara browser memerlukan koneksi jaringan aktif.";
+    case "language-not-supported":
+      return "Bahasa pengenalan suara (id-ID) tidak didukung oleh perangkat ini. Gunakan input teks di bawah.";
+    case "aborted":
+      return "Sesi mendengarkan dibatalkan.";
+    default:
+      return `Pengenalan suara berhenti (${errorCode || "tidak diketahui"}).`;
+  }
+}
+
+export function mapMediaErrorToIndonesian(errorName: string): string {
+  switch (errorName) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "Izin mikrofon ditolak oleh pengguna atau browser. Ikuti panduan di bawah untuk mengaktifkan izin mikrofon, atau gunakan input teks.";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+      return "Perangkat mikrofon tidak ditemukan. Pastikan mikrofon terhubung dan aktif.";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "Mikrofon sedang digunakan oleh aplikasi lain atau tidak dapat diakses oleh sistem.";
+    case "SecurityError":
+      return "Akses mikrofon diblokir oleh kebijakan keamanan situs (Permissions-Policy atau koneksi non-HTTPS).";
+    case "AbortError":
+      return "Permintaan akses mikrofon dibatalkan sebelum selesai.";
+    default:
+      return "Mikrofon tidak tersedia atau tidak dapat diakses. Gunakan input teks di bawah.";
+  }
+}
+
+export function isPermissionRelatedVoiceError(message: string | null): boolean {
+  if (!message) return false;
+  return /(izin mikrofon|ditolak|permissions-policy|https|pengaturan situs|pengenalan suara ditolak)/i.test(
+    message
+  );
+}
+
+export function getMicrophonePermissionGuide(
+  isStandalonePwa = false
+): Array<{ platform: string; steps: string }> {
+  const guide: Array<{ platform: string; steps: string }> = [
+    {
+      platform: "Chrome (macOS / Android)",
+      steps:
+        "Klik ikon gembok / pengaturan situs di bilah alamat -> pilih Izin (Permissions) -> ubah Mikrofon menjadi Izinkan (Allow), lalu muat ulang halaman.",
+    },
+    {
+      platform: "Safari (macOS)",
+      steps:
+        "Buka Safari -> Pengaturan (Settings) -> Situs Web (Websites) -> Mikrofon -> pilih Izinkan untuk situs ini. Pastikan juga macOS System Settings -> Privacy & Security -> Microphone mengizinkan Safari.",
+    },
+  ];
+
+  if (isStandalonePwa) {
+    guide.unshift({
+      platform: "PWA Terinstal (Android / Desktop)",
+      steps:
+        "Buka Pengaturan Aplikasi / Info Situs pada PWA JAWIR -> Izin -> aktifkan Mikrofon. Jika tidak muncul, buka https://ai-jawir.vercel.app di browser utama untuk memberikan izin terlebih dahulu.",
+    });
+  }
+
+  return guide;
+}

@@ -45,7 +45,9 @@ export async function GET(request: NextRequest) {
   response.cookies.set(STATE_COOKIE_NAME, statePayload, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure:
+      request.nextUrl.protocol === "https:" ||
+      process.env.VERCEL_ENV === "production",
     path: "/",
     maxAge: 600,
   });

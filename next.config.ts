@@ -17,6 +17,8 @@ const CSP_DIRECTIVES = [
 const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
+    turbopackPluginRuntimeStrategy:
+      process.env.VERCEL === "1" ? "childProcesses" : "forceWorkerThreads",
   },
   cacheComponents: true,
   partialPrefetching: true,
@@ -38,7 +40,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(), microphone=(self), geolocation=()",
           },
           { key: "X-DNS-Prefetch-Control", value: "off" },
           { key: "Content-Security-Policy", value: CSP_DIRECTIVES },

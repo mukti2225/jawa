@@ -5,6 +5,10 @@ import {
   VOICE_STATE_LABELS,
 } from "../src/core/voice/types.ts";
 import {
+  getMicrophonePermissionGuide,
+  isPermissionRelatedVoiceError,
+  mapMediaErrorToIndonesian,
+  mapSpeechErrorToIndonesian,
   MAX_VOICE_SESSION_SECONDS,
   canTransitionVoiceState,
   normalizeVoiceSettings,
@@ -98,4 +102,36 @@ test("Voice settings normalization clamps rate, pitch, volume and defaults priva
   assert.equal(normalized.volume, 1);
   assert.equal(normalized.language, "id-ID");
   assert.equal(normalized.saveTranscriptHistory, false);
+});
+
+test("Voice error mappers return specific Indonesian messages for permission and hardware errors", () => {
+  const denied = mapMediaErrorToIndonesian("NotAllowedError");
+  assert.ok(denied.includes("Izin mikrofon ditolak"));
+  assert.equal(isPermissionRelatedVoiceError(denied), true);
+
+  const security = mapMediaErrorToIndonesian("SecurityError");
+  assert.ok(security.includes("Permissions-Policy"));
+  assert.equal(isPermissionRelatedVoiceError(security), true);
+
+  const notFound = mapMediaErrorToIndonesian("NotFoundError");
+  assert.ok(notFound.includes("tidak ditemukan"));
+  assert.equal(isPermissionRelatedVoiceError(notFound), false);
+
+  const speechDenied = mapSpeechErrorToIndonesian("not-allowed");
+  assert.ok(speechDenied.includes("ditolak"));
+  assert.equal(isPermissionRelatedVoiceError(speechDenied), true);
+
+  const langUnsupported = mapSpeechErrorToIndonesian("language-not-supported");
+  assert.ok(langUnsupported.includes("id-ID"));
+});
+
+test("getMicrophonePermissionGuide covers Chrome, Safari macOS, and installed PWA", () => {
+  const browserGuide = getMicrophonePermissionGuide(false);
+  assert.equal(browserGuide.length, 2);
+  assert.ok(browserGuide.some((g) => g.platform.includes("Chrome")));
+  assert.ok(browserGuide.some((g) => g.platform.includes("Safari")));
+
+  const pwaGuide = getMicrophonePermissionGuide(true);
+  assert.equal(pwaGuide.length, 3);
+  assert.ok(pwaGuide[0].platform.includes("PWA"));
 });
