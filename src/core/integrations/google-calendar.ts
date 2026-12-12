@@ -14,14 +14,15 @@ export async function syncGoogleCalendar(ownerId: string): Promise<{
     );
 
     const now = new Date();
-    const twoWeeksLater = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const startWindow = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
     const params = new URLSearchParams({
-      timeMin: now.toISOString(),
-      timeMax: twoWeeksLater.toISOString(),
+      timeMin: startWindow.toISOString(),
+      timeMax: thirtyDaysLater.toISOString(),
       singleEvents: "true",
       orderBy: "startTime",
-      maxResults: "25",
+      maxResults: "50",
     });
 
     const res = await fetch(
@@ -128,6 +129,174 @@ export async function syncGoogleCalendar(ownerId: string): Promise<{
         )
       );
     throw error;
+  }
+}
+
+export interface LiveCalendarEventItem {
+  id: string;
+  etag: string | null;
+  title: string;
+  description: string | null;
+  location: string | null;
+  htmlLink: string | null;
+  startRaw: string;
+  endRaw: string;
+  allDay: boolean;
+  reminderMinutes: number | null;
+  calendarId: string;
+  canManage: boolean;
+}
+
+export interface WritableCalendarOption {
+  id: string;
+  summary: string;
+  primary: boolean;
+}
+
+export async function listGoogleCalendarEventsForRange(
+  ownerId: string,
+  timeMinIso: string,
+  timeMaxIso: string,
+  calendarId = "primary"
+): Promise<{
+  ok: true;
+  accountEmail: string | null;
+  events: LiveCalendarEventItem[];
+} | {
+  ok: false;
+  error: string;
+}> {
+  try {
+    const { accessToken, accountEmail } = await getValidGoogleAccessToken(
+      ownerId,
+      "google_calendar"
+    );
+
+    const params = new URLSearchParams({
+      timeMin: timeMinIso,
+      timeMax: timeMaxIso,
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "100",
+    });
+
+    const res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+        calendarId
+      )}/events?${params.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        error: `Google Calendar API HTTP ${res.status}${errText ? `: ${errText.slice(0, 120)}` : ""}`,
+      };
+    }
+
+    const json = (await res.json()) as {
+      items?: Array<{
+        id: string;
+        etag?: string;
+        status?: string;
+        summary?: string;
+        description?: string;
+        location?: string;
+        htmlLink?: string;
+        organizer?: { self?: boolean };
+        creator?: { self?: boolean };
+        start?: { dateTime?: string; date?: string };
+        end?: { dateTime?: string; date?: string };
+        reminders?: {
+          useDefault?: boolean;
+          overrides?: Array<{ method?: string; minutes?: number }>;
+        };
+      }>;
+    };
+
+    const events: LiveCalendarEventItem[] = (json.items ?? [])
+      .filter((ev) => Boolean(ev.id) && ev.status !== "cancelled")
+      .map((ev) => {
+        const allDay = Boolean(ev.start?.date && !ev.start?.dateTime);
+        const startRaw = ev.start?.dateTime ?? ev.start?.date ?? timeMinIso;
+        const endRaw = ev.end?.dateTime ?? ev.end?.date ?? startRaw;
+        const firstOverride = ev.reminders?.overrides?.[0];
+        const reminderMinutes =
+          typeof firstOverride?.minutes === "number"
+            ? firstOverride.minutes
+            : ev.reminders?.useDefault
+              ? 30
+              : null;
+
+        return {
+          id: ev.id,
+          etag: ev.etag ?? null,
+          title: ev.summary?.trim() || "Agenda tanpa judul",
+          description: ev.description ?? null,
+          location: ev.location ?? null,
+          htmlLink: ev.htmlLink ?? null,
+          startRaw,
+          endRaw,
+          allDay,
+          reminderMinutes,
+          calendarId,
+          canManage: Boolean(
+            ev.creator?.self || ev.organizer?.self || ev.id.startsWith("jawir")
+          ),
+        };
+      });
+
+    return { ok: true, accountEmail, events };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Gagal mengambil agenda dari Google Calendar.",
+    };
+  }
+}
+
+export async function listWritableGoogleCalendars(
+  ownerId: string
+): Promise<WritableCalendarOption[]> {
+  try {
+    const { accessToken } = await getValidGoogleAccessToken(
+      ownerId,
+      "google_calendar"
+    );
+    const res = await fetch(
+      "https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=writer",
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      return [{ id: "primary", summary: "Kalender Utama", primary: true }];
+    }
+    const json = (await res.json()) as {
+      items?: Array<{ id?: string; summary?: string; primary?: boolean }>;
+    };
+    const list = (json.items ?? [])
+      .filter((c) => Boolean(c.id))
+      .map((c) => ({
+        id: c.primary ? "primary" : c.id!,
+        summary: c.summary?.trim() || (c.primary ? "Kalender Utama" : c.id!),
+        primary: Boolean(c.primary),
+      }));
+    return list.length > 0
+      ? list
+      : [{ id: "primary", summary: "Kalender Utama", primary: true }];
+  } catch {
+    return [{ id: "primary", summary: "Kalender Utama", primary: true }];
   }
 }
 

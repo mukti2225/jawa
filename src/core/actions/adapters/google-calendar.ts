@@ -33,8 +33,50 @@ interface GoogleCalendarEventResource {
   description?: string;
   location?: string;
   htmlLink?: string;
-  start?: { dateTime?: string; date?: string };
-  end?: { dateTime?: string; date?: string };
+  start?: { dateTime?: string; date?: string; timeZone?: string };
+  end?: { dateTime?: string; date?: string; timeZone?: string };
+  reminders?: {
+    useDefault?: boolean;
+    overrides?: Array<{ method: string; minutes: number }>;
+  };
+}
+
+function buildGoogleCalendarEventsUrl(calendarId?: unknown): string {
+  const safeId =
+    typeof calendarId === "string" && calendarId.trim()
+      ? calendarId.trim()
+      : "primary";
+  return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
+    safeId
+  )}/events`;
+}
+
+function buildRemindersPayload(reminderMinutes: unknown) {
+  if (reminderMinutes === undefined) return undefined;
+  if (reminderMinutes === null || reminderMinutes === "none") {
+    return { useDefault: false, overrides: [] };
+  }
+  const mins = Number(reminderMinutes);
+  if (!Number.isFinite(mins) || mins < 0 || mins > 40320) {
+    return undefined;
+  }
+  return {
+    useDefault: false,
+    overrides: [{ method: "popup", minutes: Math.round(mins) }],
+  };
+}
+
+async function parseGoogleApiError(res: Response, fallback: string): Promise<string> {
+  const raw = await res.text().catch(() => "");
+  try {
+    const parsed = JSON.parse(raw) as { error?: { message?: string } };
+    if (parsed?.error?.message) {
+      return `HTTP ${res.status}: ${parsed.error.message}`;
+    }
+  } catch {
+    // ignore JSON parse failure
+  }
+  return raw ? `HTTP ${res.status}: ${raw.slice(0, 160)}` : `${fallback} (HTTP ${res.status})`;
 }
 
 /**
@@ -283,19 +325,62 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
 
     if (actionId === "calendar.create_event") {
       const eventId = buildDeterministicCalendarEventId(ctx.idempotencyKey);
-      const body = {
+      const eventsUrl = buildGoogleCalendarEventsUrl(params.calendarId);
+      const isAllDay = Boolean(params.allDay);
+
+      let startPayload: Record<string, string>;
+      let endPayload: Record<string, string>;
+      let occurredAt: Date;
+
+      if (isAllDay) {
+        const startDate = String(params.startDate ?? "");
+        const endDate = String(params.endDate ?? "");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+          throw new Error("Tanggal agenda sepanjang hari harus berformat YYYY-MM-DD.");
+        }
+        if (endDate <= startDate) {
+          throw new Error("Tanggal selesai agenda sepanjang hari harus setelah tanggal mulai.");
+        }
+        startPayload = { date: startDate };
+        endPayload = { date: endDate };
+        occurredAt = new Date(`${startDate}T00:00:00+07:00`);
+      } else {
+        const startStr = String(params.startAtUtc ?? "");
+        const endStr = String(params.endAtUtc ?? "");
+        const startDt = new Date(startStr);
+        const endDt = new Date(endStr);
+        if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
+          throw new Error("Format waktu mulai atau selesai tidak valid (RFC3339).");
+        }
+        if (endDt.getTime() <= startDt.getTime()) {
+          throw new Error("Waktu selesai harus lebih besar dari waktu mulai.");
+        }
+        startPayload = { dateTime: startDt.toISOString(), timeZone: "Asia/Jakarta" };
+        endPayload = { dateTime: endDt.toISOString(), timeZone: "Asia/Jakarta" };
+        occurredAt = startDt;
+      }
+
+      const reminders = buildRemindersPayload(params.reminderMinutes);
+      const body: Record<string, unknown> = {
         id: eventId,
-        summary: String(params.title),
+        summary: String(params.title).trim(),
         description:
-          typeof params.description === "string" ? params.description : undefined,
+          typeof params.description === "string" && params.description.trim()
+            ? params.description.trim()
+            : undefined,
         location:
-          typeof params.location === "string" ? params.location : undefined,
-        start: { dateTime: String(params.startAtUtc), timeZone: "Asia/Jakarta" },
-        end: { dateTime: String(params.endAtUtc), timeZone: "Asia/Jakarta" },
+          typeof params.location === "string" && params.location.trim()
+            ? params.location.trim()
+            : undefined,
+        start: startPayload,
+        end: endPayload,
         guestsCanInviteOthers: false,
       };
+      if (reminders) {
+        body.reminders = reminders;
+      }
 
-      const res = await fetch(CALENDAR_API_BASE, {
+      const res = await fetch(eventsUrl, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -306,15 +391,16 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
       });
 
       if (!res.ok && res.status !== 409) {
-        const errText = await res.text().catch(() => "");
-        throw new Error(`Google Calendar create HTTP ${res.status}: ${errText.slice(0, 120)}`);
+        const errMsg = await parseGoogleApiError(res, "Gagal membuat agenda Google Calendar");
+        throw new Error(errMsg);
       }
 
       const ev =
         res.status === 409
           ? ((await (
-              await fetch(`${CALENDAR_API_BASE}/${encodeURIComponent(eventId)}`, {
+              await fetch(`${eventsUrl}/${encodeURIComponent(eventId)}`, {
                 headers: { Authorization: `Bearer ${accessToken}` },
+                signal: AbortSignal.timeout(6000),
               })
             ).json()) as GoogleCalendarEventResource)
           : ((await res.json()) as GoogleCalendarEventResource);
@@ -326,14 +412,41 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
           provider: "google_calendar",
           externalId: `cal:${ev.id}`,
           eventType: "calendar_event",
-          repoFullName: accountEmail || "primary",
+          repoFullName:
+            typeof params.calendarId === "string" && params.calendarId.trim()
+              ? params.calendarId.trim()
+              : accountEmail || "primary",
           title: (ev.summary || String(params.title)).slice(0, 160),
-          summary: ev.location ? `Location: ${ev.location.slice(0, 120)}` : "Agenda dibuat oleh JAWIR",
+          summary: ev.location
+            ? `Location: ${ev.location.slice(0, 120)}`
+            : isAllDay
+              ? "Agenda sepanjang hari"
+              : "Agenda JAWIR",
           url: ev.htmlLink ?? null,
-          payload: { start: String(params.startAtUtc), end: String(params.endAtUtc) },
-          occurredAt: new Date(String(params.startAtUtc)),
+          payload: {
+            start: ev.start?.dateTime ?? ev.start?.date ?? occurredAt.toISOString(),
+            end: ev.end?.dateTime ?? ev.end?.date ?? occurredAt.toISOString(),
+            allDay: isAllDay,
+          },
+          occurredAt,
         })
-        .onConflictDoNothing();
+        .onConflictDoUpdate({
+          target: [
+            externalEvents.ownerId,
+            externalEvents.provider,
+            externalEvents.externalId,
+          ],
+          set: {
+            title: (ev.summary || String(params.title)).slice(0, 160),
+            summary: ev.location
+              ? `Location: ${ev.location.slice(0, 120)}`
+              : isAllDay
+                ? "Agenda sepanjang hari"
+                : "Agenda JAWIR",
+            url: ev.htmlLink ?? null,
+            occurredAt,
+          },
+        });
 
       return {
         actionId,
@@ -344,22 +457,40 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
         resourceId: ev.id,
         resourceUrl: ev.htmlLink ?? null,
         etag: ev.etag ?? null,
-        data: { event: ev },
+        data: { event: ev, calendarId: params.calendarId ?? "primary" },
         durationMs: Date.now() - startedAt,
       };
     }
 
     if (actionId === "calendar.update_event") {
       const eventId = String(params.eventId);
+      const eventsUrl = buildGoogleCalendarEventsUrl(params.calendarId);
       const patchBody: Record<string, unknown> = {};
-      if (typeof params.title === "string") patchBody.summary = params.title;
+      if (typeof params.title === "string") patchBody.summary = params.title.trim();
       if (typeof params.description === "string") patchBody.description = params.description;
       if (typeof params.location === "string") patchBody.location = params.location;
-      if (typeof params.startAtUtc === "string") {
-        patchBody.start = { dateTime: params.startAtUtc, timeZone: "Asia/Jakarta" };
+
+      if (params.allDay === true && typeof params.startDate === "string" && typeof params.endDate === "string") {
+        if (params.endDate <= params.startDate) {
+          throw new Error("Tanggal selesai harus setelah tanggal mulai.");
+        }
+        patchBody.start = { date: params.startDate, dateTime: null };
+        patchBody.end = { date: params.endDate, dateTime: null };
+      } else {
+        if (typeof params.startAtUtc === "string" && typeof params.endAtUtc === "string") {
+          const s = new Date(params.startAtUtc);
+          const e = new Date(params.endAtUtc);
+          if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e.getTime() <= s.getTime()) {
+            throw new Error("Waktu selesai harus lebih besar dari waktu mulai.");
+          }
+          patchBody.start = { dateTime: s.toISOString(), timeZone: "Asia/Jakarta", date: null };
+          patchBody.end = { dateTime: e.toISOString(), timeZone: "Asia/Jakarta", date: null };
+        }
       }
-      if (typeof params.endAtUtc === "string") {
-        patchBody.end = { dateTime: params.endAtUtc, timeZone: "Asia/Jakarta" };
+
+      const reminders = buildRemindersPayload(params.reminderMinutes);
+      if (reminders) {
+        patchBody.reminders = reminders;
       }
 
       const headers: Record<string, string> = {
@@ -370,7 +501,7 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
         headers["If-Match"] = params.etag;
       }
 
-      const res = await fetch(`${CALENDAR_API_BASE}/${encodeURIComponent(eventId)}`, {
+      const res = await fetch(`${eventsUrl}/${encodeURIComponent(eventId)}`, {
         method: "PATCH",
         headers,
         body: JSON.stringify(patchBody),
@@ -378,9 +509,27 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
       });
 
       if (!res.ok) {
-        throw new Error(`Google Calendar update HTTP ${res.status}`);
+        const errMsg = await parseGoogleApiError(res, "Gagal memperbarui agenda Google Calendar");
+        throw new Error(errMsg);
       }
       const ev = (await res.json()) as GoogleCalendarEventResource;
+      const startRaw = ev.start?.dateTime ?? ev.start?.date;
+      await db
+        .update(externalEvents)
+        .set({
+          title: (ev.summary ?? eventId).slice(0, 160),
+          summary: ev.location ? `Location: ${ev.location.slice(0, 120)}` : "Agenda JAWIR",
+          url: ev.htmlLink ?? null,
+          ...(startRaw ? { occurredAt: new Date(startRaw) } : {}),
+        })
+        .where(
+          and(
+            eq(externalEvents.ownerId, ctx.ownerId),
+            eq(externalEvents.provider, "google_calendar"),
+            eq(externalEvents.externalId, `cal:${ev.id}`)
+          )
+        );
+
       return {
         actionId,
         provider: this.provider,
@@ -390,13 +539,14 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
         resourceId: ev.id,
         resourceUrl: ev.htmlLink ?? null,
         etag: ev.etag ?? null,
-        data: { event: ev },
+        data: { event: ev, calendarId: params.calendarId ?? "primary" },
         durationMs: Date.now() - startedAt,
       };
     }
 
     if (actionId === "calendar.delete_event") {
       const eventId = String(params.eventId);
+      const eventsUrl = buildGoogleCalendarEventsUrl(params.calendarId);
       const headers: Record<string, string> = {
         Authorization: `Bearer ${accessToken}`,
       };
@@ -404,14 +554,15 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
         headers["If-Match"] = params.etag;
       }
 
-      const res = await fetch(`${CALENDAR_API_BASE}/${encodeURIComponent(eventId)}`, {
+      const res = await fetch(`${eventsUrl}/${encodeURIComponent(eventId)}`, {
         method: "DELETE",
         headers,
         signal: ctx.signal ?? AbortSignal.timeout(10000),
       });
 
       if (!res.ok && res.status !== 404 && res.status !== 410) {
-        throw new Error(`Google Calendar delete HTTP ${res.status}`);
+        const errMsg = await parseGoogleApiError(res, "Gagal menghapus agenda Google Calendar");
+        throw new Error(errMsg);
       }
 
       await db
@@ -450,8 +601,11 @@ export class GoogleCalendarActionAdapter implements ActionAdapter {
       ctx.ownerId,
       "google_calendar"
     );
+    const eventsUrl = buildGoogleCalendarEventsUrl(
+      (result.data as { calendarId?: string } | undefined)?.calendarId
+    );
     const res = await fetch(
-      `${CALENDAR_API_BASE}/${encodeURIComponent(result.resourceId)}`,
+      `${eventsUrl}/${encodeURIComponent(result.resourceId)}`,
       {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: "no-store",

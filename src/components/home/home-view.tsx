@@ -824,20 +824,28 @@ export function HomeView({
           </Link>
 
           {/* Card 3: Agenda */}
-          <Link
-            href="/activity"
-            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
-          >
+          <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle">
             <div className="flex w-full items-center justify-between">
-              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
+              <Link
+                href="/agenda"
+                aria-label="Buka halaman Agenda"
+                className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary"
+              >
                 <Calendar className="size-4" aria-hidden="true" />
-              </span>
-              <ArrowUpRight
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
+              </Link>
+              <Link
+                href="/agenda?new=1"
+                aria-label="Tambah agenda baru"
+                title="Tambah agenda"
+                className="flex size-7 items-center justify-center rounded-full border border-border bg-surface-subtle text-primary transition-colors hover:bg-secondary"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+              </Link>
             </div>
-            <div className="flex w-full items-end justify-between gap-2">
+            <Link
+              href="/agenda"
+              className="flex w-full items-end justify-between gap-2"
+            >
               <div className="flex min-w-0 flex-col">
                 <span className="text-sm font-medium text-foreground">
                   Agenda
@@ -851,8 +859,8 @@ export function HomeView({
               <span className="shrink-0 font-mono text-sm font-semibold text-foreground tabular-nums">
                 {recentCalendarEvents.length}
               </span>
-            </div>
-          </Link>
+            </Link>
+          </div>
 
           {/* Card 4: Ingatan */}
           <Link
