@@ -149,7 +149,7 @@ export async function collectPendingNotificationsFromSources(
     let relatedUrl = "/";
     if (ins.source === "tasks") {
       category = "task_deadline";
-      relatedUrl = "/projects";
+      relatedUrl = isSafeSameOriginUrl(ins.relatedUrl || "/tasks");
     } else if (ins.source === "google_calendar") {
       category = ins.ruleId.includes("conflict")
         ? "schedule_conflict"
@@ -348,6 +348,18 @@ export async function processNotificationQueue(ownerId: string): Promise<{
             ? "suppressed"
             : "sent"; // Delivered to in-app inbox only
 
+      console.info(
+        "[notification.push]",
+        JSON.stringify({
+          notificationId: notif.id,
+          category,
+          priority,
+          eligible: false,
+          suppressionReason: policy.reason,
+          deliveryStatus: nextStatus,
+        })
+      );
+
       await db
         .update(notifications)
         .set({ deliveryStatus: nextStatus, updatedAt: now })
@@ -360,6 +372,18 @@ export async function processNotificationQueue(ownerId: string): Promise<{
     }
 
     if (activeSubs.length === 0) {
+      console.info(
+        "[notification.push]",
+        JSON.stringify({
+          notificationId: notif.id,
+          category,
+          priority,
+          eligible: true,
+          pushSubscriptionCount: 0,
+          pushAttemptCount: 0,
+          providerStatus: "no_active_subscription",
+        })
+      );
       await db
         .update(notifications)
         .set({ deliveryStatus: "sent", updatedAt: now })
@@ -368,6 +392,7 @@ export async function processNotificationQueue(ownerId: string): Promise<{
     }
 
     let anyAccepted = false;
+    let attemptCount = 0;
     for (const sub of activeSubs) {
       const idempotencyKey = `push:${notif.id}:${sub.id}`;
       const [deliveryRow] = await db
@@ -385,6 +410,7 @@ export async function processNotificationQueue(ownerId: string): Promise<{
         .returning();
 
       if (!deliveryRow) continue;
+      attemptCount++;
 
       const sendRes = await sendWebPushPayload({
         subscription: sub,
@@ -392,9 +418,24 @@ export async function processNotificationQueue(ownerId: string): Promise<{
           title: notif.title,
           body: notif.message,
           url: notif.relatedUrl,
-          tag: notif.groupKey ?? `jarvis-${notif.category}`,
+          tag: `jawir-${notif.category}-${notif.id.slice(0, 8)}`,
         },
       });
+
+      console.info(
+        "[notification.push]",
+        JSON.stringify({
+          notificationId: notif.id,
+          category,
+          priority,
+          pushSubscriptionCount: activeSubs.length,
+          pushAttemptCount: attemptCount,
+          providerStatus: sendRes.ok
+            ? `accepted_${sendRes.statusCode}`
+            : sendRes.errorCode,
+          pushErrorReason: sendRes.ok ? null : sendRes.sanitizedError,
+        })
+      );
 
       if (sendRes.ok) {
         anyAccepted = true;
@@ -445,7 +486,7 @@ export async function processNotificationQueue(ownerId: string): Promise<{
 
     await db
       .update(notifications)
-      .set({ deliveryStatus: "sent", updatedAt: now })
+      .set({ deliveryStatus: anyAccepted ? "sent" : "failed", updatedAt: now })
       .where(eq(notifications.id, notif.id));
   }
 

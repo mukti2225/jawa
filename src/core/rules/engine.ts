@@ -12,6 +12,7 @@ import {
 import { runObserver } from "@/core/observer";
 import type { ObservedSnapshot } from "@/core/observer/types";
 import {
+  evaluateTaskReminderCandidates,
   RULE_REGISTRY,
   type EvaluatedInsightCandidate,
   type RuleConfig,
@@ -110,10 +111,14 @@ export async function runIntelligenceCycle(input: {
       });
     }
 
-    const { evaluatedRuleIds, candidates } = evaluateRulesPure(
+    const { evaluatedRuleIds, candidates: ruleCandidates } = evaluateRulesPure(
       observerResult.snapshot,
       configMap
     );
+    const reminderCandidates = evaluateTaskReminderCandidates(
+      observerResult.snapshot
+    );
+    const candidates = [...ruleCandidates, ...reminderCandidates];
 
     const existingInsights = await db
       .select()

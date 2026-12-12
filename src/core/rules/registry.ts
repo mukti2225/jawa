@@ -57,6 +57,42 @@ function getLocalDateKey(date: Date, timeZone: string): string {
   }
 }
 
+export function evaluateTaskReminderCandidates(
+  snapshot: ObservedSnapshot
+): EvaluatedInsightCandidate[] {
+  const nowMs = snapshot.now.getTime();
+  const results: EvaluatedInsightCandidate[] = [];
+  for (const task of snapshot.tasks) {
+    if (task.completed || task.status === "cancelled" || !task.reminderAt) {
+      continue;
+    }
+    if (task.reminderAt.getTime() <= nowMs) {
+      console.info(
+        "[reminder.rule]",
+        JSON.stringify({
+          taskId: task.id,
+          reminderAt: task.reminderAt.toISOString(),
+          currentTime: snapshot.now.toISOString(),
+          eligible: true,
+        })
+      );
+      results.push({
+        ruleId: "task.reminder_due",
+        source: "tasks",
+        title: `Pengingat tugas: ${task.title}`,
+        description: "Waktu pengingat tugas telah tiba.",
+        priority: "high",
+        relatedResourceType: "task",
+        relatedResourceId: task.id,
+        relatedUrl: "/tasks",
+        dedupKey: `rule:task.reminder_due:${task.id}:${task.reminderAt.toISOString()}`,
+        expiresAt: task.dueAt ?? new Date(nowMs + 24 * 3600 * 1000),
+      });
+    }
+  }
+  return results;
+}
+
 export const RULE_REGISTRY: readonly RuleDefinition[] = [
   // =========================================================================
   // 1. TASK RULES
@@ -77,24 +113,7 @@ export const RULE_REGISTRY: readonly RuleDefinition[] = [
       const results: EvaluatedInsightCandidate[] = [];
 
       for (const task of snapshot.tasks) {
-        if (task.completed || task.status === "cancelled") continue;
-
-        if (task.reminderAt && task.reminderAt.getTime() <= nowMs) {
-          results.push({
-            ruleId: "task.deadline_24h",
-            source: "tasks",
-            title: `Pengingat tugas: ${task.title}`,
-            description: "Waktu pengingat tugas telah tiba.",
-            priority: task.isPriority ? "high" : "medium",
-            relatedResourceType: "task",
-            relatedResourceId: task.id,
-            relatedUrl: "/tasks",
-            dedupKey: `rule:task.reminder_due:${task.id}:${task.reminderAt.toISOString()}`,
-            expiresAt: task.dueAt ?? new Date(nowMs + 24 * 3600 * 1000),
-          });
-        }
-
-        if (!task.dueAt) continue;
+        if (task.completed || task.status === "cancelled" || !task.dueAt) continue;
         const dueMs = task.dueAt.getTime();
         if (dueMs >= nowMs && dueMs <= maxMs) {
           const hoursLeft = Math.max(1, Math.round((dueMs - nowMs) / 3600000));
