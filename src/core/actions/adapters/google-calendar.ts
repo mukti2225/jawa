@@ -80,13 +80,13 @@ async function parseGoogleApiError(res: Response, fallback: string): Promise<str
 }
 
 /**
- * Generates a deterministic Google Calendar-compliant eventId ([a-v0-9]{26,32})
+ * Generates a deterministic Google Calendar-compliant eventId ([a-v0-9]{5,1024})
  * from idempotencyKey so duplicate creations are prevented at the Google API layer.
+ * Note: Google base32hex strictly allows a-v and 0-9 (letters w-z are rejected with HTTP 400).
  */
 export function buildDeterministicCalendarEventId(idempotencyKey: string): string {
-  const hex = createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 26);
-  // Google Calendar IDs use base32hex (0-9, a-v); hex (0-9, a-f) is a valid subset
-  return `jawir${hex}`;
+  const hex = createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 30);
+  return `ev${hex}`;
 }
 
 export class GoogleCalendarActionAdapter implements ActionAdapter {

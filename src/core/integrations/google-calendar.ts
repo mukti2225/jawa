@@ -246,7 +246,10 @@ export async function listGoogleCalendarEventsForRange(
           reminderMinutes,
           calendarId,
           canManage: Boolean(
-            ev.creator?.self || ev.organizer?.self || ev.id.startsWith("jawir")
+            ev.creator?.self ||
+              ev.organizer?.self ||
+              ev.id.startsWith("ev") ||
+              ev.id.startsWith("jawir")
           ),
         };
       });
