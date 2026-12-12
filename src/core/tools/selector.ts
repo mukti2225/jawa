@@ -14,7 +14,9 @@ export type ChatToolKey =
   | "proposeDeleteCalendarEvent"
   | "proposeCreateReminder"
   | "calculateMath"
-  | "calculateDateTime";
+  | "calculateDateTime"
+  | "getDailyPlan"
+  | "getProductivityAnalytics";
 
 export interface ToolSelectionDecision {
   needsTools: boolean;
@@ -121,6 +123,22 @@ export function selectToolsForPrompt(input: {
     agentTools.add("propose_update_task_status");
     agentTools.add("propose_create_memory");
     agentTools.add("propose_create_reminder");
+  }
+
+  if (/\b(produktivitas|produktif|evaluasi|bandingkan|perbandingan|sering tertunda|tertunda|paling banyak|completion|progres minggu|minggu lalu|minggu depan|statistik)\b/i.test(lower)) {
+    chatTools.add("getProductivityAnalytics");
+    agentTools.add("read_tasks");
+    agentTools.add("analyze_task_metrics");
+  }
+
+  if (/\b(rencana|plan|planner|dahulukan|prioritas|padat|beban|sesuaikan rencana|atur pekerjaan|waktu kosong|besok)\b/i.test(lower)) {
+    chatTools.add("getDailyPlan");
+    chatTools.add("listTasks");
+    chatTools.add("listCalendarEvents");
+    chatTools.add("checkCalendarConflicts");
+    agentTools.add("read_tasks");
+    agentTools.add("read_calendar");
+    agentTools.add("find_free_calendar_windows");
   }
 
   if (/\b(agenda|meeting|rapat|kalender|calendar|jadwal|acara)\b/i.test(lower) && /\b(buat|buatkan|jadwalkan|tambah|tambahkan|pindahkan|ubah|ganti|geser|hapus|batalkan)\b/i.test(lower)) {

@@ -37,7 +37,10 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   createBatchTasksAction,
+  createMemoryAction,
+  createProjectAction,
   createTaskAction,
+  scheduleTaskToCalendarAction,
   toggleTaskAction,
 } from "@/lib/workspace/actions";
 import {
@@ -184,6 +187,8 @@ interface HomeViewProps {
   todayTasks: HomeTodayTaskItem[];
   todayProgress: DailyProgressMetrics;
   carryoverTasksCount: number;
+  projects: Array<{ id: string; name: string; status: string }>;
+  googleCalendarConnected: boolean;
   attentionItems: HomeAttentionTask[];
   priorityTasks: HomePriorityTask[];
   recentActivities: ActivityItemData[];
@@ -210,6 +215,8 @@ export function HomeView({
   todayTasks,
   todayProgress,
   carryoverTasksCount,
+  projects,
+  googleCalendarConnected,
   attentionItems,
   priorityTasks,
   recentGitHubEvents,
@@ -246,6 +253,28 @@ export function HomeView({
     items: ParsedSmartTaskItem[];
     reason: "multiple_tasks" | "ambiguous_time" | null;
   } | null>(null);
+
+  // Unified Quick Action Sheets
+  const [quickTaskOpen, setQuickTaskOpen] = React.useState(false);
+  const [qtTitle, setQtTitle] = React.useState("");
+  const [qtProjectId, setQtProjectId] = React.useState("");
+  const [qtDate, setQtDate] = React.useState(() => getJakartaDateKey());
+  const [qtPriority, setQtPriority] = React.useState(false);
+  const [qtDueAt, setQtDueAt] = React.useState("");
+  const [qtReminderAt, setQtReminderAt] = React.useState("");
+  const [qtAddCal, setQtAddCal] = React.useState(false);
+  const [qtCalStart, setQtCalStart] = React.useState("09:00");
+  const [qtCalEnd, setQtCalEnd] = React.useState("10:00");
+  const [qtNotice, setQtNotice] = React.useState<string | null>(null);
+
+  const [quickProjOpen, setQuickProjOpen] = React.useState(false);
+  const [qpName, setQpName] = React.useState("");
+  const [qpSummary, setQpSummary] = React.useState("");
+
+  const [quickMemOpen, setQuickMemOpen] = React.useState(false);
+  const [qmTitle, setQmTitle] = React.useState("");
+  const [qmContent, setQmContent] = React.useState("");
+  const [qmProjectId, setQmProjectId] = React.useState("");
 
   const localProgress = React.useMemo(
     () =>
@@ -509,9 +538,12 @@ export function HomeView({
           </div>
 
           <div className="col-span-4 flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface-subtle p-3 sm:col-span-3">
-            <div className="flex size-12 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
-              J
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/Icon%20Jawir%20app.png"
+              alt="JAWIR"
+              className="size-12 rounded-xl object-contain"
+            />
             <span
               role="status"
               className={cn(
@@ -721,11 +753,18 @@ export function HomeView({
                         {task.title}
                       </span>
                     </button>
-                    {task.dueLabel && (
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                        {task.dueLabel}
-                      </span>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {task.projectName && (
+                        <span className="max-w-24 truncate rounded-full bg-surface-subtle px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          {task.projectName}
+                        </span>
+                      )}
+                      {task.dueLabel && (
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {task.dueLabel}
+                        </span>
+                      )}
+                    </div>
                   </li>
                 ))}
             </ul>
@@ -742,6 +781,47 @@ export function HomeView({
               <span className="font-medium text-primary">Kelola</span>
             </Link>
           )}
+        </div>
+
+        {/* Unified Quick Action Pills */}
+        <div
+          aria-label="Aksi cepat"
+          className="grid grid-cols-4 gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setQtNotice(null);
+              setQuickTaskOpen(true);
+            }}
+            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
+          >
+            <Plus className="size-3.5 text-primary" aria-hidden="true" />
+            <span>Tugas</span>
+          </button>
+          <Link
+            href="/agenda?new=1"
+            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
+          >
+            <Plus className="size-3.5 text-primary" aria-hidden="true" />
+            <span>Agenda</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setQuickProjOpen(true)}
+            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
+          >
+            <Plus className="size-3.5 text-primary" aria-hidden="true" />
+            <span>Proyek</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setQuickMemOpen(true)}
+            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
+          >
+            <Plus className="size-3.5 text-primary" aria-hidden="true" />
+            <span>Ingatan</span>
+          </button>
         </div>
       </section>
 
@@ -950,6 +1030,24 @@ export function HomeView({
           </SheetHeader>
 
           <div className="mt-4 space-y-5">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-surface-subtle p-3.5">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  Rencana Kerja Hari Ini
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Susun prioritas, slot waktu, dan deteksi konflik jadwal.
+                </p>
+              </div>
+              <Link
+                href="/planner"
+                onClick={() => setSummaryOpen(false)}
+                className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Buka Rencana
+              </Link>
+            </div>
+
             <div className="rounded-xl border border-border bg-surface-subtle p-4">
               <MarkdownContent
                 content={fullSummaryContent}
@@ -1201,6 +1299,292 @@ export function HomeView({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Bottom Sheet: Tambah Tugas Lengkap (+ Proyek & Google Calendar) */}
+      <Sheet open={quickTaskOpen} onOpenChange={setQuickTaskOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[90dvh] overflow-y-auto rounded-t-2xl px-4 pb-8 pt-6 sm:mx-auto sm:max-w-lg"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Tambah Tugas</SheetTitle>
+            <SheetDescription>
+              Hubungkan dengan proyek atau jadwalkan ke Google Calendar.
+            </SheetDescription>
+          </SheetHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!qtTitle.trim() || quickSaving) return;
+              setQuickSaving(true);
+              setQtNotice(null);
+              const res = await createTaskAction({
+                title: qtTitle.trim(),
+                projectId: qtProjectId || null,
+                scheduledDate: qtDate,
+                isPriority: qtPriority,
+                dueAt: qtDueAt ? new Date(`${qtDueAt}:00+07:00`).toISOString() : null,
+                reminderAt: qtReminderAt
+                  ? new Date(`${qtReminderAt}:00+07:00`).toISOString()
+                  : null,
+              });
+              if (!res.ok) {
+                setQuickSaving(false);
+                setQtNotice(res.error);
+                return;
+              }
+              if (qtAddCal && googleCalendarConnected) {
+                const calRes = await scheduleTaskToCalendarAction({
+                  taskId: res.data.id,
+                  date: qtDate,
+                  startTime: qtCalStart,
+                  endTime: qtCalEnd,
+                  reminderMinutes: 30,
+                });
+                if (!calRes.ok) {
+                  setQuickSaving(false);
+                  setQtNotice(
+                    `Tugas disimpan, tetapi gagal ke Google Calendar: ${calRes.error}`
+                  );
+                  return;
+                }
+              }
+              setQuickSaving(false);
+              setQtTitle("");
+              setQtDueAt("");
+              setQtReminderAt("");
+              setQtAddCal(false);
+              setQuickTaskOpen(false);
+            }}
+            className="mt-4 space-y-3"
+          >
+            {qtNotice && (
+              <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                {qtNotice}
+              </p>
+            )}
+            <div>
+              <label className="mb-1 block text-xs font-medium">Nama Tugas</label>
+              <Input
+                required
+                value={qtTitle}
+                onChange={(e) => setQtTitle(e.target.value)}
+                placeholder="Contoh: Review desain landing page"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Proyek (Opsional)</label>
+                <select
+                  value={qtProjectId}
+                  onChange={(e) => setQtProjectId(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-2 text-xs"
+                >
+                  <option value="">Tanpa proyek</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Tanggal</label>
+                <Input
+                  type="date"
+                  value={qtDate}
+                  onChange={(e) => setQtDate(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium">Deadline (Opsional)</label>
+                <Input
+                  type="datetime-local"
+                  value={qtDueAt}
+                  onChange={(e) => setQtDueAt(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium">Pengingat (Opsional)</label>
+                <Input
+                  type="datetime-local"
+                  value={qtReminderAt}
+                  onChange={(e) => setQtReminderAt(e.target.value)}
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={qtPriority}
+                onChange={(e) => setQtPriority(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Tandai sebagai prioritas
+            </label>
+            {googleCalendarConnected && (
+              <div className="space-y-2 rounded-lg border border-border bg-surface-subtle p-3">
+                <label className="flex items-center gap-2 text-xs font-medium">
+                  <input
+                    type="checkbox"
+                    checked={qtAddCal}
+                    onChange={(e) => setQtAddCal(e.target.checked)}
+                    className="size-4 accent-primary"
+                  />
+                  Jadwalkan ke Google Calendar
+                </label>
+                {qtAddCal && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Input
+                      type="time"
+                      value={qtCalStart}
+                      onChange={(e) => setQtCalStart(e.target.value)}
+                    />
+                    <Input
+                      type="time"
+                      value={qtCalEnd}
+                      onChange={(e) => setQtCalEnd(e.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setQuickTaskOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={quickSaving} className="bg-primary text-primary-foreground">
+                {quickSaving ? "Menyimpan..." : "Simpan Tugas"}
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Bottom Sheet: Tambah Proyek */}
+      <Sheet open={quickProjOpen} onOpenChange={setQuickProjOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-4 pb-8 pt-6 sm:mx-auto sm:max-w-lg"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Tambah Proyek</SheetTitle>
+            <SheetDescription>Buat ruang kerja proyek baru.</SheetDescription>
+          </SheetHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!qpName.trim() || quickSaving) return;
+              setQuickSaving(true);
+              const res = await createProjectAction({
+                name: qpName.trim(),
+                summary: qpSummary.trim(),
+                status: "Active",
+              });
+              setQuickSaving(false);
+              if (res.ok) {
+                setQpName("");
+                setQpSummary("");
+                setQuickProjOpen(false);
+              }
+            }}
+            className="mt-4 space-y-3"
+          >
+            <Input
+              required
+              value={qpName}
+              onChange={(e) => setQpName(e.target.value)}
+              placeholder="Nama proyek (mis. SEVA, Tugas Akhir)"
+            />
+            <textarea
+              rows={2}
+              value={qpSummary}
+              onChange={(e) => setQpSummary(e.target.value)}
+              placeholder="Deskripsi singkat..."
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setQuickProjOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={quickSaving} className="bg-primary text-primary-foreground">
+                Simpan Proyek
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Bottom Sheet: Simpan Ingatan (+ Opsional Proyek) */}
+      <Sheet open={quickMemOpen} onOpenChange={setQuickMemOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-4 pb-8 pt-6 sm:mx-auto sm:max-w-lg"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Simpan Ingatan</SheetTitle>
+            <SheetDescription>Simpan sebagai ingatan global atau khusus proyek.</SheetDescription>
+          </SheetHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!qmTitle.trim() || !qmContent.trim() || quickSaving) return;
+              setQuickSaving(true);
+              const res = await createMemoryAction({
+                title: qmTitle.trim(),
+                content: qmContent.trim(),
+                projectId: qmProjectId || null,
+                source: "Quick Capture",
+              });
+              setQuickSaving(false);
+              if (res.ok) {
+                setQmTitle("");
+                setQmContent("");
+                setQmProjectId("");
+                setQuickMemOpen(false);
+              }
+            }}
+            className="mt-4 space-y-3"
+          >
+            <Input
+              required
+              value={qmTitle}
+              onChange={(e) => setQmTitle(e.target.value)}
+              placeholder="Judul ingatan..."
+            />
+            <select
+              value={qmProjectId}
+              onChange={(e) => setQmProjectId(e.target.value)}
+              className="h-10 w-full rounded-lg border border-border bg-background px-2.5 text-sm"
+            >
+              <option value="">Ingatan Global (Umum)</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Proyek: {p.name}
+                </option>
+              ))}
+            </select>
+            <textarea
+              rows={3}
+              required
+              value={qmContent}
+              onChange={(e) => setQmContent(e.target.value)}
+              placeholder="Isi catatan, preferensi, atau keputusan..."
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setQuickMemOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={quickSaving} className="bg-primary text-primary-foreground">
+                Simpan Ingatan
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

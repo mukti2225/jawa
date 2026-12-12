@@ -11,6 +11,7 @@ import {
   tasks,
 } from "@/db/schema";
 import { requireOwnerForAction } from "@/lib/auth/owner";
+import { invalidateOwnerContextCache } from "@/core/ai/context-engine";
 import { secureDeleteMemory } from "@/core/knowledge/lifecycle";
 import {
   ACCESS_SCOPES,
@@ -58,7 +59,9 @@ async function recordActivity(
 function revalidateWorkspace() {
   revalidatePath("/");
   revalidatePath("/tasks");
+  revalidatePath("/agenda");
   revalidatePath("/projects");
+  revalidatePath("/projects/[id]", "page");
   revalidatePath("/memory");
   revalidatePath("/activity");
   revalidatePath("/settings");
@@ -104,6 +107,7 @@ export async function createProjectAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: { id: created.id } };
   } catch (error) {
     return {
@@ -144,11 +148,57 @@ export async function updateProjectStatusAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: undefined };
   } catch (error) {
     return {
       ok: false,
       error: toErrorMessage(error, "Unable to update project."),
+    };
+  }
+}
+
+export async function updateProjectAction(input: {
+  projectId: string;
+  name: string;
+  summary?: string;
+  status: string;
+}): Promise<ActionResult> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!isValidUuid(input.projectId)) {
+      return { ok: false, error: "ID proyek tidak valid." };
+    }
+    const name = normalizeRequiredText(input.name, "Nama proyek", 120);
+    const summary = normalizeOptionalText(input.summary, "Deskripsi", 400);
+    if (!PROJECT_STATUSES.includes(input.status as ProjectStatus)) {
+      return { ok: false, error: "Status proyek tidak valid." };
+    }
+
+    const [updated] = await db
+      .update(projects)
+      .set({ name, summary, status: input.status, updatedAt: new Date() })
+      .where(
+        and(eq(projects.id, input.projectId), eq(projects.ownerId, owner.userId))
+      )
+      .returning({ id: projects.id, name: projects.name });
+
+    if (!updated) {
+      return { ok: false, error: "Proyek tidak ditemukan." };
+    }
+
+    await recordActivity(owner.userId, {
+      title: `Updated project "${updated.name}"`,
+      detail: `Status: ${input.status}.`,
+    });
+
+    revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toErrorMessage(error, "Gagal memperbarui proyek."),
     };
   }
 }
@@ -179,6 +229,7 @@ export async function deleteProjectAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: undefined };
   } catch (error) {
     return {
@@ -260,6 +311,7 @@ export async function createTaskAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: { id: created.id } };
   } catch (error) {
     return {
@@ -456,6 +508,7 @@ export async function updateTaskAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: undefined };
   } catch (error) {
     return {
@@ -521,6 +574,75 @@ export async function resolveUnfinishedTasksAction(input: {
   }
 }
 
+export async function scheduleTaskToCalendarAction(input: {
+  taskId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  reminderMinutes: number | null;
+  calendarId?: string;
+}): Promise<ActionResult<{ eventId: string; htmlLink: string | null }>> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!isValidUuid(input.taskId)) {
+      return { ok: false, error: "ID tugas tidak valid." };
+    }
+
+    const [task] = await db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.id, input.taskId), eq(tasks.ownerId, owner.userId)))
+      .limit(1);
+
+    if (!task) {
+      return { ok: false, error: "Tugas tidak ditemukan." };
+    }
+
+    const { createManualAgendaAction } = await import(
+      "@/lib/workspace/calendar-actions"
+    );
+
+    const calRes = await createManualAgendaAction({
+      title: task.title,
+      date: input.date,
+      startTime: input.startTime,
+      endTime: input.endTime,
+      allDay: false,
+      description: task.description ?? "",
+      reminderMinutes: input.reminderMinutes,
+      calendarId: input.calendarId || "primary",
+      clientRequestId: `task-cal:${task.id}:${input.date}:${input.startTime}`,
+    });
+
+    if (!calRes.ok) {
+      return { ok: false, error: calRes.error };
+    }
+
+    await db
+      .update(tasks)
+      .set({
+        googleCalendarEventId: calRes.data.eventId,
+        googleCalendarHtmlLink: calRes.data.htmlLink,
+        scheduledDate: input.date,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(tasks.id, task.id), eq(tasks.ownerId, owner.userId)));
+
+    await recordActivity(owner.userId, {
+      title: `Scheduled task "${task.title}" to Google Calendar`,
+      detail: `Event ID: ${calRes.data.eventId}`,
+    });
+
+    revalidateWorkspace();
+    return { ok: true, data: calRes.data };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toErrorMessage(error, "Gagal menjadwalkan tugas ke Google Calendar."),
+    };
+  }
+}
+
 export async function deleteTaskAction(input: {
   taskId: string;
 }): Promise<ActionResult> {
@@ -544,6 +666,7 @@ export async function deleteTaskAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: undefined };
   } catch (error) {
     return {
@@ -633,6 +756,7 @@ export async function createMemoryAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: { id: created.id } };
   } catch (error) {
     return {
@@ -690,6 +814,7 @@ export async function toggleMemorySensitivityAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: { isSensitive: nextSensitive } };
   } catch (error) {
     return {
@@ -714,6 +839,7 @@ export async function deleteMemoryAction(input: {
     }
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: undefined };
   } catch (error) {
     return {
@@ -849,6 +975,7 @@ export async function updateProfileSettingsAction(input: {
     });
 
     revalidateWorkspace();
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true, data: undefined };
   } catch (error) {
     return {

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwnerForAction } from "@/lib/auth/owner";
+import { invalidateOwnerContextCache } from "@/core/ai/context-engine";
 import {
   syncDeterministicKnowledgeGraph,
   suggestKnowledgeFromMemoryWithGemini,
@@ -94,6 +95,7 @@ export async function correctMemoryAction(input: {
     }
     revalidatePath("/memory");
     revalidatePath("/activity");
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true as const, data: res };
   } catch (error) {
     return {
@@ -128,6 +130,7 @@ export async function updateMemoryVerificationAction(input: {
       return { ok: false as const, error: res.error ?? "Gagal memperbarui status." };
     }
     revalidatePath("/memory");
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true as const };
   } catch (error) {
     return {
@@ -171,6 +174,7 @@ export async function deleteKnowledgeEntityAction(input: { entityId: string }) {
     }
     await secureDeleteEntity(owner.userId, input.entityId);
     revalidatePath("/memory");
+    invalidateOwnerContextCache(owner.userId);
     return { ok: true as const };
   } catch (error) {
     return {

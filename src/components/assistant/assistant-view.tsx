@@ -202,6 +202,8 @@ interface AssistantViewProps {
   voiceSettings: VoiceSettingsConfig;
   visualHistory: VisualAnalysisHistoryItem[];
   existingDocuments: ExistingDocumentOption[];
+  projects?: Array<{ id: string; name: string; status: string }>;
+  initialProjectId?: string | null;
 }
 
 const AGENT_ICONS = {
@@ -224,6 +226,8 @@ export function AssistantView({
   voiceSettings,
   visualHistory,
   existingDocuments,
+  projects = [],
+  initialProjectId = null,
 }: AssistantViewProps) {
   const router = useRouter();
   const [mode, setMode] = React.useState<"chat" | "agent" | "team" | "voice" | "visual">("chat");
@@ -1190,7 +1194,7 @@ export function AssistantView({
                     {msg.sourceCitations && msg.sourceCitations.length > 0 && (
                       <details className="text-xs text-muted-foreground">
                         <summary className="cursor-pointer py-1 font-medium hover:text-foreground">
-                          Sumber ({msg.sourceCitations.length})
+                          Konteks &amp; Sumber ({msg.sourceCitations.length})
                         </summary>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {msg.sourceCitations.map((c, idx) =>
@@ -1204,6 +1208,14 @@ export function AssistantView({
                               >
                                 {c.label}
                               </a>
+                            ) : c.locator && c.locator.startsWith("/") ? (
+                              <Link
+                                key={idx}
+                                href={c.locator}
+                                className="inline-flex min-h-8 items-center rounded-md border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-primary underline underline-offset-2 hover:opacity-80"
+                              >
+                                {c.label}
+                              </Link>
                             ) : (
                               <span
                                 key={idx}
@@ -1415,6 +1427,8 @@ export function AssistantView({
       <div className="shrink-0 bg-background pt-2 pb-2 sm:pb-4">
         <UnifiedComposer
           conversationId={conversationId}
+          projects={projects}
+          initialProjectId={initialProjectId}
           voiceSettings={voiceSettings}
           existingDocuments={existingDocuments}
           latestAssistantContent={
@@ -1424,7 +1438,6 @@ export function AssistantView({
             setComposerSending(busy);
             setComposerStatusLabel(label);
           }}
-          onOpenMode={(targetMode) => setMode(targetMode)}
           onSuccessFeedback={(msg) =>
             setFeedback(msg ? { type: "ok", message: msg } : null)
           }

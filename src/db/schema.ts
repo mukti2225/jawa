@@ -141,6 +141,8 @@ export const tasks = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     reminderAt: timestamp("reminder_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    googleCalendarEventId: text("google_calendar_event_id"),
+    googleCalendarHtmlLink: text("google_calendar_html_link"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

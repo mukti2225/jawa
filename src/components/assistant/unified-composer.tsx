@@ -57,22 +57,24 @@ interface NewDocumentAttachment {
 
 interface UnifiedComposerProps {
   conversationId?: string;
+  projects?: Array<{ id: string; name: string; status: string }>;
+  initialProjectId?: string | null;
   voiceSettings: VoiceSettingsConfig;
   existingDocuments: ExistingDocumentOption[];
   latestAssistantContent?: string;
   onSendingChange?: (sending: boolean, statusLabel: string | null) => void;
-  onOpenMode?: (mode: "agent" | "team" | "voice" | "visual") => void;
   onSuccessFeedback?: (message: string) => void;
   onErrorFeedback?: (message: string) => void;
 }
 
 export function UnifiedComposer({
   conversationId,
+  projects = [],
+  initialProjectId = null,
   voiceSettings,
   existingDocuments,
   latestAssistantContent,
   onSendingChange,
-  onOpenMode,
   onSuccessFeedback,
   onErrorFeedback,
 }: UnifiedComposerProps) {
@@ -82,6 +84,9 @@ export function UnifiedComposer({
   const [newDocs, setNewDocs] = React.useState<NewDocumentAttachment[]>([]);
   const [selectedDocIds, setSelectedDocIds] = React.useState<string[]>([]);
   const [manualAgentId, setManualAgentId] = React.useState<string>("auto");
+  const [selectedProjectId, setSelectedProjectId] = React.useState<string>(
+    initialProjectId ?? ""
+  );
   const [executionModePreference, setExecutionModePreference] = React.useState<
     "auto" | "quick" | "deep" | "agent"
   >("auto");
@@ -295,6 +300,7 @@ export function UnifiedComposer({
 
     const res = await sendUnifiedMultimodalAction({
       conversationId,
+      projectId: selectedProjectId || null,
       prompt: prompt.trim(),
       hasVoiceTranscript,
       manualAgentId,
@@ -598,6 +604,29 @@ export function UnifiedComposer({
             </div>
 
             <div className="space-y-1.5">
+              <label
+                htmlFor="composer-project-select"
+                className="flex items-center gap-1.5 text-xs font-medium text-foreground"
+              >
+                Konteks Proyek
+              </label>
+              <select
+                id="composer-project-select"
+                aria-label="Konteks Proyek"
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+              >
+                <option value="">Umum (Semua Konteks)</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                 <SlidersHorizontal className="size-3.5 text-muted-foreground" />
                 Mode Eksekusi &amp; Agen
@@ -632,37 +661,6 @@ export function UnifiedComposer({
                 <option value="memory_agent">Agen Ingatan</option>
               </select>
             </div>
-
-            {onOpenMode && (
-              <div className="space-y-1.5 border-t border-border pt-3">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Mode Khusus
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["voice", "Mode Suara"],
-                      ["visual", "Analisis Visual"],
-                      ["agent", "Pekerjaan Agen"],
-                      ["team", "Kolaborasi Tim"],
-                    ] as const
-                  ).map(([mId, mLabel]) => (
-                    <Button
-                      key={mId}
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 text-xs"
-                      onClick={() => {
-                        setShowToolsTray(false);
-                        onOpenMode(mId);
-                      }}
-                    >
-                      {mLabel}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {latestAssistantContent && (
               <Button

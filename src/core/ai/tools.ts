@@ -29,6 +29,12 @@ import type { ChatToolKey } from "@/core/tools/selector";
 import { prepareUniversalActionProposal } from "@/core/actions/engine";
 import { parseIndonesianSchedule } from "@/core/actions/scheduling";
 import { GoogleCalendarActionAdapter } from "@/core/actions/adapters/google-calendar";
+import { generateOwnerDailyPlan } from "@/core/planner/service";
+import { getOwnerProductivityAnalytics } from "@/core/analytics/service";
+import {
+  getJakartaDateKey,
+  shiftJakartaDateKey,
+} from "@/core/tasks/daily-tasks-pure";
 
 function isGoogleWorkspaceAiAllowed(): boolean {
   return process.env.ALLOW_GOOGLE_WORKSPACE_AI?.trim().toLowerCase() === "true";
@@ -382,20 +388,28 @@ export function createJarvisTools(
 
     proposeCreateMemory: tool({
       description:
-        "Propose saving a new note or idea to Memory. Requires explicit owner confirmation.",
+        "Propose saving a new note, preference, decision, or project knowledge to Memory. Requires explicit owner confirmation.",
       inputSchema: z.object({
         title: z.string().min(1).max(160),
         content: z.string().min(1).max(2000),
+        category: z.string().max(40).optional(),
+        projectId: z.string().uuid().optional().nullable(),
         tags: z.array(z.string()).optional().default([]),
       }),
-      execute: async ({ title, content, tags }) => {
+      execute: async ({ title, content, category, projectId, tags }) => {
         collector.pendingAction = {
           id: `act-${Date.now()}`,
           toolName: "proposeCreateMemory",
-          actionLabel: `Save memory: "${title}"`,
-          target: "Neon PostgreSQL · memories",
-          impact: "Creates a new non-sensitive memory entry",
-          payload: { title, content, tags },
+          actionLabel: `Simpan ingatan: "${title}"`,
+          target: projectId ? "Ingatan Proyek · Neon" : "Ingatan Global · Neon",
+          impact: "Menyimpan ingatan non-sensitif setelah persetujuan Anda",
+          payload: {
+            title,
+            content,
+            category: category ?? "general_knowledge",
+            projectId: projectId ?? null,
+            tags,
+          },
           status: "pending",
         };
         return {
@@ -659,6 +673,117 @@ export function createJarvisTools(
           status: "pending",
         };
         return { queuedForConfirmation: true, preview: prep.preview };
+      },
+    }),
+
+    getDailyPlan: tool({
+      description:
+        "Generate a deterministic Smart Daily Plan for today or tomorrow (Asia/Jakarta), including prioritized tasks with reasons, confirmed Google Calendar events, suggested non-overlapping time blocks, free slots, and schedule conflicts.",
+      inputSchema: z.object({
+        day: z.enum(["today", "tomorrow"]).optional().default("today"),
+      }),
+      execute: async ({ day }) => {
+        const todayKey = getJakartaDateKey();
+        const targetDateKey =
+          day === "tomorrow" ? shiftJakartaDateKey(todayKey, 1) : todayKey;
+        const data = await generateOwnerDailyPlan({
+          ownerId,
+          targetDateKey,
+        });
+        return {
+          targetDateKey: data.plan.targetDateKey,
+          dateLabelJakarta: data.plan.dateLabelJakarta,
+          workingWindowLabel: data.plan.workingWindowLabel,
+          isNonWorkingDay: data.plan.isNonWorkingDay,
+          calendarSource: data.calendarSource,
+          summaryText: data.plan.summaryText,
+          topPriorities: data.plan.topPriorities.map((t) => ({
+            taskId: t.taskId,
+            title: t.title,
+            projectName: t.projectName,
+            estimatedMinutes: t.estimatedMinutes,
+            isTemporaryEstimate: t.isTemporaryEstimate,
+            score: t.score,
+            reasons: t.reasons,
+          })),
+          confirmedEvents: data.plan.confirmedEvents.map((e) => ({
+            title: e.title,
+            labelJakarta: e.labelJakarta,
+            allDay: e.allDay,
+          })),
+          suggestedBlocks: data.plan.suggestedBlocks.map((b) => ({
+            taskId: b.taskId,
+            title: b.title,
+            labelJakarta: b.labelJakarta,
+            durationMinutes: b.durationMinutes,
+            isTemporaryEstimate: b.isTemporaryEstimate,
+          })),
+          freeSlots: data.plan.freeSlots.map((s) => ({
+            labelJakarta: s.labelJakarta,
+            durationMinutes: s.durationMinutes,
+          })),
+          unscheduledTasks: data.plan.unscheduledTasks.map((u) => ({
+            title: u.title,
+            estimatedMinutes: u.estimatedMinutes,
+            reason: u.unscheduledReason,
+          })),
+          conflicts: data.plan.conflicts,
+          adaptiveRecommendations: data.adaptive.recommendations,
+        };
+      },
+    }),
+
+    getProductivityAnalytics: tool({
+      description:
+        "Read deterministic Personal Productivity Analytics (Asia/Jakarta) for today, this week, or this month, optionally the previous period. Returns facts (counts, completion rate, project distribution, planning accuracy), estimates (scheduled minutes), and evidence-backed insights. Always distinguish facts, estimates, and recommendations in the answer.",
+      inputSchema: z.object({
+        period: z.enum(["today", "weekly", "monthly"]).optional().default("weekly"),
+        previous: z.boolean().optional().default(false),
+      }),
+      execute: async ({ period, previous }) => {
+        const a = await getOwnerProductivityAnalytics({
+          ownerId,
+          period,
+          offset: previous ? -1 : 0,
+        });
+        return {
+          facts: {
+            periodLabel: a.bounds.labelJakarta,
+            totalTasks: a.summary.totalTasks,
+            completedTasks: a.summary.completedTasks,
+            pendingTasks: a.summary.pendingTasks,
+            delayedTasks: a.summary.delayedTasks,
+            overdueTasks: a.summary.overdueTasks,
+            completionRatePercent: a.summary.completionRate,
+            onTimeRatePercent: a.summary.onTimeRate,
+            activeProjects: a.summary.activeProjectsCount,
+            previousPeriodCompleted: a.summary.previousCompletedTasks,
+            previousPeriodCompletionRatePercent: a.summary.previousCompletionRate,
+            completionSeries: a.completionSeries.map((p) => ({
+              date: p.dateKey,
+              completed: p.completedCount,
+            })),
+            projectDistribution: a.projectDistribution.map((p) => ({
+              project: p.projectName,
+              total: p.totalTasks,
+              completed: p.completedTasks,
+              remaining: p.remainingTasks,
+              overdue: p.overdueTasksCount,
+              sharePercent: p.sharePercent,
+            })),
+            delayedTaskTitles: a.taskLists.delayed.map((t) => t.title),
+            overdueTaskTitles: a.taskLists.overdue.map((t) => t.title),
+          },
+          estimates: {
+            todayScheduledWorkloadMinutes: a.planningAccuracy.estimatedWorkloadMinutes,
+            todayAvailableWorkMinutes: a.planningAccuracy.availableWorkMinutes,
+            note: "Menit adalah estimasi/waktu terjadwal, bukan waktu kerja aktual (time tracking belum tersedia).",
+          },
+          planningAccuracy: a.planningAccuracy,
+          insights: a.insights,
+          limitations: a.limitationsNotice,
+          calculationBasis: a.calculationBasisNote,
+        };
       },
     }),
   };

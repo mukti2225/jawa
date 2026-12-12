@@ -22,9 +22,13 @@ async function MemoryContent() {
 
   const projectNames = new Map(projectRows.map((p) => [p.id, p.name]));
 
+  const visibleMemories = memoryRows.filter(
+    (row) => !row.tags.includes("__system_planner_preferences")
+  );
+
   return (
     <MemoryView
-      memories={memoryRows.map((row) => ({
+      memories={visibleMemories.map((row) => ({
         id: row.id,
         title: row.title,
         content: row.content,
@@ -45,6 +49,8 @@ async function MemoryContent() {
           row.updatedAt,
           owner.profile.timezone
         ),
+        projectId: row.projectId,
+        validUntilIso: row.validUntil ? row.validUntil.toISOString() : null,
         projectName:
           (row.projectId && projectNames.get(row.projectId)) || null,
       }))}

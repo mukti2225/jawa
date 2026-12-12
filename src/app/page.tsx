@@ -21,6 +21,8 @@ async function HomeContent() {
       greeting={data.greeting}
       briefing={data.briefing}
       recentMemoriesCount={data.recentMemoriesCount}
+      projects={data.projects}
+      googleCalendarConnected={data.googleCalendarConnected}
       todayProgress={data.todayProgress}
       carryoverTasksCount={data.carryoverTasksCount}
       todayTasks={data.todayTasks.map((t) => ({

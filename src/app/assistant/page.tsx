@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { memories } from "@/db/schema";
+import { memories, projects } from "@/db/schema";
 import {
   getConversationMessages,
   getOrCreateActiveConversation,
@@ -23,14 +23,14 @@ import { formatJakartaTimestamp } from "@/lib/workspace/queries";
 async function AssistantContent({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string }>;
+  searchParams: Promise<{ c?: string; projectId?: string }>;
 }) {
   const resolved = await searchParams;
   const owner = await requireOwnerForPage();
   const config = getAIConfig(owner.profile.aiDailyLimit);
   const provider = getActiveAIProvider(config.model);
 
-  const [conversation, quota, sensitiveRow, agentData, collabBundles, visualRows, docRows] = await Promise.all([
+  const [conversation, quota, sensitiveRow, agentData, collabBundles, visualRows, docRows, projectRows] = await Promise.all([
     getOrCreateActiveConversation(owner.userId, resolved?.c),
     getDailyAiUsage(owner.userId, owner.profile.timezone, config.dailyLimit),
     db
@@ -43,6 +43,11 @@ async function AssistantContent({
     getCollaborationWorkspaceData(owner.userId),
     getRecentVisualAnalyses(owner.userId, 8),
     getRecentMultimodalDocuments(owner.userId, 12),
+    db
+      .select({ id: projects.id, name: projects.name, status: projects.status })
+      .from(projects)
+      .where(eq(projects.ownerId, owner.userId))
+      .orderBy(desc(projects.updatedAt)),
   ]);
 
   const messageRows = await getConversationMessages(
@@ -54,6 +59,8 @@ async function AssistantContent({
   return (
     <AssistantView
       conversationId={conversation.id}
+      projects={projectRows}
+      initialProjectId={resolved?.projectId ?? null}
       messages={messageRows.map((m) => ({
         id: m.id,
         role: m.role,

@@ -355,8 +355,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
                 key={project.id}
                 type="button"
                 onClick={() => {
-                  setDetailTab("tasks");
-                  router.push(`/projects?projectId=${project.id}`);
+                  router.push(`/projects/${project.id}`);
                 }}
                 className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/60"
               >

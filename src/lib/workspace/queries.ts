@@ -73,6 +73,8 @@ export interface HomeDashboardData {
   todayTasks: (TaskRow & { projectName: string | null })[];
   todayProgress: DailyProgressMetrics;
   carryoverTasksCount: number;
+  projects: Array<{ id: string; name: string; status: string }>;
+  googleCalendarConnected: boolean;
   recentMemoriesCount: number;
   recentActivities: ActivityLogRow[];
   recentGitHubEvents: ExternalEventRow[];
@@ -430,6 +432,8 @@ export async function getHomeDashboardData(
     todayDateKey
   ).length;
 
+  const calendarInteg = allIntegrations.find((i) => i.provider === "google_calendar");
+
   return {
     profile,
     dateLabel: formatJakartaDate(now, profile.timezone),
@@ -440,6 +444,12 @@ export async function getHomeDashboardData(
     todayTasks,
     todayProgress,
     carryoverTasksCount,
+    projects: projectRows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      status: p.status,
+    })),
+    googleCalendarConnected: calendarInteg?.status === "connected",
     recentMemoriesCount: memoryRows.length,
     recentActivities: activityRows,
     recentGitHubEvents: githubEvents,
@@ -457,6 +467,84 @@ export async function getHomeDashboardData(
     ),
     pendingProposals: pendingProposalRows,
     activeGoals: activeGoalRows,
+  };
+}
+
+export async function getProjectWorkspaceData(
+  ownerId: string,
+  projectId: string
+) {
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.ownerId, ownerId)))
+    .limit(1);
+
+  if (!project) return null;
+
+  const [projectTasks, projectMemories, calendarEvents, recentLogs] =
+    await Promise.all([
+      db
+        .select()
+        .from(tasks)
+        .where(and(eq(tasks.projectId, project.id), eq(tasks.ownerId, ownerId)))
+        .orderBy(asc(tasks.completed), desc(tasks.isPriority), asc(tasks.dueAt)),
+      db
+        .select()
+        .from(memories)
+        .where(
+          and(eq(memories.projectId, project.id), eq(memories.ownerId, ownerId))
+        )
+        .orderBy(desc(memories.updatedAt)),
+      db
+        .select()
+        .from(externalEvents)
+        .where(
+          and(
+            eq(externalEvents.ownerId, ownerId),
+            eq(externalEvents.provider, "google_calendar")
+          )
+        )
+        .orderBy(desc(externalEvents.occurredAt))
+        .limit(20),
+      db
+        .select()
+        .from(activityLogs)
+        .where(eq(activityLogs.ownerId, ownerId))
+        .orderBy(desc(activityLogs.createdAt))
+        .limit(30),
+    ]);
+
+  const progress = computeDailyProgress(projectTasks);
+  const nameLower = project.name.toLowerCase();
+  const linkedCalIds = new Set(
+    projectTasks
+      .map((t) => t.googleCalendarEventId)
+      .filter((id): id is string => Boolean(id))
+  );
+
+  const relatedAgenda = calendarEvents.filter(
+    (ev) =>
+      linkedCalIds.has(ev.externalId.replace(/^cal:/, "")) ||
+      ev.title.toLowerCase().includes(nameLower) ||
+      ev.summary.toLowerCase().includes(nameLower)
+  );
+
+  const relatedActivities = recentLogs
+    .filter(
+      (log) =>
+        log.title.toLowerCase().includes(nameLower) ||
+        log.detail.toLowerCase().includes(nameLower)
+    )
+    .slice(0, 12);
+
+  return {
+    project,
+    tasks: projectTasks,
+    progress,
+    memories: projectMemories,
+    relatedAgenda,
+    recentActivities: relatedActivities,
   };
 }
 

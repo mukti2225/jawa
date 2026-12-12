@@ -230,6 +230,29 @@ export interface StructuredBriefingContext {
   dataFreshness: SourceFreshnessItem[];
   sourceReferences: SourceReferenceItem[];
   integrationWarnings: string[];
+  plannerSummary?: {
+    suggestedBlocksCount: number;
+    topPriorityTitles: string[];
+    conflictCount: number;
+    freeRemainingMinutes: number;
+    tomorrowLoadMinutes?: number;
+    carryoverCount?: number;
+  };
+  productivitySummary?: {
+    periodLabel: string;
+    totalTasks: number;
+    completedTasks: number;
+    pendingTasks: number;
+    overdueTasks: number;
+    delayedTasks: number;
+    completionRate: number;
+    previousCompletedTasks: number;
+    plannedTasksCount: number;
+    completedPlannedCount: number;
+    topProjects: { name: string; completed: number; total: number; overdue: number }[];
+    nextWeekDeadlines: string[];
+    insightTitles: string[];
+  };
   contextHash: string;
   aiSafePromptContext: string;
 }

@@ -22,6 +22,9 @@ import {
   type StructuredBriefingContext,
 } from "@/core/intelligence/types";
 import { formatJakartaTimestamp, getDueThreshold } from "@/lib/workspace/queries";
+import { buildDailyPlan } from "@/core/planner/daily-planner-pure";
+import { computeProductivityAnalytics } from "@/core/analytics/productivity-pure";
+import { shiftJakartaDateKey } from "@/core/tasks/daily-tasks-pure";
 
 function getGreetingForHour(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -300,6 +303,120 @@ export async function collectBriefingContext(
     `Non-Sensitive Memories: ${permittedMemories.length > 0 ? permittedMemories.map((m) => m.title).join("; ") : "None"}`,
   ].join("\n");
 
+  const plannerProjectMap = new Map(projectRows.map((p) => [p.id, p]));
+  const plannerTasks = taskRows.map((t) => {
+    const proj = t.projectId ? plannerProjectMap.get(t.projectId) : undefined;
+    return {
+      id: t.id,
+      title: t.title,
+      description: t.description,
+      scheduledDate: t.scheduledDate,
+      completed: t.completed,
+      status: t.status,
+      isPriority: t.isPriority,
+      dueAtIso: t.dueAt ? t.dueAt.toISOString() : null,
+      projectId: t.projectId,
+      projectName: proj?.name ?? null,
+      projectStatus: proj?.status ?? null,
+      googleCalendarEventId: t.googleCalendarEventId,
+    };
+  });
+  const plannerCalEvents = calendarRows.map((ev) => ({
+    id: ev.externalId,
+    title: ev.title,
+    startRaw: ev.occurredAt.toISOString(),
+    endRaw: new Date(ev.occurredAt.getTime() + 60 * 60_000).toISOString(),
+    allDay: false,
+    location: null,
+    htmlLink: ev.url,
+  }));
+  const todayPlan = buildDailyPlan({
+    targetDateKey: localParts.dateKey,
+    tasks: plannerTasks,
+    calendarEvents: plannerCalEvents,
+    now,
+  });
+  const plannerTomorrowKey = shiftJakartaDateKey(localParts.dateKey, 1);
+  const tomorrowPlan =
+    briefingType === "daily_recap"
+      ? buildDailyPlan({
+          targetDateKey: plannerTomorrowKey,
+          tasks: plannerTasks,
+          calendarEvents: plannerCalEvents,
+          now,
+        })
+      : null;
+
+  const plannerSummary = {
+    suggestedBlocksCount: todayPlan.suggestedBlocks.length,
+    topPriorityTitles: todayPlan.topPriorities.map((p) => p.title),
+    conflictCount: todayPlan.conflicts.length,
+    freeRemainingMinutes: todayPlan.freeRemainingMinutes,
+    tomorrowLoadMinutes: tomorrowPlan?.totalEstimatedMinutes,
+    carryoverCount: todayPlan.unscheduledTasks.length,
+  };
+
+  let productivitySummary: StructuredBriefingContext["productivitySummary"];
+  if (briefingType === "daily_recap" || briefingType === "weekly_review") {
+    const analytics = computeProductivityAnalytics({
+      period: briefingType === "daily_recap" ? "today" : "weekly",
+      now,
+      projects: projectRows.map((p) => ({
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        updatedAtIso: p.updatedAt.toISOString(),
+      })),
+      tasks: taskRows.map((t) => ({
+        id: t.id,
+        title: t.title,
+        description: t.description,
+        scheduledDate: t.scheduledDate,
+        completed: t.completed,
+        status: t.status,
+        isPriority: t.isPriority,
+        dueAtIso: t.dueAt ? t.dueAt.toISOString() : null,
+        completedAtIso: t.completedAt ? t.completedAt.toISOString() : null,
+        createdAtIso: t.createdAt.toISOString(),
+        projectId: t.projectId,
+        projectName: t.projectId
+          ? plannerProjectMap.get(t.projectId)?.name ?? null
+          : null,
+      })),
+      calendarEvents: plannerCalEvents,
+    });
+    const nextWeekStart = shiftJakartaDateKey(analytics.bounds.endDateKey, 1);
+    const nextWeekEnd = shiftJakartaDateKey(nextWeekStart, 6);
+    const nextWeekDeadlines = taskRows
+      .filter((t) => {
+        if (t.completed || t.status === "cancelled" || !t.dueAt) return false;
+        const k = getLocalTimeParts(t.dueAt, profile.timezone).dateKey;
+        return k >= nextWeekStart && k <= nextWeekEnd;
+      })
+      .slice(0, 5)
+      .map((t) => t.title);
+    productivitySummary = {
+      periodLabel: analytics.bounds.labelJakarta,
+      totalTasks: analytics.summary.totalTasks,
+      completedTasks: analytics.summary.completedTasks,
+      pendingTasks: analytics.summary.pendingTasks,
+      overdueTasks: analytics.summary.overdueTasks,
+      delayedTasks: analytics.summary.delayedTasks,
+      completionRate: analytics.summary.completionRate,
+      previousCompletedTasks: analytics.summary.previousCompletedTasks,
+      plannedTasksCount: analytics.planningAccuracy.plannedTasksCount,
+      completedPlannedCount: analytics.planningAccuracy.completedPlannedCount,
+      topProjects: analytics.projectDistribution.slice(0, 3).map((p) => ({
+        name: p.projectName,
+        completed: p.completedTasks,
+        total: p.totalTasks,
+        overdue: p.overdueTasksCount,
+      })),
+      nextWeekDeadlines,
+      insightTitles: analytics.insights.slice(0, 3).map((i) => i.title),
+    };
+  }
+
   return {
     ownerId: profile.id,
     ownerName: profile.displayName,
@@ -322,6 +439,8 @@ export async function collectBriefingContext(
     dataFreshness,
     sourceReferences,
     integrationWarnings,
+    plannerSummary,
+    productivitySummary,
     contextHash,
     aiSafePromptContext,
   };

@@ -168,15 +168,31 @@ export async function resolvePendingAction(input: {
       4000
     );
     const tags = parseTags(action.payload.tags);
+    const category =
+      typeof action.payload.category === "string" && action.payload.category.trim()
+        ? action.payload.category.trim().slice(0, 40)
+        : "general_knowledge";
+    const projectId =
+      typeof action.payload.projectId === "string" &&
+      /^[0-9a-f-]{36}$/i.test(action.payload.projectId)
+        ? action.payload.projectId
+        : null;
 
     await db.insert(memories).values({
       ownerId: input.ownerId,
+      projectId,
       title,
       content,
       tags,
+      memoryType: category,
       source: "Jawir Suggestion",
+      provenance: "Disetujui dari percakapan JAWIR",
+      verificationStatus: "confirmed",
       isSensitive: false,
     });
+
+    const { invalidateOwnerContextCache } = await import("@/core/ai/context-engine");
+    invalidateOwnerContextCache(input.ownerId);
 
     summary = `Saved memory "${title}".`;
   } else if (

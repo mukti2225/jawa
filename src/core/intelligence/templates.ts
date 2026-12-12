@@ -32,6 +32,11 @@ export function buildDeterministicBriefing(
       `• Insight terbuka: ${stats.activeInsights} aktif (${stats.criticalOrHighInsights} tinggi/kritis).`,
       `• Tugas prioritas: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "Belum ada yang ditandai."}`,
     ];
+    if (ctx.plannerSummary) {
+      lines.push(
+        `• Rencana hari ini: ${ctx.plannerSummary.suggestedBlocksCount} blok waktu disarankan, sisa waktu luang ${ctx.plannerSummary.freeRemainingMinutes} menit${ctx.plannerSummary.conflictCount > 0 ? `, ${ctx.plannerSummary.conflictCount} potensi konflik jadwal` : ""}.`
+      );
+    }
     if (stats.unreadEmailsLocal > 0) {
       lines.push(`• Sinyal Gmail lokal: ${stats.unreadEmailsLocal} pesan belum dibaca tersinkron.`);
     }
@@ -51,6 +56,11 @@ export function buildDeterministicBriefing(
       `• Agenda hari ini: ${ctx.agendaToday.length > 0 ? ctx.agendaToday.map((a) => a.title).join(", ") : "Kosong."}`,
       `• Insight aktif: ${stats.activeInsights} perlu ditinjau.`,
     ];
+    if (ctx.plannerSummary) {
+      lines.push(
+        `• Sisa waktu kerja: ~${ctx.plannerSummary.freeRemainingMinutes} menit tersedia${ctx.plannerSummary.conflictCount > 0 ? ` (${ctx.plannerSummary.conflictCount} konflik perlu ditinjau)` : ""}.`
+      );
+    }
     if (freshnessLine) lines.push(`• ${freshnessLine}`);
     return { headline, deterministicSummary: lines.join("\n") };
   }
@@ -80,6 +90,23 @@ export function buildDeterministicBriefing(
       `• Prioritas belum selesai: ${ctx.priorityTasks.length > 0 ? ctx.priorityTasks.map((p) => p.title).join(", ") : "Tidak ada."}`,
       `• Agenda besok: ${ctx.agendaTomorrow.length > 0 ? ctx.agendaTomorrow.map((a) => `${a.title} (${a.timeLabel})`).join(", ") : "Tidak ada jadwal kalender tersinkron untuk besok."}`,
     ];
+    if (ctx.plannerSummary) {
+      lines.push(
+        `• Persiapan besok: ${ctx.plannerSummary.carryoverCount ?? 0} tugas perlu ditinjau ulang, estimasi beban besok ${ctx.plannerSummary.tomorrowLoadMinutes ?? 0} menit (tinjau di Rencana Hari Ini sebelum diterapkan).`
+      );
+    }
+    if (ctx.productivitySummary) {
+      const p = ctx.productivitySummary;
+      lines.push(
+        `• Produktivitas hari ini: ${p.completedTasks}/${p.totalTasks} tugas selesai (${p.completionRate}%), ${p.pendingTasks} tersisa, ${p.overdueTasks} melewati tenggat.`,
+        `• Rencana vs penyelesaian: ${p.completedPlannedCount} dari ${p.plannedTasksCount} tugas terjadwal hari ini selesai.`
+      );
+      if (p.topProjects.length > 0) {
+        lines.push(
+          `• Progres proyek terkait: ${p.topProjects.map((tp) => `${tp.name} (${tp.completed}/${tp.total})`).join(", ")}.`
+        );
+      }
+    }
     return { headline, deterministicSummary: lines.join("\n") };
   }
 
@@ -91,5 +118,20 @@ export function buildDeterministicBriefing(
     `• Ringkasan GitHub: ${ctx.githubHighlights.length > 0 ? `${ctx.githubHighlights.length} aktivitas tersinkron terbaru` : "Belum ada aktivitas GitHub tersinkron."}`,
     `• Fokus berikutnya: ${ctx.upcomingDeadlines.length > 0 ? ctx.upcomingDeadlines.slice(0, 4).map((d) => `${d.title} [${d.dueLabel}]`).join(", ") : "Tinjau dan rencanakan prioritas minggu depan."}`,
   ];
+  if (ctx.productivitySummary) {
+    const p = ctx.productivitySummary;
+    lines.push(
+      `• Produktivitas mingguan: ${p.completedTasks}/${p.totalTasks} tugas (${p.completionRate}%), ${p.delayedTasks} tertunda, ${p.overdueTasks} melewati tenggat; minggu lalu ${p.previousCompletedTasks} selesai.`
+    );
+    const attention = p.topProjects.filter((tp) => tp.overdue > 0);
+    if (attention.length > 0) {
+      lines.push(
+        `• Proyek perlu perhatian: ${attention.map((tp) => `${tp.name} (${tp.overdue} lewat tenggat)`).join(", ")}.`
+      );
+    }
+    lines.push(
+      `• Deadline minggu depan: ${p.nextWeekDeadlines.length > 0 ? p.nextWeekDeadlines.join(", ") : "Tidak ada."}`
+    );
+  }
   return { headline, deterministicSummary: lines.join("\n") };
 }

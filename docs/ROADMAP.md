@@ -109,6 +109,12 @@
 ### Phase 11A — Web Search & Research Intelligence *(Completed)*
 - **Deliverables:** `src/core/research/` (`types.ts`, `ssrf.ts`, `pure.ts`, `providers.ts`, `engine.ts`), SSRF-hardened `PublicWebReader`, XXE-safe `RSSProvider`, opt-in `GeminiGroundingProvider` (`GEMINI_SEARCH_GROUNDING_ENABLED="false"` default), `ResearchCacheProvider`, clickable URL citations, `UnifiedComposer` Web mode selector, `run_scheduled_research` job (`defaultEnabled: false`), `tests/phase11a-research.test.ts` (`117/117` tests), and `docs/WEB_SEARCH_ARCHITECTURE.md`, `RESEARCH_*.md`, `SEARCH_PROVIDER_CONFIGURATION.md`, `SCHEDULED_RESEARCH.md`.
 
+### Unified Productivity System *(Completed)*
+- **Deliverables:** Single-source `tasks` schema (`drizzle/0020_daily_tasks.sql`, `drizzle/0021_unified_productivity.sql`), `/tasks` Daily To-Do & progress tracking, `/agenda` direct Google Calendar management (`ev<hex>` base32hex ID fix), `/projects/[id]` tabbed Project Workspace (tasks, project memories, related agenda, activity), Beranda Unified Quick Action (`+ Tugas`, `+ Agenda`, `+ Proyek`, `+ Ingatan`), DB-backed Project Context in JAWIR Chat (`UnifiedComposer` + `orchestrator.ts`), `12s` scheduler time-budget optimization, and `task.reminder_due` Web Push pipeline fix (`140/140` unit tests).
+
+### Intelligent Memory & Project Context *(Completed)*
+- **Deliverables:** 7 standardized memory categories (`knowledge/types.ts`), deterministic `extractLongTermMemoryCandidate` & `detectMemoryConsolidationCandidates` (`memory-intelligence.ts`), immediate `invalidateOwnerContextCache` on memory CRUD/archive, `proposeCreateMemory` category & `projectId` approval flow, `Konteks & Sumber` transparency in JAWIR Chat, `/memory` scope filter + archive + consolidation UI, and `tests/intelligent-memory.test.ts` (`142/142` unit tests).
+
 ### Post-MVP (P1 / P2)
 - Enable native PostgreSQL `pgvector` on Neon for semantic memory retrieval (respecting the 1 GB free-tier storage budget), plus additional integrations and optional voice/workflow capabilities.
 
@@ -127,3 +133,10 @@ Evaluate weekly rather than chasing feature count or chat volume:
 2. Are deadline reminders timely and non-noisy?
 3. Does proactive automation reduce app-switching?
 4. Does operational cost remain Rp0?
+
+---
+
+### Milestone Terkini — Smart Daily Planner & Adaptive Scheduling (Completed)
+- **Engine:** `src/core/planner/daily-planner-pure.ts` & `src/core/planner/service.ts` (prioritas deterministik dengan alasan, time blocking `Asia/Jakarta`, deteksi konflik, evaluasi adaptif, persiapan besok, preferensi kerja persisten).
+- **Integrasi:** Terhubung ke `Ringkasan Hari Ini` (`/planner`), `morning_briefing` / `midday_check` / `daily_recap`, `UniversalActionEngine` (`calendar.create_event`), dan tool Chat AI `getDailyPlan`.
+- **Verifikasi:** `147/147` unit test, `lint`, `typecheck`, dan `production build` lulus.

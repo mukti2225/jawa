@@ -3,27 +3,38 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Archive,
   ArrowLeft,
+  ArrowUpRight,
   Bookmark,
+  Brain,
   CheckCircle2,
-  ChevronRight,
+  FolderKanban,
   GitBranch,
   History,
   Lock,
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Unlock,
+  User,
   X,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/shared/page-header";
 import { SectionHeader } from "@/components/shared/section-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { KnowledgeGraphPanel } from "@/components/memory/knowledge-graph-panel";
 import {
   DocumentLibraryPanel,
@@ -52,6 +63,7 @@ import {
   suggestKnowledgeWithGeminiAction,
   updateMemoryVerificationAction,
 } from "@/lib/workspace/knowledge-actions";
+import { detectMemoryConsolidationCandidates } from "@/core/ai/memory-intelligence";
 import { cn } from "cn";
 
 export interface MemoryViewItem {
@@ -69,6 +81,8 @@ export interface MemoryViewItem {
   supersededBy: string | null;
   createdAt: string;
   updatedAt: string;
+  projectId: string | null;
+  validUntilIso?: string | null;
   projectName: string | null;
 }
 
@@ -126,6 +140,7 @@ export function MemoryView({
     (next: string) => setTypeOverride(next),
     []
   );
+  const [selectedProjectId, setSelectedProjectId] = React.useState<string>("all");
   const [showOutdated, setShowOutdated] = React.useState(false);
   const [composerOpen, setComposerOpen] = React.useState(false);
 
@@ -140,6 +155,7 @@ export function MemoryView({
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editTitle, setEditTitle] = React.useState("");
   const [editContent, setEditContent] = React.useState("");
+  const [detailMemory, setDetailMemory] = React.useState<MemoryViewItem | null>(null);
 
   const [pending, setPending] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -156,14 +172,48 @@ export function MemoryView({
     return Array.from(tagSet).sort();
   }, [memories]);
 
+  const consolidationCandidates = React.useMemo(
+    () =>
+      detectMemoryConsolidationCandidates(
+        memories.map((m) => ({
+          id: m.id,
+          title: m.title,
+          content: m.content,
+          projectId: m.projectId,
+          verificationStatus: m.verificationStatus,
+          validUntil: m.validUntilIso ? new Date(m.validUntilIso) : null,
+        }))
+      ),
+    [memories]
+  );
+
   const filtered = React.useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return memories.filter((item) => {
-      if (!showOutdated && (item.supersededBy || item.verificationStatus === "outdated")) {
+      if (
+        !showOutdated &&
+        (item.supersededBy ||
+          item.verificationStatus === "outdated" ||
+          item.verificationStatus === "archived")
+      ) {
         return false;
       }
       const matchesType =
-        selectedType === "all" || item.memoryType === selectedType;
+        selectedType === "all" ||
+        (selectedType === "tentang_saya"
+          ? ["semantic", "episodic", "routine", "personal_profile", "work_context", "general_knowledge"].includes(item.memoryType)
+          : selectedType === "proyek"
+            ? Boolean(item.projectId) || item.memoryType === "project_knowledge"
+            : selectedType === "preference"
+              ? item.memoryType === "preference" || item.memoryType === "preferences"
+              : selectedType === "decision"
+                ? item.memoryType === "decision" || item.memoryType === "decisions"
+                : item.memoryType === selectedType);
+      const matchesProject =
+        selectedProjectId === "all" ||
+        (selectedProjectId === "global"
+          ? !item.projectId
+          : item.projectId === selectedProjectId);
       const matchesTag = !selectedTag || item.tags.includes(selectedTag);
       const matchesQuery =
         !normalized ||
@@ -171,9 +221,9 @@ export function MemoryView({
         item.content.toLowerCase().includes(normalized) ||
         item.provenance.toLowerCase().includes(normalized) ||
         item.tags.some((tag) => tag.toLowerCase().includes(normalized));
-      return matchesType && matchesTag && matchesQuery;
+      return matchesType && matchesProject && matchesTag && matchesQuery;
     });
-  }, [memories, query, selectedTag, selectedType, showOutdated]);
+  }, [memories, query, selectedProjectId, selectedTag, selectedType, showOutdated]);
 
   const handleAddMemory = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -282,6 +332,26 @@ export function MemoryView({
     );
   };
 
+  const handleVerifyStatus = async (
+    memoryId: string,
+    status: KnowledgeVerificationStatus
+  ) => {
+    setBusyId(memoryId);
+    const res = await updateMemoryVerificationAction({ memoryId, status });
+    setBusyId(null);
+    setFeedback(
+      res.ok
+        ? {
+            type: "ok",
+            message:
+              status === "archived"
+                ? "Ingatan diarsipkan."
+                : "Status ingatan diperbarui.",
+          }
+        : { type: "error", message: res.error }
+    );
+  };
+
   const handleSuggestWithGemini = async (memoryId: string) => {
     setBusyId(memoryId);
     setFeedback(null);
@@ -294,132 +364,208 @@ export function MemoryView({
     );
   };
 
+  const activeMemories = React.useMemo(
+    () =>
+      memories.filter(
+        (m) =>
+          !m.supersededBy &&
+          m.verificationStatus !== "outdated" &&
+          m.verificationStatus !== "archived"
+      ),
+    [memories]
+  );
+
+  const tentangSayaCount = activeMemories.filter((m) =>
+    ["semantic", "episodic", "routine", "personal_profile", "work_context", "general_knowledge"].includes(m.memoryType)
+  ).length;
+  const preferensiCount = activeMemories.filter(
+    (m) => m.memoryType === "preference" || m.memoryType === "preferences"
+  ).length;
+  const proyekCount = activeMemories.filter(
+    (m) => Boolean(m.projectId) || m.memoryType === "project_knowledge"
+  ).length;
+  const keputusanCount = activeMemories.filter(
+    (m) => m.memoryType === "decision" || m.memoryType === "decisions"
+  ).length;
+
   return (
-    <PageContainer className="space-y-8">
-      <PageHeader
-        title="Ingatan"
-        description="Preferensi, catatan, pengetahuan proyek, pustaka dokumen, dan keputusan yang tersimpan untukmu."
-        actions={
-          <Button
-            type="button"
-            onClick={() => {
-              setActiveTab("memories");
-              setComposerOpen((prev) => !prev);
-            }}
-            className="min-h-11 gap-2"
-          >
-            {composerOpen ? <X className="size-4" /> : <Plus className="size-4" />}
-            {composerOpen ? "Tutup" : "Catatan Baru"}
-          </Button>
-        }
-      />
+    <PageContainer className="space-y-4">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          Ingatan
+        </h1>
+        <Button
+          type="button"
+          size="icon"
+          onClick={() => {
+            setActiveTab("memories");
+            setComposerOpen((prev) => !prev);
+          }}
+          aria-label={composerOpen ? "Tutup form ingatan" : "Tambah ingatan"}
+          className="size-10 rounded-full bg-[#43291C] text-white hover:bg-[#594236]"
+        >
+          {composerOpen ? <X className="size-4" /> : <Plus className="size-4" />}
+        </Button>
+      </header>
 
       {!viewParam && !query.trim() && !composerOpen ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
+          {/* Memory Summary Card */}
+          <section
+            aria-label="Ringkasan ingatan"
+            className="rounded-[18px] border border-border/70 bg-[#F0E9E1] p-4 dark:bg-surface-subtle"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-[#43291C] dark:text-primary">
+                  <Brain className="size-4 shrink-0" />
+                  <span className="text-sm font-semibold">
+                    JAWIR semakin mengenalmu
+                  </span>
+                </div>
+                <div className="pt-1 flex items-baseline gap-2">
+                  <span className="text-3xl font-bold tracking-tight tabular-nums text-[#43291C] dark:text-foreground">
+                    {activeMemories.length}
+                  </span>
+                  <span className="text-xs text-[#594236] dark:text-muted-foreground">
+                    Ingatan tersimpan
+                  </span>
+                </div>
+              </div>
+              {(suggestions.length > 0 || consolidationCandidates.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    router.push(
+                      suggestions.length > 0 ? "/memory?view=graph" : "/memory?view=all"
+                    )
+                  }
+                  className="shrink-0 rounded-full border border-[#43291C]/20 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-[#43291C] hover:bg-white dark:bg-background dark:text-foreground"
+                >
+                  {suggestions.length + consolidationCandidates.length} perlu ditinjau
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Compact Search */}
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari ingatan, preferensi, atau keputusan..."
+              placeholder="Cari ingatan..."
               aria-label="Cari ingatan"
-              className="min-h-11 bg-surface pl-10"
+              className="min-h-11 rounded-[16px] border-border bg-surface pl-10"
             />
           </div>
 
-          <section className="space-y-2">
-            <h2 className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Kategori Ingatan
-            </h2>
-            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
-              {[
-                {
-                  id: "semantic",
-                  label: "Pengetahuan",
-                  count: memories.filter((m) => m.memoryType === "semantic").length,
-                  icon: Sparkles,
-                },
-                {
-                  id: "preference",
-                  label: "Preferensi",
-                  count: memories.filter((m) => m.memoryType === "preference").length,
-                  icon: Bookmark,
-                },
-                {
-                  id: "documents",
-                  label: "Dokumen",
-                  count: documents.length,
-                  icon: FileText,
-                },
-                {
-                  id: "episodic",
-                  label: "Catatan",
-                  count: memories.filter((m) => m.memoryType === "episodic").length,
-                  icon: History,
-                },
-                {
-                  id: "decision",
-                  label: "Keputusan",
-                  count: memories.filter((m) => m.memoryType === "decision").length,
-                  icon: CheckCircle2,
-                },
-                {
-                  id: "all",
-                  label: "Semua Ingatan",
-                  count: memories.length,
-                  icon: Bookmark,
-                },
-              ].map((cat) => {
-                const Icon = cat.icon;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => router.push(`/memory?view=${cat.id}`)}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Icon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {cat.label}
-                      </span>
+          {/* 4 Main Memory Categories (2-Column Grid) */}
+          <section aria-label="Kategori ingatan" className="grid grid-cols-2 gap-3">
+            {[
+              {
+                id: "tentang_saya",
+                label: "Tentang Saya",
+                count: tentangSayaCount,
+                icon: User,
+              },
+              {
+                id: "preference",
+                label: "Preferensi",
+                count: preferensiCount,
+                icon: SlidersHorizontal,
+              },
+              {
+                id: "proyek",
+                label: "Proyek",
+                count: proyekCount,
+                icon: FolderKanban,
+              },
+              {
+                id: "decision",
+                label: "Keputusan",
+                count: keputusanCount,
+                icon: CheckCircle2,
+              },
+            ].map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => router.push(`/memory?view=${cat.id}`)}
+                  className="group flex flex-col justify-between gap-3 rounded-[18px] border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle"
+                >
+                  <div className="flex w-full items-start justify-between">
+                    <span className="flex size-9 items-center justify-center rounded-full bg-[#F0E9E1] text-[#43291C] dark:bg-surface-subtle dark:text-primary">
+                      <Icon className="size-4" />
                     </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {cat.count}
-                      </span>
-                      <ChevronRight className="size-4 text-muted-foreground" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    <ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-semibold text-foreground">
+                      {cat.label}
+                    </div>
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                      {cat.count} ingatan
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
           </section>
 
-          <section className="space-y-2">
-            <h2 className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Tampilan Lanjutan
-            </h2>
-            <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          {/* Recent Memories */}
+          <section aria-label="Ingatan terbaru" className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-foreground">
+                Ingatan terbaru
+              </h2>
               <button
                 type="button"
-                onClick={() => router.push("/memory?view=graph")}
-                className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/60"
+                onClick={() => router.push("/memory?view=all")}
+                className="text-xs font-medium text-[#43291C] hover:underline dark:text-primary"
               >
-                <span className="flex min-w-0 items-center gap-3">
-                  <GitBranch className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate text-sm font-medium text-foreground">
-                    Peta Pengetahuan
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {graphNodes.length} simpul
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </span>
+                Lihat semua
               </button>
             </div>
+
+            {activeMemories.length === 0 ? (
+              <div className="rounded-[18px] border border-border bg-surface p-4 text-xs text-muted-foreground">
+                Belum ada ingatan tersimpan. Tekan tombol + di pojok kanan atas untuk menambahkan ingatan pertama.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {activeMemories.slice(0, 3).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setDetailMemory(item)}
+                    className="w-full rounded-[16px] border border-border bg-surface p-3.5 text-left transition-colors hover:bg-surface-subtle"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[#594236] dark:text-primary">
+                        {item.projectName
+                          ? item.projectName
+                          : MEMORY_TYPE_LABELS[item.memoryType as MemoryType] ??
+                            item.memoryType}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {item.updatedAt}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-foreground truncate">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                      {item.isSensitive
+                        ? "Konten sensitif (tersembunyi pada pratinjau)"
+                        : item.content}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       ) : (
@@ -672,6 +818,20 @@ export function MemoryView({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="Filter proyek ingatan"
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="min-h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
+              >
+                <option value="all">Semua Scope</option>
+                <option value="global">Global Memory</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Proyek: {p.name}
+                  </option>
+                ))}
+              </select>
               <label className="flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
@@ -718,6 +878,49 @@ export function MemoryView({
               </div>
             )}
           </div>
+
+          {consolidationCandidates.length > 0 && (
+            <section
+              aria-label="Rekomendasi konsolidasi ingatan"
+              className="rounded-xl border border-border bg-surface-subtle p-3.5 space-y-2"
+            >
+              <p className="text-xs font-semibold text-foreground">
+                Rekomendasi Konsolidasi ({consolidationCandidates.length})
+              </p>
+              <ul className="space-y-1.5">
+                {consolidationCandidates.slice(0, 3).map((c, idx) => (
+                  <li
+                    key={`${c.primaryId}-${idx}`}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">
+                        {c.title}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {c.detail}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busyId === (c.secondaryId ?? c.primaryId)}
+                      onClick={() =>
+                        handleVerifyStatus(
+                          c.secondaryId ?? c.primaryId,
+                          "archived"
+                        )
+                      }
+                      className="h-7 shrink-0 text-[11px]"
+                    >
+                      Arsipkan
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="space-y-3">
             <SectionHeader title="Ingatan Tersimpan" count={filtered.length} />
@@ -853,6 +1056,19 @@ export function MemoryView({
                             <Unlock className="size-4" />
                           )}
                         </Button>
+                        {item.verificationStatus !== "archived" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={busyId === item.id}
+                            onClick={() => handleVerifyStatus(item.id, "archived")}
+                            aria-label={`Arsipkan ${item.title}`}
+                            className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
+                          >
+                            <Archive className="size-4" />
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"
@@ -939,6 +1155,85 @@ export function MemoryView({
       )}
         </>
       )}
+
+      {/* Detail Sheet untuk Ingatan Terbaru */}
+      <Sheet
+        open={Boolean(detailMemory)}
+        onOpenChange={(open) => {
+          if (!open) setDetailMemory(null);
+        }}
+      >
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl">
+          {detailMemory && (
+            <>
+              <SheetHeader className="text-left">
+                <SheetTitle>{detailMemory.title}</SheetTitle>
+                <SheetDescription>
+                  {detailMemory.projectName
+                    ? `Proyek: ${detailMemory.projectName}`
+                    : MEMORY_TYPE_LABELS[detailMemory.memoryType as MemoryType] ??
+                      detailMemory.memoryType}{" "}
+                  · {detailMemory.updatedAt}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-4 pb-6">
+                <div className="rounded-[16px] border border-border bg-surface-subtle p-4 text-sm text-foreground whitespace-pre-wrap">
+                  {detailMemory.content}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const target = detailMemory;
+                      setDetailMemory(null);
+                      setEditingId(target.id);
+                      setEditTitle(target.title);
+                      setEditContent(target.content);
+                      router.push("/memory?view=all");
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Pencil className="size-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyId === detailMemory.id}
+                    onClick={async () => {
+                      const id = detailMemory.id;
+                      await handleVerifyStatus(id, "archived");
+                      setDetailMemory(null);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Archive className="size-3.5" />
+                    Arsipkan
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyId === detailMemory.id}
+                    onClick={async () => {
+                      const id = detailMemory.id;
+                      await handleDelete(id);
+                      setDetailMemory(null);
+                    }}
+                    className="gap-1.5 text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Hapus
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

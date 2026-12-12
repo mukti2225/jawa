@@ -1,7 +1,7 @@
 # JAWIR — System Architecture
 
 > Derived from `docs/PRODUCT_BLUEPRINT.md` (Sections 03, 04, 05, and 07) and `docs/decisions/001-neon-database.md` (ADR-001).  
-> Status: **Phase 10F Complete** — includes `JAWIR General Agent` (`src/core/agent/`), Adaptive Execution Modes & Self-Evaluation (`src/core/ai/intelligence-pure.ts`), project-scoped `ContextEngine` & `ContextTrace`, HTTP security headers/CSP, Agent Safety foundation, Vercel Hobby production deployment (`https://ai-jawir.vercel.app`), Neon PostgreSQL, Drizzle ORM, Neon Auth, Gemini-only AI layer, Google/GitHub integrations, Observer/Rule Engine, Scheduler (`cron-job.org`), Daily Intelligence, Proactive Recommendations, Notification Engine & Web Push, and standalone PWA.
+> Status: **Intelligent Memory & Project Context Complete** — includes `JAWIR General Agent`, Intelligent Memory (`memory-intelligence.ts`, 7 categories, deterministic extraction & consolidation, immediate `invalidateOwnerContextCache`), `Konteks & Sumber` transparency in chat, unified `tasks`, `/tasks`, `/agenda`, `/projects/[id]` tabbed Project Workspace, `12s`-bounded Scheduler, Notification Engine & Web Push, and Google Stitch UI.
 
 ## 1. Architectural Principles
 
@@ -125,3 +125,4 @@ Minimum entities defined by the Blueprint (to be authored in `src/db/schema.ts` 
 2. **External scheduler provider (Phase 04):** Vercel Cron vs. GitHub Actions vs. Cloudflare Workers Cron.
 3. **Binary backup/file storage (Phase 06 / Post-MVP):** Whether JSON export endpoints suffice for MVP or if a separate free-tier object store is needed later.
 4. **Initial AI provider (Resolved for Phase 04):** **Google Gemini** (`gemini-2.5-flash` configurable via `GEMINI_MODEL`) using Vercel AI SDK (`ai` + `@ai-sdk/google`) behind a provider-agnostic interface. No other AI providers or active multi-provider fallback yet.
+5. **Smart Daily Planner & Adaptive Scheduling:** Deterministic planning engine (`src/core/planner/daily-planner-pure.ts` & `src/core/planner/service.ts`) computes task priorities, available `Asia/Jakarta` time blocks, and schedule conflicts without Gemini, integrating with `UniversalActionEngine` for approval-gated Google Calendar mutations, `collectBriefingContext` / `buildDeterministicBriefing` for Morning Briefing / Midday Check / Daily Recap, and `getDailyPlan` for Chat AI.

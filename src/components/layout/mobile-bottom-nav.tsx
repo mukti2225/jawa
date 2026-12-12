@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Folder, Home, Settings, Sparkles } from "lucide-react";
+import { Bookmark, Folder, Home, Settings } from "lucide-react";
 import { cn } from "cn";
 
 const PILL_ITEMS = [
@@ -80,10 +80,16 @@ export function MobileBottomNav() {
 
         <Link
           href="/assistant"
-          aria-label="Buka JAWIR AI"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:opacity-90"
+          aria-label="Buka JAWIR"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface shadow-sm transition-colors hover:bg-surface-subtle"
         >
-          <Sparkles className="size-5" aria-hidden="true" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icons/Icon%20Jawir%20app.png"
+            alt=""
+            aria-hidden="true"
+            className="size-8 rounded-full object-contain"
+          />
         </Link>
       </div>
     </nav>
