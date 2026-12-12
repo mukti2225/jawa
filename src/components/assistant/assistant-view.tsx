@@ -369,25 +369,32 @@ export function AssistantView({
   return (
     <div
       className={cn(
-        "fixed inset-x-0 top-14 z-20 flex flex-col overflow-hidden bg-background md:top-0 md:bottom-0 md:left-60 md:pb-0 lg:left-64",
-        keyboardOpen
-          ? "max-md:bottom-0"
-          : "max-md:bottom-14 max-md:pb-[env(safe-area-inset-bottom,0px)]"
+        "fixed inset-x-0 top-0 bottom-0 z-20 flex flex-col overflow-hidden bg-background md:left-60 lg:left-64",
+        keyboardOpen ? "pb-0" : "pb-[env(safe-area-inset-bottom,0px)]"
       )}
     >
-      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-4 pt-2 sm:px-6 sm:pt-4">
-      {/* Minimal 3-part Chat Header */}
-      <header className="flex shrink-0 items-center justify-between border-b border-border pb-2.5">
-        <Link
-          href="/assistant/history"
-          aria-label="Riwayat percakapan"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <History className="size-5" />
-        </Link>
+      <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-4 pt-3 sm:px-6 sm:pt-4">
+      {/* Stitch 3-part Conversational Header */}
+      <header className="flex shrink-0 items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/"
+            aria-label="Kembali ke Beranda"
+            className="inline-flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle md:hidden"
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+          <Link
+            href="/assistant/history"
+            aria-label="Riwayat percakapan"
+            className="inline-flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle"
+          >
+            <History className="size-4" />
+          </Link>
+        </div>
 
         <h1 className="text-base font-semibold tracking-tight text-foreground">
-          JAWIR
+          Obrolan JAWIR
         </h1>
 
         <Button
@@ -397,9 +404,9 @@ export function AssistantView({
           aria-label="Percakapan baru"
           disabled={creatingConv}
           onClick={handleNewConversation}
-          className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
+          className="size-10 rounded-full border border-border bg-surface text-foreground hover:bg-surface-subtle"
         >
-          <SquarePen className="size-5" />
+          <SquarePen className="size-4" />
         </Button>
       </header>
 
@@ -1093,22 +1100,25 @@ export function AssistantView({
                 )}
               >
                 {msg.role === "owner" ? (
-                  <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-secondary px-4 py-2.5 text-foreground sm:max-w-[75%]">
-                    <p className="whitespace-pre-wrap text-[15px] leading-[1.6]">
-                      {msg.content}
-                    </p>
+                  <div className="flex items-end justify-end gap-2">
+                    <div className="max-w-[78%] rounded-xl bg-primary px-4 py-2.5 text-primary-foreground">
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                        {msg.content}
+                      </p>
+                    </div>
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-primary">
+                      RM
+                    </div>
                   </div>
                 ) : (
-                  <div className="w-full space-y-2.5 py-1">
-                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="font-semibold tracking-tight text-foreground">
-                        JAWIR
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{msg.timestamp}</span>
+                  <div className="flex w-full items-start gap-2.5 py-1">
+                    <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                      J
                     </div>
-
-                    <MarkdownContent content={msg.content} />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="rounded-xl border border-border bg-surface p-3.5">
+                        <MarkdownContent content={msg.content} />
+                      </div>
 
                     {msg.pendingAction && (
                       <div className="rounded-xl border border-primary/30 bg-lavender-soft p-3.5">
@@ -1362,6 +1372,7 @@ export function AssistantView({
                       >
                         <ThumbsDown className="size-4" />
                       </Button>
+                    </div>
                     </div>
                   </div>
                 )}

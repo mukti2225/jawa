@@ -4,25 +4,21 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  ArrowUpRight,
+  Bell,
+  Bookmark,
   Calendar,
   Check,
-  Clock,
   ExternalLink,
-  FileText,
+  GitCommitHorizontal,
   Mail,
   Plus,
-  RefreshCw,
-  X,
+  Sparkles,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { MarkdownContent } from "@/components/shared/markdown-content";
-import { SectionHeader } from "@/components/shared/section-header";
-import {
-  ActivityItem,
-  type ActivityItemData,
-} from "@/components/shared/activity-item";
-import { EmptyState } from "@/components/shared/empty-state";
+import { type ActivityItemData } from "@/components/shared/activity-item";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,36 +27,31 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import {
-  quickCaptureAction,
+  createBatchTasksAction,
+  createTaskAction,
   toggleTaskAction,
 } from "@/lib/workspace/actions";
+import {
+  computeDailyProgress,
+  getJakartaDateKey,
+  parseSmartTaskInput,
+  type DailyProgressMetrics,
+  type ParsedSmartTaskItem,
+} from "@/core/tasks/daily-tasks-pure";
 import { getGmailDetailAction } from "@/lib/workspace/integration-actions";
 import {
-  runIntelligenceCheckAction,
-  updateInsightStatusAction,
-} from "@/lib/workspace/intelligence-actions";
-import { generateBriefingAction } from "@/lib/workspace/intelligence-briefing-actions";
-import {
-  resolveActionProposalAction,
-  respondToRecommendationAction,
-  runProactiveAnalysisAction,
-} from "@/lib/workspace/proactive-actions";
-import {
-  BRIEFING_SPECS,
-  type BriefingType,
   type SourceFreshnessItem,
   type SourceReferenceItem,
 } from "@/core/intelligence/types";
-
-const BRIEFING_SHORT_LABELS: Record<BriefingType, string> = {
-  morning_briefing: "Morning",
-  midday_check: "Midday",
-  progress_review: "Progress",
-  daily_recap: "Recap",
-  weekly_review: "Weekly",
-};
 import type {
   DeterministicBriefing,
   HomeAttentionTask,
@@ -173,12 +164,26 @@ export interface HomeGoalItem {
   targetDate: string | null;
 }
 
+export interface HomeTodayTaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  status: string;
+  isPriority: boolean;
+  projectName: string | null;
+  dueLabel: string | null;
+}
+
 interface HomeViewProps {
   ownerName: string;
   timezone: string;
   dateLabel: string;
   greeting: string;
   briefing: DeterministicBriefing;
+  recentMemoriesCount: number;
+  todayTasks: HomeTodayTaskItem[];
+  todayProgress: DailyProgressMetrics;
+  carryoverTasksCount: number;
   attentionItems: HomeAttentionTask[];
   priorityTasks: HomePriorityTask[];
   recentActivities: ActivityItemData[];
@@ -201,155 +206,170 @@ export function HomeView({
   dateLabel,
   greeting,
   briefing,
+  recentMemoriesCount,
+  todayTasks,
+  todayProgress,
+  carryoverTasksCount,
   attentionItems,
   priorityTasks,
-  recentActivities,
   recentGitHubEvents,
   unreadEmailCount,
   importantEmails,
-  recentDriveFiles,
   recentCalendarEvents,
-  insights,
-  lastCheckAt,
   persistedBriefings,
   recommendations,
   pendingProposals,
-  activeGoals,
 }: HomeViewProps) {
-  const [captureText, setCaptureText] = React.useState("");
-  const [captureKind, setCaptureKind] = React.useState<"note" | "task">("note");
-  const [capturePending, setCapturePending] = React.useState(false);
-  const [captureFeedback, setCaptureFeedback] = React.useState<{
-    type: "ok" | "error";
-    message: string;
-  } | null>(null);
+  const [summaryOpen, setSummaryOpen] = React.useState(false);
+  const [messagesOpen, setMessagesOpen] = React.useState(false);
   const [togglingId, setTogglingId] = React.useState<string | null>(null);
-  const [taskError, setTaskError] = React.useState<string | null>(null);
   const [emailDetail, setEmailDetail] = React.useState<{
-    sender: string;
     subject: string;
+    sender: string;
     snippet: string;
-    labels: string[];
     webUrl: string;
   } | null>(null);
   const [emailDetailLoading, setEmailDetailLoading] = React.useState(false);
-  const [checkingRules, setCheckingRules] = React.useState(false);
-  const [insightBusyId, setInsightBusyId] = React.useState<string | null>(null);
-  const [checkNotice, setCheckNotice] = React.useState<string | null>(null);
-  const [selectedBriefingType, setSelectedBriefingType] =
-    React.useState<BriefingType>(
-      (persistedBriefings[0]?.briefingType as BriefingType) || "morning_briefing"
-    );
-  const [generatingBriefing, setGeneratingBriefing] = React.useState(false);
-  const [briefingNotice, setBriefingNotice] = React.useState<string | null>(null);
-  const [analyzingProactive, setAnalyzingProactive] = React.useState(false);
-  const [proactiveNotice, setProactiveNotice] = React.useState<string | null>(
-    null
-  );
-  const [recBusyId, setRecBusyId] = React.useState<string | null>(null);
-  const [proposalBusyId, setProposalBusyId] = React.useState<string | null>(
-    null
-  );
 
-  const handleRunProactive = async () => {
-    setAnalyzingProactive(true);
-    setProactiveNotice(null);
-    const res = await runProactiveAnalysisAction({ allowAi: true });
-    setAnalyzingProactive(false);
-    if (!res.ok) {
-      setProactiveNotice(res.error);
-      return;
-    }
-    setProactiveNotice(
-      `Evaluated ${res.data.count} recommendation(s) (${res.data.aiCallsUsed} AI call).`
-    );
-  };
+  const [localTodayTasks, setLocalTodayTasks] =
+    React.useState<HomeTodayTaskItem[]>(todayTasks);
+  const [prevTodayTasks, setPrevTodayTasks] =
+    React.useState<HomeTodayTaskItem[]>(todayTasks);
+  if (todayTasks !== prevTodayTasks) {
+    setPrevTodayTasks(todayTasks);
+    setLocalTodayTasks(todayTasks);
+  }
+  const [quickInput, setQuickInput] = React.useState("");
+  const [quickSaving, setQuickSaving] = React.useState(false);
+  const [quickError, setQuickError] = React.useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = React.useState<{
+    items: ParsedSmartTaskItem[];
+    reason: "multiple_tasks" | "ambiguous_time" | null;
+  } | null>(null);
 
-  const handleRecommendationFeedback = async (
-    recommendationId: string,
-    action: "accepted" | "dismissed" | "snoozed" | "useful" | "not_useful"
-  ) => {
-    setRecBusyId(recommendationId);
-    const res = await respondToRecommendationAction({
-      recommendationId,
-      action,
-      snoozeHours: action === "snoozed" ? 24 : undefined,
-    });
-    setRecBusyId(null);
-    setProactiveNotice(
-      res.ok ? `Recorded "${action}" feedback.` : res.error
-    );
-  };
-
-  const handleResolveProposal = async (
-    proposal: HomeActionProposalItem,
-    decision: "confirmed" | "dismissed"
-  ) => {
-    setProposalBusyId(proposal.id);
-    const res = await resolveActionProposalAction({
-      proposalId: proposal.id,
-      decision,
-      expectedParamsHash: proposal.paramsHash,
-    });
-    setProposalBusyId(null);
-    setProactiveNotice(res.ok ? res.data.summary : res.error);
-  };
-
-  const activePersistedBriefing = React.useMemo(
+  const localProgress = React.useMemo(
     () =>
-      persistedBriefings.find((b) => b.briefingType === selectedBriefingType) ??
-      null,
-    [persistedBriefings, selectedBriefingType]
+      localTodayTasks.length > 0 || todayTasks.length === 0
+        ? computeDailyProgress(localTodayTasks)
+        : todayProgress,
+    [localTodayTasks, todayProgress, todayTasks.length]
   );
 
-  const handleGenerateBriefing = async () => {
-    setGeneratingBriefing(true);
-    setBriefingNotice(null);
-    const res = await generateBriefingAction({
-      briefingType: selectedBriefingType,
-      forceRegenerate: true,
-    });
-    setGeneratingBriefing(false);
-    if (!res.ok) {
-      setBriefingNotice(res.error);
-      return;
-    }
-    const modeLabel =
-      res.data.briefing.mode === "ai_assisted"
-        ? `AI-assisted (${res.data.aiCallsUsed} Gemini call)`
-        : "Deterministic";
-    setBriefingNotice(
-      res.data.reusedCache
-        ? `Reused cached ${modeLabel} briefing.`
-        : `Generated ${modeLabel} briefing.`
+  const handleToggleTodayTask = async (taskId: string) => {
+    setTogglingId(taskId);
+    setLocalTodayTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId
+          ? { ...t, completed: !t.completed, status: !t.completed ? "done" : "todo" }
+          : t
+      )
     );
+    const res = await toggleTaskAction({ taskId });
+    if (!res.ok) {
+      setLocalTodayTasks(todayTasks);
+      setQuickError(res.error);
+    }
+    setTogglingId(null);
   };
 
-  const handleRunCheck = async () => {
-    setCheckingRules(true);
-    setCheckNotice(null);
-    const res = await runIntelligenceCheckAction();
-    setCheckingRules(false);
-    if (!res.ok) {
-      setCheckNotice(res.error);
-      return;
-    }
-    setCheckNotice(
-      `Evaluated ${res.data.rulesEvaluated} rules: ${res.data.insightsCreated} new, ${res.data.insightsResolved} resolved (0 AI calls).`
-    );
-  };
-
-  const handleInsightAction = async (
-    insightId: string,
-    status: "read" | "dismissed" | "snoozed"
+  const handleQuickAddSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
   ) => {
-    setInsightBusyId(insightId);
-    await updateInsightStatusAction({
-      insightId,
-      status,
-      snoozeHours: status === "snoozed" ? 4 : undefined,
+    event.preventDefault();
+    const raw = quickInput.trim();
+    if (!raw || quickSaving) return;
+    setQuickError(null);
+
+    const parsed = parseSmartTaskInput(raw);
+    if (parsed.items.length === 0) return;
+
+    if (parsed.needsConfirmation) {
+      setPendingConfirm({ items: parsed.items, reason: parsed.reason });
+      return;
+    }
+
+    const item = parsed.items[0];
+    setQuickSaving(true);
+    const res = await createTaskAction({
+      title: item.title,
+      scheduledDate: item.scheduledDate,
+      dueAt: item.dueAtIso,
+      reminderAt: item.reminderAtIso,
+      isPriority: item.isPriority,
     });
-    setInsightBusyId(null);
+    setQuickSaving(false);
+
+    if (!res.ok) {
+      setQuickError(res.error);
+      return;
+    }
+
+    setQuickInput("");
+    if (item.scheduledDate === getJakartaDateKey()) {
+      setLocalTodayTasks((prev) => [
+        {
+          id: res.data.id,
+          title: item.title,
+          completed: false,
+          status: "todo",
+          isPriority: item.isPriority,
+          projectName: null,
+          dueLabel: item.timeLabel,
+        },
+        ...prev,
+      ]);
+    }
+  };
+
+  const handleConfirmQuickBatch = async () => {
+    if (!pendingConfirm || quickSaving) return;
+    setQuickSaving(true);
+    setQuickError(null);
+    const res = await createBatchTasksAction({
+      items: pendingConfirm.items.map((item) => ({
+        title: item.title,
+        scheduledDate: item.scheduledDate,
+        dueAt: item.dueAtIso,
+        reminderAt: item.reminderAtIso,
+        isPriority: item.isPriority,
+      })),
+    });
+    setQuickSaving(false);
+
+    if (!res.ok) {
+      setQuickError(res.error);
+      return;
+    }
+
+    setQuickInput("");
+    setPendingConfirm(null);
+  };
+
+  const handleAdjustAmbiguousPeriod = (idx: number, period: "am" | "pm") => {
+    setPendingConfirm((prev) => {
+      if (!prev) return null;
+      const next = prev.items.map((item, i) => {
+        if (i !== idx || item.ambiguousTimeHour === null) return item;
+        const baseHour = item.ambiguousTimeHour;
+        const hour = period === "pm" && baseHour < 12 ? baseHour + 12 : baseHour;
+        const iso = new Date(
+          `${item.scheduledDate}T${String(hour).padStart(2, "0")}:00:00+07:00`
+        ).toISOString();
+        return {
+          ...item,
+          dueAtIso: item.dueAtIso ? iso : null,
+          reminderAtIso: item.dueAtIso ? null : iso,
+          timeLabel: `${String(hour).padStart(2, "0")}:00 WIB`,
+        };
+      });
+      return { ...prev, items: next };
+    });
+  };
+
+  const handleTogglePriority = async (taskId: string) => {
+    setTogglingId(taskId);
+    await toggleTaskAction({ taskId });
+    setTogglingId(null);
   };
 
   const handleOpenEmailDetail = async (messageId: string) => {
@@ -361,1103 +381,815 @@ export function HomeView({
     }
   };
 
-  const handleTogglePriority = async (taskId: string) => {
-    setTogglingId(taskId);
-    setTaskError(null);
-    const result = await toggleTaskAction({ taskId });
-    setTogglingId(null);
-    if (!result.ok) {
-      setTaskError(result.error);
-    }
-  };
+  const doneTasksCount = priorityTasks.filter((t) => t.completed).length;
+  const hasTasks = priorityTasks.length > 0;
+  const taskProgressPct = hasTasks
+    ? Math.round((doneTasksCount / priorityTasks.length) * 100)
+    : 0;
 
-  const handleQuickCapture = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-    event.preventDefault();
-    const trimmed = captureText.trim();
-    if (!trimmed) return;
+  const ownerInitials =
+    ownerName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ?? "")
+      .join("")
+      .toUpperCase() || "RM";
 
-    setCapturePending(true);
-    setCaptureFeedback(null);
-    const result = await quickCaptureAction({
-      kind: captureKind,
-      text: trimmed,
-    });
-    setCapturePending(false);
+  const latestRecap = persistedBriefings[0] ?? null;
+  const heroHeadline = latestRecap?.headline ?? briefing.headline;
+  const fullSummaryContent =
+    latestRecap?.aiSummary ??
+    latestRecap?.deterministicSummary ??
+    briefing.summary;
 
-    if (!result.ok) {
-      setCaptureFeedback({ type: "error", message: result.error });
-      return;
-    }
-
-    setCaptureText("");
-    setCaptureFeedback({
-      type: "ok",
-      message: `Saved ${captureKind} to Neon PostgreSQL.`,
-    });
-  };
+  const notificationBadgeCount =
+    attentionItems.length + pendingProposals.length;
+  const jawirStatusLabel =
+    pendingProposals.length > 0 ? "Perlu Aksi" : "Aktif";
 
   return (
-    <PageContainer size="wide" className="space-y-8">
-      <PageHeader
-        meta={`${dateLabel} · ${timezone}`}
-        badge="Aktif"
-        title={`${greeting}, ${ownerName}`}
-        description="Ringkasan harian, agenda, dan hal yang perlu kamu perhatikan."
-        actions={
-          <Link
-            href="/assistant"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/Icon%20Jawir%20app.png"
-              alt=""
+    <PageContainer size="wide" className="space-y-4 px-4 pb-28 md:space-y-6 md:px-6 md:pb-12">
+      {/* 1. Header Profil & Notifikasi */}
+      <header className="flex items-center justify-between pt-1 md:hidden">
+        <div className="flex items-center gap-3">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-base font-semibold text-primary-foreground">
+            {ownerInitials}
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs font-medium text-muted-foreground">
+              {greeting}
+            </span>
+            <h1 className="text-base font-semibold tracking-tight text-foreground">
+              {ownerName}
+            </h1>
+          </div>
+        </div>
+        <Link
+          href="/notifications"
+          aria-label={
+            notificationBadgeCount > 0
+              ? `Notifikasi, ${notificationBadgeCount} perlu perhatian`
+              : "Notifikasi"
+          }
+          className="relative inline-flex size-11 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle"
+        >
+          <Bell className="size-5" aria-hidden="true" />
+          {notificationBadgeCount > 0 && (
+            <span
               aria-hidden="true"
-              className="size-4 shrink-0 rounded object-contain"
-            />
-            <span>Tanya JAWIR</span>
-            <ArrowRight className="size-3.5 text-muted-foreground" />
-          </Link>
-        }
-      />
+              className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[11px] font-medium text-primary-foreground tabular-nums"
+            >
+              {notificationBadgeCount > 99 ? "99+" : notificationBadgeCount}
+            </span>
+          )}
+        </Link>
+      </header>
 
-      <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:items-start">
-        <div className="min-w-0 space-y-10">
-          {/* Daily Briefing */}
-          <section aria-labelledby="briefing-heading">
-            <SectionHeader
-              title="Ringkasan Hari Ini"
-              action={
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/briefings"
-                    className="inline-flex min-h-9 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    Riwayat
-                  </Link>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={generatingBriefing}
-                    onClick={handleGenerateBriefing}
-                    className="min-h-10 gap-1.5 text-xs"
-                  >
-                    <RefreshCw
-                      className={cn(
-                        "size-3.5",
-                        generatingBriefing && "animate-spin"
-                      )}
-                    />
-                    <span>
-                      {generatingBriefing ? "Generating..." : "Generate"}
-                    </span>
-                  </Button>
-                </div>
-              }
-            />
+      <div className="hidden md:block">
+        <PageHeader
+          meta={`${dateLabel} · ${timezone}`}
+          badge={jawirStatusLabel}
+          title={`${greeting}, ${ownerName}`}
+          description="Ringkasan personal, fokus hari ini, dan rekap terbaru."
+          actions={
+            <Link
+              href="/assistant"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              <Sparkles className="size-4" aria-hidden="true" />
+              <span>Tanya JAWIR</span>
+            </Link>
+          }
+        />
+      </div>
 
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {BRIEFING_SPECS.map((spec) => {
-                const isActive = spec.type === selectedBriefingType;
-                return (
-                  <button
-                    key={spec.type}
-                    type="button"
-                    onClick={() => {
-                      setSelectedBriefingType(spec.type);
-                      setBriefingNotice(null);
-                    }}
-                    className={cn(
-                      "min-h-9 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
-                      isActive
-                        ? "border-lavender/50 bg-lavender/15 text-foreground"
-                        : "border-border bg-surface text-muted-foreground hover:bg-accent hover:text-foreground"
-                    )}
-                  >
-                    {BRIEFING_SHORT_LABELS[spec.type]}
-                  </button>
-                );
-              })}
+      {/* 2. Ringkasan Hari Ini (1 Card Utama Interaktif) */}
+      <section aria-label="Ringkasan hari ini">
+        <button
+          type="button"
+          onClick={() => setSummaryOpen(true)}
+          className="grid w-full grid-cols-12 items-center gap-3 rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle sm:gap-5 sm:p-5"
+        >
+          <div className="col-span-8 flex flex-col gap-2 sm:col-span-9">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-foreground">
+                Ringkasan Hari Ini
+              </h2>
+              <span className="font-mono text-xs font-medium text-primary tabular-nums">
+                {hasTasks
+                  ? `${doneTasksCount}/${priorityTasks.length} tugas`
+                  : `${attentionItems.length} prioritas`}
+              </span>
             </div>
 
-            {briefingNotice && (
-              <p className="mb-3 font-mono text-[11px] text-lavender">
-                {briefingNotice}
-              </p>
+            <div className="text-xs text-muted-foreground tabular-nums">
+              {unreadEmailCount} pesan · {recentGitHubEvents.length} aktivitas ·{" "}
+              {recentCalendarEvents.length} agenda
+            </div>
+
+            {hasTasks && (
+              <div
+                className="h-2 w-full overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuenow={taskProgressPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${Math.max(8, taskProgressPct)}%` }}
+                />
+              </div>
             )}
 
-            {activePersistedBriefing ? (
-              <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider",
-                        activePersistedBriefing.mode === "ai_assisted"
-                          ? "bg-lavender/15 text-lavender"
-                          : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {activePersistedBriefing.mode === "ai_assisted"
-                        ? "AI-Assisted"
-                        : "Deterministic"}
-                    </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {activePersistedBriefing.reportingPeriod}
-                    </span>
-                  </div>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {activePersistedBriefing.generatedAt}
-                  </span>
-                </div>
+            <p className="line-clamp-2 text-sm text-muted-foreground text-pretty">
+              {heroHeadline}
+            </p>
+          </div>
 
-                <h3
-                  id="briefing-heading"
-                  className="text-base leading-snug font-medium text-foreground sm:text-lg"
-                >
-                  {activePersistedBriefing.headline}
-                </h3>
-
-                {activePersistedBriefing.aiSummary && (
-                  <div className="mt-3 rounded-lg border border-lavender/30 bg-lavender/5 p-3.5">
-                    <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-lavender">
-                      AI-Assisted Summary (Gemini · Suggestions labeled)
-                    </p>
-                    <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/95">
-                      {activePersistedBriefing.aiSummary}
-                    </p>
-                  </div>
+          <div className="col-span-4 flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface-subtle p-3 sm:col-span-3">
+            <div className="flex size-12 items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
+              J
+            </div>
+            <span
+              role="status"
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                pendingProposals.length > 0
+                  ? "bg-secondary text-primary"
+                  : "bg-success-container text-success"
+              )}
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  pendingProposals.length > 0 ? "bg-primary" : "bg-success"
                 )}
+                aria-hidden="true"
+              />
+              {jawirStatusLabel}
+            </span>
+          </div>
+        </button>
+      </section>
 
-                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                  {activePersistedBriefing.deterministicSummary}
-                </p>
+      {/* 3. Tugas Hari Ini + Quick Capture */}
+      <section aria-label="Tugas hari ini" className="flex flex-col gap-3">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="relative flex size-10 shrink-0 items-center justify-center">
+                <svg
+                  className="size-10 -rotate-90"
+                  viewBox="0 0 36 36"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15"
+                    fill="none"
+                    className="stroke-muted"
+                    strokeWidth="3"
+                  />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15"
+                    fill="none"
+                    className="stroke-primary transition-all duration-300"
+                    strokeWidth="3"
+                    strokeDasharray="94.2"
+                    strokeDashoffset={
+                      94.2 - (94.2 * localProgress.percent) / 100
+                    }
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="absolute font-mono text-[10px] font-semibold text-foreground tabular-nums">
+                  {localProgress.percent}%
+                </span>
+              </div>
+              <div className="flex flex-col">
+                <h2 className="text-base font-semibold text-foreground">
+                  Tugas Hari Ini
+                </h2>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {localProgress.total === 0
+                    ? "Belum ada tugas hari ini"
+                    : `${localProgress.completed}/${localProgress.total} selesai`}
+                </span>
+              </div>
+            </div>
 
-                {activePersistedBriefing.dataFreshness.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-1.5 border-t border-border pt-3">
-                    {activePersistedBriefing.dataFreshness.map((info) => (
+            <Link
+              href="/tasks"
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+            >
+              Lihat Semua
+            </Link>
+          </div>
+
+          <form
+            onSubmit={handleQuickAddSubmit}
+            className="mt-3 flex items-center gap-2"
+          >
+            <Input
+              value={quickInput}
+              onChange={(e) => setQuickInput(e.target.value)}
+              placeholder="Apa tugasmu hari ini?"
+              aria-label="Apa tugasmu hari ini?"
+              disabled={quickSaving}
+              className="h-10 flex-1 bg-surface-subtle text-sm"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={quickSaving || !quickInput.trim()}
+              aria-label="Tambah tugas"
+              className="size-10 shrink-0 rounded-lg bg-primary text-primary-foreground hover:opacity-90"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+            </Button>
+          </form>
+
+          {quickError && (
+            <p className="mt-2 text-xs text-destructive">{quickError}</p>
+          )}
+
+          {pendingConfirm && (
+            <div className="mt-3 space-y-2 rounded-lg border border-border bg-surface-subtle p-3">
+              <p className="text-xs font-medium text-foreground">
+                {pendingConfirm.reason === "multiple_tasks"
+                  ? `Simpan ${pendingConfirm.items.length} tugas?`
+                  : "Konfirmasi waktu tugas:"}
+              </p>
+              <ul className="space-y-1.5">
+                {pendingConfirm.items.map((item, idx) => (
+                  <li
+                    key={`${item.title}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="font-medium text-foreground">
+                      {item.title}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        ({item.scheduledDate}
+                        {item.timeLabel ? ` · ${item.timeLabel}` : ""})
+                      </span>
+                    </span>
+                    {item.ambiguousTimeHour !== null && (
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleAdjustAmbiguousPeriod(idx, "am")}
+                          className="rounded border border-border bg-surface px-2 py-0.5 text-[11px] hover:bg-muted"
+                        >
+                          Pagi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAdjustAmbiguousPeriod(idx, "pm")}
+                          className="rounded border border-border bg-surface px-2 py-0.5 text-[11px] hover:bg-muted"
+                        >
+                          Sore/Malam
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setPendingConfirm(null)}
+                  className="h-8 text-xs"
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={quickSaving}
+                  onClick={handleConfirmQuickBatch}
+                  className="h-8 bg-primary text-xs text-primary-foreground"
+                >
+                  Simpan
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {localTodayTasks.filter((t) => t.status !== "cancelled").length > 0 && (
+            <ul className="mt-3 divide-y divide-border border-t border-border">
+              {localTodayTasks
+                .filter((t) => t.status !== "cancelled")
+                .slice(0, 3)
+                .map((task) => (
+                  <li
+                    key={task.id}
+                    className="flex items-center justify-between gap-2 py-2.5 first:pt-3 last:pb-0"
+                  >
+                    <button
+                      type="button"
+                      disabled={togglingId === task.id}
+                      onClick={() => handleToggleTodayTask(task.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                    >
                       <span
-                        key={info.provider}
                         className={cn(
-                          "rounded-md border px-2 py-0.5 font-mono text-[10px]",
-                          info.stale
-                            ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
-                            : "border-border bg-background text-muted-foreground"
+                          "flex size-5 shrink-0 items-center justify-center rounded border transition-colors",
+                          task.completed
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background"
                         )}
                       >
-                        {info.provider}: {info.stale ? "stale" : "fresh"}
+                        {task.completed && (
+                          <Check className="size-3" aria-hidden="true" />
+                        )}
                       </span>
-                    ))}
-                  </div>
-                )}
+                      <span
+                        className={cn(
+                          "truncate text-sm",
+                          task.completed
+                            ? "text-muted-foreground line-through"
+                            : "font-medium text-foreground"
+                        )}
+                      >
+                        {task.title}
+                      </span>
+                    </button>
+                    {task.dueLabel && (
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        {task.dueLabel}
+                      </span>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          )}
 
-                {activePersistedBriefing.sourceReferences.length > 0 && (
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                    <span className="font-mono uppercase tracking-wider">
-                      Sources:
-                    </span>
-                    {activePersistedBriefing.sourceReferences.map((ref, idx) => (
-                      <span key={`${ref.source}-${idx}`} className="font-mono">
-                        {ref.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
+          {carryoverTasksCount > 0 && (
+            <Link
+              href="/tasks"
+              className="mt-3 flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <span>
+                {carryoverTasksCount} tugas tertunda dari hari sebelumnya
+              </span>
+              <span className="font-medium text-primary">Kelola</span>
+            </Link>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Fokus Hari Ini (Grid 2 Kolom Mobile / 4 Kolom Desktop) */}
+      <section aria-label="Fokus hari ini" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-foreground">
+            Fokus Hari Ini
+          </h2>
+          <Link
+            href="/activity"
+            className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+          >
+            Lihat Semua
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {/* Card 1: Pesan */}
+          <button
+            type="button"
+            onClick={() => setMessagesOpen(true)}
+            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle"
+          >
+            <div className="flex w-full items-center justify-between">
+              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
+                <Mail className="size-4" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="flex w-full items-end justify-between gap-2">
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium text-foreground">
+                  Pesan
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {unreadEmailCount > 0
+                    ? `${unreadEmailCount} belum dibaca`
+                    : "Semua terbaca"}
+                </span>
               </div>
-            ) : (
-              <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Deterministic · Live Workspace
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {briefing.generatedAt}
-                  </span>
-                </div>
-                <h3
-                  id="briefing-heading"
-                  className="text-base leading-snug font-medium text-foreground sm:text-lg"
-                >
-                  {briefing.headline}
-                </h3>
-                <MarkdownContent
-                  content={briefing.summary}
-                  className="mt-2.5 text-muted-foreground"
-                />
+              <span className="shrink-0 font-mono text-sm font-semibold text-foreground tabular-nums">
+                {unreadEmailCount}
+              </span>
+            </div>
+          </button>
 
-                <ul className="mt-5 divide-y divide-border border-t border-border">
-                  {briefing.signals.map((signal) => (
+          {/* Card 2: GitHub */}
+          <Link
+            href="/activity"
+            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+          >
+            <div className="flex w-full items-center justify-between">
+              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
+                <GitCommitHorizontal className="size-4" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="flex w-full items-end justify-between gap-2">
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium text-foreground">
+                  GitHub
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {recentGitHubEvents.length > 0
+                    ? `${recentGitHubEvents.length} aktivitas baru`
+                    : "Belum ada"}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-sm font-semibold text-foreground tabular-nums">
+                {recentGitHubEvents.length}
+              </span>
+            </div>
+          </Link>
+
+          {/* Card 3: Agenda */}
+          <Link
+            href="/activity"
+            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+          >
+            <div className="flex w-full items-center justify-between">
+              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
+                <Calendar className="size-4" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="flex w-full items-end justify-between gap-2">
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium text-foreground">
+                  Agenda
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {recentCalendarEvents.length > 0
+                    ? `${recentCalendarEvents.length} jadwal`
+                    : "Kosong"}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-sm font-semibold text-foreground tabular-nums">
+                {recentCalendarEvents.length}
+              </span>
+            </div>
+          </Link>
+
+          {/* Card 4: Ingatan */}
+          <Link
+            href="/memory"
+            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+          >
+            <div className="flex w-full items-center justify-between">
+              <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
+                <Bookmark className="size-4" aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+            <div className="flex w-full items-end justify-between gap-2">
+              <div className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium text-foreground">
+                  Ingatan
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {recentMemoriesCount > 0
+                    ? `${recentMemoriesCount} tersimpan`
+                    : "Belum ada"}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-sm font-semibold text-foreground tabular-nums">
+                {recentMemoriesCount}
+              </span>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* 4. Rekap Harian AI (1 Card Horizontal Compact) */}
+      <section aria-label="Rekap harian AI" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-foreground">
+            Rekap Harian AI
+          </h2>
+          <Link
+            href="/briefings"
+            className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+          >
+            Riwayat
+          </Link>
+        </div>
+
+        <Link
+          href="/briefings"
+          className="flex items-center gap-3.5 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+        >
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+            <Sparkles className="size-5" aria-hidden="true" />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium text-foreground">
+                {latestRecap?.headline ?? briefing.headline}
+              </span>
+              <ArrowRight
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+            <span className="truncate text-xs text-muted-foreground">
+              {latestRecap ? latestRecap.generatedAt : briefing.generatedAt} ·{" "}
+              {latestRecap?.mode === "ai_assisted"
+                ? "Didukung AI"
+                : "Deterministik"}
+            </span>
+          </div>
+        </Link>
+      </section>
+
+      {/* Bottom Sheet: Detail Ringkasan Hari Ini */}
+      <Sheet open={summaryOpen} onOpenChange={setSummaryOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-4 pb-8 pt-6 sm:mx-auto sm:max-w-xl"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Ringkasan Hari Ini</SheetTitle>
+            <SheetDescription>
+              {dateLabel} · {timezone}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-4 space-y-5">
+            <div className="rounded-xl border border-border bg-surface-subtle p-4">
+              <MarkdownContent
+                content={fullSummaryContent}
+                className="text-sm text-foreground"
+              />
+            </div>
+
+            {(attentionItems.length > 0 || pendingProposals.length > 0) && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Perlu Perhatian ({notificationBadgeCount})
+                  </h3>
+                  <Link
+                    href="/notifications"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => setSummaryOpen(false)}
+                  >
+                    Buka Notifikasi
+                  </Link>
+                </div>
+                <ul className="space-y-1.5">
+                  {pendingProposals.slice(0, 2).map((p) => (
                     <li
-                      key={signal.id}
-                      className="flex flex-col gap-1 py-3 first:pt-3.5 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+                      key={p.id}
+                      className="rounded-lg border border-border bg-surface p-3 text-xs"
                     >
-                      <span className="text-sm text-foreground/90">
-                        {signal.text}
+                      <p className="font-medium text-foreground">{p.title}</p>
+                      <p className="mt-0.5 text-muted-foreground">
+                        {p.previewSummary}
+                      </p>
+                    </li>
+                  ))}
+                  {attentionItems.slice(0, 3).map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface p-3 text-xs"
+                    >
+                      <span className="truncate font-medium text-foreground">
+                        {item.title}
                       </span>
                       <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                        Fact · {signal.source}
+                        {item.dueLabel}
                       </span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
-          </section>
 
-          {/* Recommended for You & Suggested Next Actions */}
-          <section aria-labelledby="recommended-heading">
-            <SectionHeader
-              title="Saran untukmu"
-              count={recommendations.length}
-              action={
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/recommendations"
-                    className="inline-flex min-h-9 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    Tujuan &amp; Riwayat
-                  </Link>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={analyzingProactive}
-                    onClick={handleRunProactive}
-                    className="min-h-10 gap-1.5 text-xs"
-                  >
-                    <RefreshCw
-                      className={cn(
-                        "size-3.5",
-                        analyzingProactive && "animate-spin"
-                      )}
-                    />
-                    <span>{analyzingProactive ? "Menganalisis..." : "Analisis"}</span>
-                  </Button>
-                </div>
-              }
-            />
-            {proactiveNotice && (
-              <p className="mb-3 font-mono text-[11px] text-lavender">
-                {proactiveNotice}
-              </p>
-            )}
-
-            {activeGoals.length > 0 && (
-              <div className="mb-4 rounded-xl border border-border bg-surface p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                    Tujuan Aktif
-                  </span>
-                  <Link
-                    href="/recommendations"
-                    className="font-mono text-[11px] text-lavender hover:underline"
-                  >
-                    Kelola
-                  </Link>
-                </div>
-                <div className="space-y-2.5">
-                  {activeGoals.map((goal) => (
-                    <div key={goal.id} className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-medium text-foreground">
-                          {goal.title}
-                        </span>
-                        <span className="shrink-0 font-mono text-muted-foreground">
-                          {goal.progressPercent}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full bg-lavender transition-all"
-                          style={{ width: `${goal.progressPercent}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {pendingProposals.length > 0 && (
-              <div className="mb-4 space-y-2 rounded-xl border border-lavender/30 bg-lavender/5 p-4">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-lavender">
-                  Usulan Aksi Berikutnya (Perlu Konfirmasi)
-                </p>
-                <div className="divide-y divide-border/70">
-                  {pendingProposals.slice(0, 3).map((proposal) => (
-                    <div
-                      key={proposal.id}
-                      className="flex flex-col gap-2.5 py-2.5 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-sm font-medium text-foreground">
-                          {proposal.title}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {proposal.previewSummary}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={proposalBusyId === proposal.id}
-                          onClick={() =>
-                            handleResolveProposal(proposal, "confirmed")
-                          }
-                          className="min-h-10 text-xs"
-                        >
-                          Setujui
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={proposalBusyId === proposal.id}
-                          onClick={() =>
-                            handleResolveProposal(proposal, "dismissed")
-                          }
-                          className="min-h-10 text-xs"
-                        >
-                          Tolak
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {recommendations.length === 0 ? (
-              <EmptyState
-                title="Belum ada rekomendasi aktif"
-                description="Klik Analisis untuk mengevaluasi pola kerja, progres tujuan, dan koneksi konteks."
-              />
-            ) : (
-              <div className="divide-y divide-border rounded-xl border border-border bg-surface">
-                {recommendations.map((rec) => (
-                  <div key={rec.id} className="space-y-2.5 p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            "rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider",
-                            rec.generationMethod === "ai_assisted"
-                              ? "bg-lavender/15 text-lavender"
-                              : "bg-muted text-muted-foreground"
-                          )}
-                        >
-                          {rec.generationMethod === "ai_assisted"
-                            ? "Berbantuan AI"
-                            : "Deterministik"}
-                        </span>
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {rec.category.replace(/_/g, " ")} · skor {rec.rankScore}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {rec.updatedAt}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3
-                        id="recommended-heading"
-                        className="text-sm font-medium text-foreground"
-                      >
-                        {rec.title}
-                      </h3>
-                      <MarkdownContent
-                        content={rec.description}
-                        className="mt-1 text-sm text-muted-foreground"
-                      />
-                    </div>
-
-                    {rec.supportingEvidence.facts.length > 0 && (
-                      <ul className="space-y-0.5 border-l-2 border-border pl-3 text-[11px] text-muted-foreground">
-                        {rec.supportingEvidence.facts.slice(0, 2).map((fact, idx) => (
-                          <li key={idx}>Fakta: {fact}</li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={recBusyId === rec.id}
-                          onClick={() =>
-                            handleRecommendationFeedback(rec.id, "accepted")
-                          }
-                          className="min-h-9 text-xs"
-                        >
-                          Terima
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={recBusyId === rec.id}
-                          onClick={() =>
-                            handleRecommendationFeedback(rec.id, "snoozed")
-                          }
-                          className="min-h-9 text-xs"
-                        >
-                          Tunda 24j
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={recBusyId === rec.id}
-                          onClick={() =>
-                            handleRecommendationFeedback(rec.id, "dismissed")
-                          }
-                          className="min-h-9 text-xs"
-                        >
-                          Abaikan
-                        </Button>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={recBusyId === rec.id}
-                          onClick={() =>
-                            handleRecommendationFeedback(rec.id, "useful")
-                          }
-                          className="min-h-9 px-2 text-xs text-muted-foreground"
-                        >
-                          Bermanfaat
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={recBusyId === rec.id}
-                          onClick={() =>
-                            handleRecommendationFeedback(rec.id, "not_useful")
-                          }
-                          className="min-h-9 px-2 text-xs text-muted-foreground"
-                        >
-                          Kurang tepat
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Items that need attention (Real Intelligence Insights + Fallback Attention) */}
-          <section aria-labelledby="attention-heading">
-            <SectionHeader
-              title="Perlu Perhatian"
-              count={insights.length > 0 ? insights.length : attentionItems.length}
-              action={
-                <div className="flex items-center gap-2">
-                  {lastCheckAt && (
-                    <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
-                      Diperiksa {lastCheckAt}
-                    </span>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={checkingRules}
-                    onClick={handleRunCheck}
-                    className="min-h-10 gap-1.5 text-xs"
-                  >
-                    <RefreshCw
-                      className={cn(
-                        "size-3.5",
-                        checkingRules && "animate-spin"
-                      )}
-                    />
-                    <span>{checkingRules ? "Memeriksa..." : "Periksa"}</span>
-                  </Button>
-                </div>
-              }
-            />
-            {checkNotice && (
-              <p className="mb-3 font-mono text-[11px] text-lavender">
-                {checkNotice}
-              </p>
-            )}
-            {insights.length === 0 && attentionItems.length === 0 ? (
-              <EmptyState
-                title="Tidak ada hal mendesak saat ini"
-                description="Jalankan pemeriksaan kecerdasan deterministik atau tambahkan tugas bertenggat untuk memunculkan sinyal proaktif."
-              />
-            ) : insights.length > 0 ? (
-              <div
-                id="attention-heading"
-                className="divide-y divide-border border-y border-border"
-              >
-                {insights.map((insight) => (
-                  <div
-                    key={insight.id}
-                    className="space-y-2.5 py-3.5 sm:px-2"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "size-1.5 shrink-0 rounded-full",
-                              insight.priority === "critical"
-                                ? "bg-destructive"
-                                : insight.priority === "high"
-                                  ? "bg-lavender"
-                                  : "bg-muted-foreground"
-                            )}
-                          />
-                          <span className="text-sm font-medium text-foreground">
-                            {insight.title}
-                          </span>
-                          {insight.status === "new" && (
-                            <span className="rounded bg-lavender-soft px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-                              BARU
-                            </span>
-                          )}
-                        </div>
-                        <MarkdownContent
-                          content={insight.description}
-                          className="pl-3.5 text-sm text-muted-foreground"
-                        />
-                      </div>
-                      <span className="shrink-0 rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
-                        {insight.priority}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pl-3.5">
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {insight.source} · {insight.timestamp}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {insight.relatedUrl && (
-                          <Link
-                            href={insight.relatedUrl}
-                            target={
-                              insight.relatedUrl.startsWith("http")
-                                ? "_blank"
-                                : undefined
-                            }
-                            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-accent"
-                          >
-                            <span>Buka</span>
-                            <ExternalLink className="size-3" />
-                          </Link>
-                        )}
-                        {insight.status === "new" && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={insightBusyId === insight.id}
-                            onClick={() =>
-                              handleInsightAction(insight.id, "read")
-                            }
-                            className="min-h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
-                          >
-                            <Check className="mr-1 size-3" />
-                            Dibaca
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={insightBusyId === insight.id}
-                          onClick={() =>
-                            handleInsightAction(insight.id, "snoozed")
-                          }
-                          className="min-h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
-                        >
-                          <Clock className="mr-1 size-3" />
-                          Tunda 4j
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={insightBusyId === insight.id}
-                          onClick={() =>
-                            handleInsightAction(insight.id, "dismissed")
-                          }
-                          className="min-h-9 px-2 text-xs text-muted-foreground hover:text-destructive"
-                        >
-                          <X className="mr-1 size-3" />
-                          Abaikan
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div
-                id="attention-heading"
-                className="divide-y divide-border border-y border-border"
-              >
-                {attentionItems.map((item) => (
-                  <Link
-                    key={item.id}
-                    href="/projects"
-                    className="group flex min-h-14 items-start justify-between gap-4 py-3.5 transition-colors hover:bg-surface-subtle/60 sm:px-2"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            item.severity === "urgent"
-                              ? "bg-destructive"
-                              : item.severity === "warning"
-                                ? "bg-lavender"
-                                : "bg-muted-foreground"
-                          )}
-                        />
-                        <span className="text-sm font-medium text-foreground group-hover:underline">
-                          {item.title}
-                        </span>
-                      </div>
-                      <p className="pl-3.5 text-xs leading-relaxed text-muted-foreground">
-                        {item.reason}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span
-                        className={cn(
-                          "rounded-md border px-2 py-0.5 font-mono text-[11px]",
-                          item.severity === "urgent"
-                            ? "border-destructive/40 bg-destructive/10 text-destructive"
-                            : item.severity === "warning"
-                              ? "border-lavender/40 bg-lavender-soft text-foreground"
-                              : "border-border bg-surface-subtle text-muted-foreground"
-                        )}
-                      >
-                        {item.dueLabel}
-                      </span>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        {item.projectName}
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Suggested priorities */}
-          <section aria-labelledby="priorities-heading">
-            <SectionHeader
-              title="Prioritas & Tugas Terbuka"
-              count={`${priorityTasks.filter((p) => p.completed).length}/${priorityTasks.length}`}
-            />
-            {taskError && (
-              <p role="alert" className="mb-3 text-xs text-destructive">
-                {taskError}
-              </p>
-            )}
-            {priorityTasks.length === 0 ? (
-              <EmptyState
-                title="Belum ada tugas"
-                description="Gunakan Catat Cepat atau buka Proyek untuk menambahkan tugas pertamamu."
-                action={
+            {priorityTasks.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Tugas Prioritas ({doneTasksCount}/{priorityTasks.length})
+                  </h3>
                   <Link
                     href="/projects"
-                    className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-4 text-sm font-medium text-foreground hover:bg-accent"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => setSummaryOpen(false)}
                   >
-                    Buka Proyek
+                    Semua Tugas
                   </Link>
-                }
-              />
-            ) : (
-              <div
-                id="priorities-heading"
-                className="divide-y divide-border border-y border-border"
-              >
-                {priorityTasks.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={togglingId === item.id}
-                    onClick={() => handleTogglePriority(item.id)}
-                    aria-pressed={item.completed}
-                    className="flex min-h-14 w-full items-start gap-3 py-3.5 text-left transition-colors hover:bg-surface-subtle/60 disabled:opacity-60 sm:px-2"
-                  >
-                    <span
-                      className={cn(
-                        "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-                        item.completed
-                          ? "border-lavender bg-lavender text-primary-foreground"
-                          : "border-input bg-transparent"
-                      )}
+                </div>
+                <ul className="space-y-1.5">
+                  {priorityTasks.slice(0, 4).map((task) => (
+                    <li
+                      key={task.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface p-2.5"
                     >
-                      {item.completed && <Check className="size-3.5" />}
-                    </span>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p
-                        className={cn(
-                          "text-sm font-medium",
-                          item.completed
-                            ? "text-muted-foreground line-through"
-                            : "text-foreground"
-                        )}
+                      <button
+                        type="button"
+                        disabled={togglingId === task.id}
+                        onClick={() => handleTogglePriority(task.id)}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                       >
-                        {item.title}
-                      </p>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        {item.projectName ?? "Tugas Personal"} · {item.dueLabel}
-                        {item.isPriority ? " · Prioritas" : ""}
-                      </p>
-                    </div>
-                  </button>
-                ))}
+                        <span
+                          className={cn(
+                            "flex size-5 shrink-0 items-center justify-center rounded border",
+                            task.completed
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background"
+                          )}
+                        >
+                          {task.completed && <Check className="size-3" />}
+                        </span>
+                        <span
+                          className={cn(
+                            "truncate text-xs font-medium",
+                            task.completed
+                              ? "text-muted-foreground line-through"
+                              : "text-foreground"
+                          )}
+                        >
+                          {task.title}
+                        </span>
+                      </button>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        {task.dueLabel}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
-          </section>
-        </div>
 
-        {/* Secondary column: Quick Capture + Jawir Shortcut + Recent Activity */}
-        <div className="min-w-0 space-y-10">
-          <section aria-labelledby="capture-heading">
-            <SectionHeader
-              title="Catat Cepat"
-              action={
-                <div className="flex gap-1">
-                  {(["note", "task"] as const).map((kind) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => setCaptureKind(kind)}
-                      className={cn(
-                        "rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors",
-                        captureKind === kind
-                          ? "bg-lavender-soft text-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {kind === "task" ? "Tugas" : "Catatan"}
-                    </button>
-                  ))}
+            {recommendations.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Saran Proaktif
+                  </h3>
+                  <Link
+                    href="/recommendations"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => setSummaryOpen(false)}
+                  >
+                    Lihat Semua
+                  </Link>
                 </div>
-              }
-            />
-            <form
-              id="capture-heading"
-              onSubmit={handleQuickCapture}
-              className="space-y-3 rounded-xl border border-border bg-surface p-4"
-            >
-              <label htmlFor="home-quick-capture" className="sr-only">
-                Simpan catatan atau tugas
-              </label>
-              <div className="flex gap-2">
-                <Input
-                  id="home-quick-capture"
-                  value={captureText}
-                  onChange={(e) => setCaptureText(e.target.value)}
-                  placeholder={
-                    captureKind === "task"
-                      ? "Tambah tugas prioritas..."
-                      : "Tulis catatan atau ide singkat..."
-                  }
-                  className="min-h-11 flex-1 bg-background"
-                />
-                <Button
-                  type="submit"
-                  disabled={!captureText.trim() || capturePending}
-                  className="min-h-11 shrink-0 gap-1.5 px-3.5"
-                >
-                  <Plus className="size-4" />
-                  <span>{capturePending ? "..." : "Tambah"}</span>
-                </Button>
-              </div>
-
-              {captureFeedback && (
-                <p
-                  role={captureFeedback.type === "error" ? "alert" : "status"}
-                  className={cn(
-                    "font-mono text-[11px]",
-                    captureFeedback.type === "error"
-                      ? "text-destructive"
-                      : "text-lavender"
-                  )}
-                >
-                  {captureFeedback.message}
+                <p className="rounded-lg border border-border bg-surface p-3 text-xs text-muted-foreground">
+                  {recommendations[0]?.title}
                 </p>
-              )}
-
-              <div className="flex items-center justify-between pt-0.5 text-xs text-muted-foreground">
-                <span>Simpan deterministik · 0 panggilan AI</span>
-                <Link
-                  href="/memory"
-                  className="font-medium text-foreground underline-offset-4 hover:underline"
-                >
-                  Buka Ingatan
-                </Link>
               </div>
-            </form>
-          </section>
+            )}
 
-          <section aria-labelledby="jarvis-shortcut-heading">
-            <SectionHeader title="Perintah JAWIR" />
-            <Link
-              id="jarvis-shortcut-heading"
-              href="/assistant"
-              className="group flex min-h-14 items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle px-4 py-3.5 transition-colors hover:border-lavender/40 hover:bg-surface"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/icons/Icon%20Jawir%20app.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="size-6 shrink-0 rounded-md object-contain"
-                />
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-medium text-foreground">
-                    Buka ruang perintah JAWIR
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    Obrolan, suara, gambar, dokumen &amp; konfirmasi tindakan
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-lavender" />
-            </Link>
-          </section>
-
-          {(importantEmails.length > 0 ||
-            recentDriveFiles.length > 0 ||
-            recentCalendarEvents.length > 0) && (
-          <section aria-labelledby="google-signals-heading">
-            <SectionHeader
-              title="Sinyal Gmail & Drive"
-              count={`${unreadEmailCount} belum dibaca`}
-              action={
-                <Link
-                  href="/settings?section=integrations"
-                  className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <span>Kelola</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              }
-            />
-              <div
-                id="google-signals-heading"
-                className="divide-y divide-border border-y border-border"
+            <div className="flex gap-2 pt-2">
+              <Link
+                href="/briefings"
+                onClick={() => setSummaryOpen(false)}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-border bg-surface px-4 text-xs font-medium text-foreground hover:bg-surface-subtle"
               >
-                {recentCalendarEvents.slice(0, 2).map((evt) => (
-                  <div key={evt.id} className="flex items-start justify-between gap-2 py-3">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
-                        <Calendar className="size-3.5 shrink-0 text-lavender" />
-                        <span className="truncate">{evt.title}</span>
+                Buka Rekap Lengkap
+              </Link>
+              <Link
+                href="/assistant"
+                onClick={() => setSummaryOpen(false)}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground hover:opacity-90"
+              >
+                Tanya JAWIR
+              </Link>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Bottom Sheet: Daftar Pesan Masuk */}
+      <Sheet open={messagesOpen} onOpenChange={setMessagesOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl px-4 pb-8 pt-6 sm:mx-auto sm:max-w-xl"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle>Pesan Masuk ({unreadEmailCount} belum dibaca)</SheetTitle>
+            <SheetDescription>
+              Ringkasan pesan penting yang tersinkronisasi.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="mt-4 space-y-2.5">
+            {importantEmails.length === 0 ? (
+              <p className="rounded-xl border border-border bg-surface-subtle p-4 text-xs text-muted-foreground">
+                Tidak ada pesan penting saat ini.
+              </p>
+            ) : (
+              importantEmails.map((msg) => (
+                <div
+                  key={msg.messageId}
+                  className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {msg.subject}
                       </p>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        Calendar · {evt.timestamp}
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {msg.sender} · {msg.timestamp}
                       </p>
                     </div>
-                    {evt.url && (
-                      <a
-                        href={evt.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${evt.title}`}
-                        className="shrink-0 text-muted-foreground hover:text-foreground"
-                      >
-                        <ExternalLink className="size-3.5" />
-                      </a>
+                    {msg.isUnread && (
+                      <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-primary">
+                        Baru
+                      </span>
                     )}
                   </div>
-                ))}
-
-                {importantEmails.slice(0, 3).map((msg) => (
-                  <div key={msg.messageId} className="flex items-start justify-between gap-2 py-3">
-                    <button
+                  <div className="flex items-center gap-2">
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       disabled={emailDetailLoading}
                       onClick={() => handleOpenEmailDetail(msg.messageId)}
-                      className="min-w-0 flex-1 space-y-0.5 text-left"
+                      className="h-8 text-xs"
                     >
-                      <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground hover:underline">
-                        <Mail className="size-3.5 shrink-0 text-lavender" />
-                        <span className="truncate">{msg.subject}</span>
-                      </p>
-                      <p className="truncate font-mono text-[11px] text-muted-foreground">
-                        {msg.sender} · {msg.isUnread ? "Belum dibaca" : "Dibaca"}
-                        {msg.isImportant ? " · Penting" : ""} · {msg.timestamp}
-                      </p>
-                    </button>
+                      {emailDetailLoading ? "Memuat..." : "Pratinjau"}
+                    </Button>
                     <a
                       href={msg.webUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`Open ${msg.subject} in Gmail`}
-                      className="shrink-0 text-muted-foreground hover:text-foreground"
+                      className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-primary hover:underline"
                     >
-                      <ExternalLink className="size-3.5" />
+                      <span>Buka Gmail</span>
+                      <ExternalLink className="size-3" aria-hidden="true" />
                     </a>
                   </div>
-                ))}
-
-                {recentDriveFiles.slice(0, 2).map((file) => (
-                  <div key={file.id} className="flex items-start justify-between gap-2 py-3">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
-                        <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span className="truncate">{file.name}</span>
-                      </p>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        Drive · {file.timestamp}
-                      </p>
-                    </div>
-                    <a
-                      href={file.webUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Open ${file.name} in Drive`}
-                      className="shrink-0 text-muted-foreground hover:text-foreground"
-                    >
-                      <ExternalLink className="size-3.5" />
-                    </a>
-                  </div>
-                ))}
-              </div>
-          </section>
-          )}
-
-          {recentGitHubEvents.length > 0 && (
-          <section aria-labelledby="github-activity-heading">
-            <SectionHeader
-              title="Aktivitas GitHub"
-              count={recentGitHubEvents.length}
-              action={
-                <Link
-                  href="/settings?section=integrations"
-                  className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <span>Sinkronkan</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              }
-            />
-              <div
-                id="github-activity-heading"
-                className="divide-y divide-border border-y border-border"
-              >
-                {recentGitHubEvents.map((evt) => (
-                  <div key={evt.id} className="space-y-1 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 truncate text-sm font-medium text-foreground">
-                        {evt.title}
-                      </p>
-                      {evt.url && (
-                        <a
-                          href={evt.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open ${evt.title} on GitHub`}
-                          className="shrink-0 text-muted-foreground hover:text-foreground"
-                        >
-                          <ExternalLink className="size-3.5" />
-                        </a>
-                      )}
-                    </div>
-                    <p className="font-mono text-[11px] text-muted-foreground">
-                      {evt.repoFullName} · {evt.eventType} · {evt.timestamp}
-                    </p>
-                  </div>
-                ))}
-              </div>
-          </section>
-          )}
-
-          <section aria-labelledby="recent-activity-heading">
-            <SectionHeader
-              title="Aktivitas Terbaru"
-              action={
-                <Link
-                  href="/activity"
-                  className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <span>Lihat semua</span>
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              }
-            />
-            {recentActivities.length === 0 ? (
-              <EmptyState
-                title="Belum ada aktivitas"
-                description="Tindakan yang kamu lakukan di Proyek, Ingatan, dan Pengaturan akan muncul di sini."
-              />
-            ) : (
-              <div
-                id="recent-activity-heading"
-                className="divide-y divide-border border-y border-border"
-              >
-                {recentActivities.map((event) => (
-                  <ActivityItem key={event.id} event={event} compact />
-                ))}
-              </div>
+                </div>
+              ))
             )}
-          </section>
-        </div>
-      </div>
 
+            <Link
+              href="/activity"
+              onClick={() => setMessagesOpen(false)}
+              className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-border bg-surface px-4 text-xs font-medium text-foreground hover:bg-surface-subtle"
+            >
+              Lihat Semua di Aktivitas
+            </Link>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Dialog Pratinjau Email */}
       <Dialog
         open={Boolean(emailDetail)}
         onOpenChange={(open) => {
           if (!open) setEmailDetail(null);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>{emailDetail?.subject}</DialogTitle>
-            <DialogDescription>
-              {emailDetail?.sender} · Pratinjau metadata (lampiran tidak diunduh)
-            </DialogDescription>
+            <DialogTitle className="text-base">
+              {emailDetail?.subject}
+            </DialogTitle>
+            <DialogDescription>{emailDetail?.sender}</DialogDescription>
           </DialogHeader>
-          {emailDetail && (
-            <div className="space-y-4 text-sm">
-              <p className="leading-relaxed text-muted-foreground">
-                {emailDetail.snippet || "Cuplikan pratinjau tidak tersedia."}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {emailDetail.labels.map((label) => (
-                  <span
-                    key={label}
-                    className="rounded-md bg-surface-subtle px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
-              <a
-                href={emailDetail.webUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface-subtle px-3.5 text-sm font-medium text-foreground hover:bg-accent"
-              >
-                <ExternalLink className="size-4" />
-                <span>Buka di Gmail</span>
-              </a>
-            </div>
+          <p className="text-sm leading-relaxed text-foreground/90">
+            {emailDetail?.snippet}
+          </p>
+          {emailDetail?.webUrl && (
+            <a
+              href={emailDetail.webUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground"
+            >
+              <span>Buka di Gmail</span>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
           )}
         </DialogContent>
       </Dialog>

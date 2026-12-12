@@ -133,9 +133,14 @@ export const tasks = pgTable(
       onDelete: "cascade",
     }),
     title: text("title").notNull(),
+    description: text("description"),
+    scheduledDate: text("scheduled_date"),
     completed: boolean("completed").notNull().default(false),
+    status: text("status").notNull().default("todo"),
     isPriority: boolean("is_priority").notNull().default(false),
     dueAt: timestamp("due_at", { withTimezone: true }),
+    reminderAt: timestamp("reminder_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -146,6 +151,7 @@ export const tasks = pgTable(
   (table) => [
     index("tasks_owner_idx").on(table.ownerId),
     index("tasks_project_idx").on(table.projectId),
+    index("tasks_owner_scheduled_idx").on(table.ownerId, table.scheduledDate),
   ]
 );
 

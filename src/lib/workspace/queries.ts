@@ -70,6 +70,9 @@ export interface HomeDashboardData {
   briefing: DeterministicBriefing;
   attentionItems: HomeAttentionTask[];
   priorityTasks: (TaskRow & { projectName: string | null })[];
+  todayTasks: (TaskRow & { projectName: string | null })[];
+  todayProgress: DailyProgressMetrics;
+  carryoverTasksCount: number;
   recentMemoriesCount: number;
   recentActivities: ActivityLogRow[];
   recentGitHubEvents: ExternalEventRow[];
@@ -86,6 +89,13 @@ export interface HomeDashboardData {
   activeGoals: GoalRow[];
 }
 
+import {
+  computeDailyProgress,
+  filterTasksForDate,
+  getCarryoverUnfinishedTasks,
+  getJakartaDateKey,
+  type DailyProgressMetrics,
+} from "@/core/tasks/daily-tasks-pure";
 import {
   formatJakartaDate as formatJakartaDateId,
   formatJakartaTimestamp as formatJakartaTimestampId,
@@ -407,6 +417,19 @@ export async function getHomeDashboardData(
     ],
   };
 
+  const todayDateKey = getJakartaDateKey(now);
+  const allTasksWithProject = taskRows.map((task) => ({
+    ...task,
+    projectName:
+      (task.projectId && projectNameMap.get(task.projectId)) || null,
+  }));
+  const todayTasks = filterTasksForDate(allTasksWithProject, todayDateKey);
+  const todayProgress = computeDailyProgress(todayTasks);
+  const carryoverTasksCount = getCarryoverUnfinishedTasks(
+    allTasksWithProject,
+    todayDateKey
+  ).length;
+
   return {
     profile,
     dateLabel: formatJakartaDate(now, profile.timezone),
@@ -414,6 +437,9 @@ export async function getHomeDashboardData(
     briefing,
     attentionItems,
     priorityTasks,
+    todayTasks,
+    todayProgress,
+    carryoverTasksCount,
     recentMemoriesCount: memoryRows.length,
     recentActivities: activityRows,
     recentGitHubEvents: githubEvents,
@@ -431,6 +457,49 @@ export async function getHomeDashboardData(
     ),
     pendingProposals: pendingProposalRows,
     activeGoals: activeGoalRows,
+  };
+}
+
+export async function getDailyTasksPageData(
+  profile: ProfileRow,
+  requestedDateKey?: string
+) {
+  const todayDateKey = getJakartaDateKey();
+  const targetDateKey =
+    requestedDateKey && /^\d{4}-\d{2}-\d{2}$/.test(requestedDateKey)
+      ? requestedDateKey
+      : todayDateKey;
+
+  const [projectRows, taskRows] = await Promise.all([
+    db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.ownerId, profile.id))
+      .orderBy(desc(projects.updatedAt)),
+    db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.ownerId, profile.id))
+      .orderBy(asc(tasks.completed), desc(tasks.isPriority), asc(tasks.dueAt)),
+  ]);
+
+  const projectNameMap = new Map(projectRows.map((p) => [p.id, p.name]));
+  const allTasks = taskRows.map((t) => ({
+    ...t,
+    projectName: (t.projectId && projectNameMap.get(t.projectId)) || null,
+  }));
+
+  const tasksForDate = filterTasksForDate(allTasks, targetDateKey);
+  const progress = computeDailyProgress(tasksForDate);
+  const carryoverTasks = getCarryoverUnfinishedTasks(allTasks, todayDateKey);
+
+  return {
+    todayDateKey,
+    targetDateKey,
+    tasksForDate,
+    progress,
+    carryoverTasks,
+    projects: projectRows,
   };
 }
 

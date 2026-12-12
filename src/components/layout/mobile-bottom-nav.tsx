@@ -3,8 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MOBILE_NAV_ITEMS } from "@/lib/navigation";
+import { Bookmark, Folder, Home, Settings, Sparkles } from "lucide-react";
 import { cn } from "cn";
+
+const PILL_ITEMS = [
+  { id: "home", label: "Beranda", href: "/", icon: Home },
+  { id: "projects", label: "Proyek", href: "/projects", icon: Folder },
+  { id: "memory", label: "Ingatan", href: "/memory", icon: Bookmark },
+  { id: "settings", label: "Pengaturan", href: "/settings", icon: Settings },
+] as const;
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -35,80 +42,49 @@ export function MobileBottomNav() {
     };
   }, []);
 
-  if (keyboardOpen) return null;
+  // On /assistant, the conversational composer owns the bottom viewport
+  if (keyboardOpen || pathname.startsWith("/assistant")) return null;
 
   return (
     <nav
       aria-label="Navigasi seluler"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-4 z-40 px-4 md:hidden"
     >
-      <div className="grid grid-cols-5">
-        {MOBILE_NAV_ITEMS.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-          const Icon = item.icon;
+      <div className="mx-auto flex max-w-md items-center gap-3">
+        <div className="grid flex-1 grid-cols-4 items-center rounded-full border border-border bg-surface p-1.5 shadow-sm">
+          {PILL_ITEMS.map((item) => {
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+            const Icon = item.icon;
 
-          if (item.id === "assistant") {
             return (
               <Link
                 key={item.id}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
+                aria-label={item.label}
                 className={cn(
-                  "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] transition-colors",
+                  "flex h-10 items-center justify-center rounded-full transition-colors",
                   isActive
-                    ? "font-semibold text-foreground"
-                    : "font-medium text-foreground/85 hover:text-foreground"
+                    ? "bg-secondary text-primary"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 h-0.5 w-7 rounded-full bg-lavender"
-                  />
-                )}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/icons/Icon%20Jawir%20app.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="size-6 shrink-0 object-contain"
-                />
-                <span className="truncate leading-none">{item.mobileLabel}</span>
+                <Icon className="size-5" aria-hidden="true" />
               </Link>
             );
-          }
+          })}
+        </div>
 
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] transition-colors",
-                isActive
-                  ? "font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 h-0.5 w-7 rounded-full bg-lavender"
-                />
-              )}
-              <Icon
-                className={cn(
-                  "size-5 shrink-0",
-                  isActive ? "text-lavender" : "text-muted-foreground"
-                )}
-              />
-              <span className="truncate leading-none">{item.mobileLabel}</span>
-            </Link>
-          );
-        })}
+        <Link
+          href="/assistant"
+          aria-label="Buka JAWIR AI"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:opacity-90"
+        >
+          <Sparkles className="size-5" aria-hidden="true" />
+        </Link>
       </div>
     </nav>
   );

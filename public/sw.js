@@ -1,6 +1,6 @@
-// JAWIR App-Shell & Web Push Service Worker (v2)
+// JAWIR App-Shell & Web Push Service Worker (v3)
 // Privacy-first: NEVER caches /api/*, /auth/*, or authenticated HTML responses.
-const STATIC_CACHE = "jawir-static-v2";
+const STATIC_CACHE = "jawir-static-v3";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/icons/icon.svg",
@@ -9,6 +9,7 @@ const PRECACHE_ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_ASSETS))
   );
@@ -41,6 +42,11 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never cache unhashed dev server chunks on localhost
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+    return;
+  }
 
   // Never intercept API or auth endpoints
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) {
@@ -99,7 +105,7 @@ function sanitizeRelativePath(rawUrl) {
 self.addEventListener("push", (event) => {
   let payload = {
     title: "JAWIR",
-    body: "You have a new notification in your inbox.",
+    body: "Ada pengingat atau pembaruan baru di JAWIR.",
     url: "/notifications",
     tag: "jawir-general",
   };
@@ -136,6 +142,8 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: payload.tag,
+      renotify: false,
+      timestamp: Date.now(),
       data: { url: payload.url },
     })
   );

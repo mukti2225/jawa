@@ -77,7 +77,24 @@ export const RULE_REGISTRY: readonly RuleDefinition[] = [
       const results: EvaluatedInsightCandidate[] = [];
 
       for (const task of snapshot.tasks) {
-        if (task.completed || !task.dueAt) continue;
+        if (task.completed || task.status === "cancelled") continue;
+
+        if (task.reminderAt && task.reminderAt.getTime() <= nowMs) {
+          results.push({
+            ruleId: "task.deadline_24h",
+            source: "tasks",
+            title: `Pengingat tugas: ${task.title}`,
+            description: "Waktu pengingat tugas telah tiba.",
+            priority: task.isPriority ? "high" : "medium",
+            relatedResourceType: "task",
+            relatedResourceId: task.id,
+            relatedUrl: "/tasks",
+            dedupKey: `rule:task.reminder_due:${task.id}:${task.reminderAt.toISOString()}`,
+            expiresAt: task.dueAt ?? new Date(nowMs + 24 * 3600 * 1000),
+          });
+        }
+
+        if (!task.dueAt) continue;
         const dueMs = task.dueAt.getTime();
         if (dueMs >= nowMs && dueMs <= maxMs) {
           const hoursLeft = Math.max(1, Math.round((dueMs - nowMs) / 3600000));
@@ -89,7 +106,7 @@ export const RULE_REGISTRY: readonly RuleDefinition[] = [
             priority: "high",
             relatedResourceType: "task",
             relatedResourceId: task.id,
-            relatedUrl: "/projects",
+            relatedUrl: "/tasks",
             dedupKey: `rule:task.deadline_24h:${task.id}`,
             expiresAt: task.dueAt,
           });
@@ -110,7 +127,13 @@ export const RULE_REGISTRY: readonly RuleDefinition[] = [
     evaluate: (snapshot) => {
       const nowMs = snapshot.now.getTime();
       return snapshot.tasks
-        .filter((t) => !t.completed && t.dueAt && t.dueAt.getTime() < nowMs)
+        .filter(
+          (t) =>
+            !t.completed &&
+            t.status !== "cancelled" &&
+            t.dueAt &&
+            t.dueAt.getTime() < nowMs
+        )
         .map((task) => ({
           ruleId: "task.overdue",
           source: "tasks",

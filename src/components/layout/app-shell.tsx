@@ -57,6 +57,9 @@ export function AppShell({
     return <div className="min-h-dvh bg-background text-foreground">{children}</div>;
   }
 
+  const isHomeRoute = pathname === "/";
+  const isAssistantRoute = pathname.startsWith("/assistant");
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
       {/* Desktop persistent command sidebar */}
@@ -66,41 +69,41 @@ export function AppShell({
         onOpenCapture={() => setCaptureOpen(true)}
       />
 
-      {/* Mobile compact header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-3 backdrop-blur-md md:hidden">
-        <Link
-          href="/"
-          aria-label="Beranda JAWIR AI"
-          className="flex min-h-11 items-center px-1 text-sm font-semibold tracking-tight text-foreground"
-        >
-          <span className="inline-flex items-center rounded-md px-1.5 py-0.5 dark:bg-white/95">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/Logo%20Jawir%20AI.png"
-              alt="JAWIR AI"
-              className="h-6 w-auto object-contain"
-            />
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => setCaptureOpen(true)}
-            aria-label="Buka catat cepat"
-            className="min-h-11 min-w-11 text-muted-foreground hover:text-foreground"
+      {/* Mobile compact header (Home & Assistant render their own Stitch headers) */}
+      {!isHomeRoute && !isAssistantRoute && (
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
+          <Link
+            href="/"
+            aria-label="Beranda JAWIR AI"
+            className="flex min-h-10 items-center gap-2 rounded-lg text-sm font-semibold tracking-tight text-foreground"
           >
-            <Plus className="size-4" />
-          </Button>
+            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+              J
+            </span>
+            <span>
+              Jawir<span className="font-normal text-muted-foreground">ai</span>
+            </span>
+          </Link>
 
-          <NotificationBell unreadCount={unreadNotifications} compact />
-        </div>
-      </header>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setCaptureOpen(true)}
+              aria-label="Buat item baru"
+              className="size-10 rounded-full text-foreground hover:bg-surface-subtle"
+            >
+              <Plus className="size-5" />
+            </Button>
+
+            <NotificationBell unreadCount={unreadNotifications} compact />
+          </div>
+        </header>
+      )}
 
       {/* Main workspace area */}
-      <main className="min-w-0 pb-24 md:pl-60 md:pb-12 lg:pl-64">
+      <main className="min-w-0 pb-28 md:pl-60 md:pb-12 lg:pl-64">
         <PwaStatusBanner />
         {lastCaptured && (
           <div

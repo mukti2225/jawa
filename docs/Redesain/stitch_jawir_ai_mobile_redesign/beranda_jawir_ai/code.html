@@ -1,0 +1,368 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beranda — JAWIR AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#2D6A4F',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F4EA',
+        'on-success-container': '#1E4631',
+        'light-primary': '#432A1E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#5C4033',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#6B5B54',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#F3EFEA',
+        'light-on-secondary-container': '#432A1E',
+        'light-tertiary': '#1B3434',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#324B4B',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFFFFF',
+        'light-on-background': '#1E1B1A',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#EBEAE8',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F9F9F8',
+        'light-surface-container': '#F3F2F0',
+        'light-surface-container-high': '#ECEAE7',
+        'light-surface-container-highest': '#E5E3DF',
+        'light-on-surface': '#1E1B1A',
+        'light-surface-variant': '#F3F2F0',
+        'light-on-surface-variant': '#504440',
+        'light-outline': '#7A7471',
+        'light-outline-variant': '#E4E2DF',
+        'light-inverse-surface': '#33302E',
+        'light-inverse-on-surface': '#F7F7F6',
+        'light-inverse-primary': '#E6BEAD',
+        'dark-primary': '#E6BEAD',
+        'dark-on-primary': '#432A1F',
+        'dark-primary-container': '#5C4033',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#D7C2BA',
+        'dark-on-secondary': '#3B2E28',
+        'dark-secondary-container': '#55463F',
+        'dark-on-secondary-container': '#F4DED5',
+        'dark-tertiary': '#B0CCCB',
+        'dark-on-tertiary': '#1B3435',
+        'dark-tertiary-container': '#324B4B',
+        'dark-on-tertiary-container': '#CCE8E7',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#161312',
+        'dark-on-background': '#E9E1DE',
+        'dark-surface': '#161312',
+        'dark-surface-dim': '#161312',
+        'dark-surface-bright': '#3C3837',
+        'dark-surface-container-lowest': '#100E0C',
+        'dark-surface-container-low': '#1E1B1A',
+        'dark-surface-container': '#221F1E',
+        'dark-surface-container-high': '#2D2928',
+        'dark-surface-container-highest': '#383432',
+        'dark-on-surface': '#E9E1DE',
+        'dark-surface-variant': '#504440',
+        'dark-on-surface-variant': '#D4C3BD',
+        'dark-outline': '#9C8E88',
+        'dark-outline-variant': '#504440',
+        'dark-inverse-surface': '#E9E1DE',
+        'dark-inverse-on-surface': '#33302E',
+        'dark-inverse-primary': '#765749',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '28px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>[hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Greeting Header (matches reference Screen 1) -->
+    <header class="pt-gutter-lg px-page-margin pb-gutter-sm flex items-center justify-between">
+      <div class="flex items-center gap-gutter-md">
+        <div class="w-11 h-11 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-headline text-title-md shrink-0">
+          RM
+        </div>
+        <div class="flex flex-col">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Selamat malam</span>
+          <h1 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Raehan Mukti</h1>
+        </div>
+      </div>
+
+      <button data-component-id="button-icon-notif" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifikasi, 17 belum dibaca" class="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">
+        <i data-lucide="bell" class="w-5 h-5" aria-hidden="true"></i>
+        <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-light-primary text-light-on-primary font-mono text-label-sm tabular-nums">
+          <span data-design-text-token="label-sm">17</span>
+        </span>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Hero Daily Summary Card (matches "Your Daily Goals" proportions) -->
+      <section aria-label="Ringkasan hari ini">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg grid grid-cols-12 items-center gap-gutter-md">
+          <div class="col-span-8 flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Ringkasan Hari Ini</h2>
+            </div>
+
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">4 pesan · 5 commit</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-light-primary tabular-nums">75%</span>
+            </div>
+
+            <!-- Progress Track -->
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100">
+              <div class="h-full w-3/4 rounded-full bg-light-primary"></div>
+            </div>
+
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Cek 4 pesan pemulihan akun BRImo &amp; 5 commit baru di GitHub.
+            </p>
+          </div>
+
+          <!-- Right Visual Focal Slot (warm brown JAWIR emblem) -->
+          <div class="col-span-4 flex flex-col items-center justify-center gap-gutter-sm bg-light-surface-container-low border border-light-outline-variant rounded-lg p-gutter-md h-full">
+            <div class="w-12 h-12 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-headline text-title-lg">
+              J
+            </div>
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+              <span data-design-text-token="label-md">Aktif</span>
+            </span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2x2 Grid Section (matches "Quick Practice" proportions) -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Fokus Hari Ini</h2>
+          <a href="../proyek/Proyek.html" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary transition-colors">
+            <span data-design-text-token="label-md">Lihat Semua</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <!-- Card 1: Pesan Masuk -->
+          <a href="../jawir-chat/JawirChat.html" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-md flex flex-col justify-between gap-gutter-lg hover:bg-light-surface-container-low transition-colors">
+            <div class="flex items-center justify-between">
+              <span class="w-9 h-9 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center">
+                <i data-lucide="mail" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant" aria-hidden="true"></i>
+            </div>
+            <div class="flex items-end justify-between gap-gutter-xs">
+              <div class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Pesan</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">4 belum dibaca</span>
+              </div>
+              <div class="relative w-10 h-10 flex items-center justify-center shrink-0">
+                <svg class="w-10 h-10 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#EFE6E4" stroke-width="3"></circle>
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#432A1E" stroke-width="3" stroke-dasharray="94.2" stroke-dashoffset="28.2" stroke-linecap="round"></circle>
+                </svg>
+                <span data-design-text-token="label-sm" class="absolute font-mono text-label-sm text-light-on-surface tabular-nums">70%</span>
+              </div>
+            </div>
+          </a>
+
+          <!-- Card 2: GitHub -->
+          <a href="../proyek/Proyek.html" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-md flex flex-col justify-between gap-gutter-lg hover:bg-light-surface-container-low transition-colors">
+            <div class="flex items-center justify-between">
+              <span class="w-9 h-9 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center">
+                <i data-lucide="git-commit-horizontal" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant" aria-hidden="true"></i>
+            </div>
+            <div class="flex items-end justify-between gap-gutter-xs">
+              <div class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">GitHub</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">5 commit baru</span>
+              </div>
+              <div class="relative w-10 h-10 flex items-center justify-center shrink-0">
+                <svg class="w-10 h-10 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#EFE6E4" stroke-width="3"></circle>
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#2D6A4F" stroke-width="3" stroke-dasharray="94.2" stroke-dashoffset="18.8" stroke-linecap="round"></circle>
+                </svg>
+                <span data-design-text-token="label-sm" class="absolute font-mono text-label-sm text-light-on-surface tabular-nums">80%</span>
+              </div>
+            </div>
+          </a>
+
+          <!-- Card 3: Agenda -->
+          <a href="../proyek/Proyek.html" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-md flex flex-col justify-between gap-gutter-lg hover:bg-light-surface-container-low transition-colors">
+            <div class="flex items-center justify-between">
+              <span class="w-9 h-9 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center">
+                <i data-lucide="calendar" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant" aria-hidden="true"></i>
+            </div>
+            <div class="flex items-end justify-between gap-gutter-xs">
+              <div class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Agenda</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">0 jadwal aktif</span>
+              </div>
+              <div class="relative w-10 h-10 flex items-center justify-center shrink-0">
+                <svg class="w-10 h-10 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#EFE6E4" stroke-width="3"></circle>
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#6B5B54" stroke-width="3" stroke-dasharray="94.2" stroke-dashoffset="33" stroke-linecap="round"></circle>
+                </svg>
+                <span data-design-text-token="label-sm" class="absolute font-mono text-label-sm text-light-on-surface tabular-nums">65%</span>
+              </div>
+            </div>
+          </a>
+
+          <!-- Card 4: Ingatan -->
+          <a href="../ingatan/Ingatan.html" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-md flex flex-col justify-between gap-gutter-lg hover:bg-light-surface-container-low transition-colors">
+            <div class="flex items-center justify-between">
+              <span class="w-9 h-9 rounded-full bg-light-secondary-container text-light-primary flex items-center justify-center">
+                <i data-lucide="bookmark" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4 text-light-on-surface-variant" aria-hidden="true"></i>
+            </div>
+            <div class="flex items-end justify-between gap-gutter-xs">
+              <div class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">Ingatan</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant tabular-nums">4 simpul peta</span>
+              </div>
+              <div class="relative w-10 h-10 flex items-center justify-center shrink-0">
+                <svg class="w-10 h-10 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#EFE6E4" stroke-width="3"></circle>
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#432A1E" stroke-width="3" stroke-dasharray="94.2" stroke-dashoffset="23.5" stroke-linecap="round"></circle>
+                </svg>
+                <span data-design-text-token="label-sm" class="absolute font-mono text-label-sm text-light-on-surface tabular-nums">75%</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Horizontal Continue/Recap Card (matches "Continue Learning" proportions) -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Rekap Harian AI</h2>
+          <button type="button" class="font-label text-label-md text-light-on-surface-variant hover:text-light-primary transition-colors">
+            <span data-design-text-token="label-md">Riwayat</span>
+          </button>
+        </div>
+
+        <a href="../jawir-chat/JawirChat.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-md flex items-center gap-gutter-md hover:bg-light-surface-container-low transition-colors">
+          <div class="w-16 h-16 rounded-lg bg-light-secondary-container text-light-primary flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-6 h-6" aria-hidden="true"></i>
+          </div>
+          <div class="flex-1 flex flex-col gap-gutter-xs min-w-0">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface truncate">Rekap Malam · JAWIR v2</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 text-light-on-surface-variant shrink-0" aria-hidden="true"></i>
+            </div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">12 Des, 22.30 WIB · Didukung AI</span>
+            <div class="flex items-center gap-gutter-sm pt-1">
+              <div class="flex-1 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
+                <div class="h-full w-4/5 rounded-full bg-light-primary"></div>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface tabular-nums">80%</span>
+            </div>
+          </div>
+        </a>
+      </section>
+
+    </main>
+
+    <!-- Floating Pill Bottom Navigation + Detached Circular JAWIR AI Button (matches reference) -->
+    <nav aria-label="Navigasi utama" class="fixed bottom-4 inset-x-0 z-30 px-page-margin">
+      <div class="max-w-md mx-auto flex items-center gap-gutter-md">
+        <div class="flex-1 bg-light-surface-container-lowest border border-light-outline-variant rounded-full p-1.5 grid grid-cols-4 items-center">
+          <a href="../beranda/Beranda.html" aria-current="page" aria-label="Beranda" class="flex items-center justify-center h-10 rounded-full bg-light-secondary-container text-light-primary transition-colors">
+            <i data-lucide="home" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+          <a href="../proyek/Proyek.html" aria-label="Proyek" class="flex items-center justify-center h-10 rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors">
+            <i data-lucide="folder" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+          <a href="../ingatan/Ingatan.html" aria-label="Ingatan" class="flex items-center justify-center h-10 rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors">
+            <i data-lucide="bookmark" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+          <a href="../pengaturan/Pengaturan.html" aria-label="Pengaturan" class="flex items-center justify-center h-10 rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors">
+            <i data-lucide="settings" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+        </div>
+
+        <a href="../jawir-chat/JawirChat.html" aria-label="Buka JAWIR AI" class="w-13 h-13 w-12 h-12 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 hover:bg-light-primary-container transition-colors">
+          <i data-lucide="sparkles" class="w-5 h-5" aria-hidden="true"></i>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>

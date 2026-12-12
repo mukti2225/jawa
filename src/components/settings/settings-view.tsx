@@ -64,9 +64,9 @@ import { updateBriefingScheduleAction } from "@/lib/workspace/intelligence-brief
 import { updateRecommendationPreferencesAction } from "@/lib/workspace/proactive-actions";
 import {
   removePushSubscriptionAction,
-  sendTestNotificationAction,
   updateNotificationPreferencesAction,
 } from "@/lib/workspace/notification-actions";
+import { sendTestNotificationAction } from "@/lib/workspace/diagnostic-actions";
 import {
   cancelAllPendingProposalsAction,
   emergencyPauseAiAction,
@@ -406,12 +406,83 @@ export function SettingsView({
     () => "checking" as const
   );
   const browserPushState = permissionOverride ?? detectedPushState;
+  const [swStatus, setSwStatus] = React.useState<
+    "checking" | "active" | "missing" | "unsupported"
+  >("checking");
+  const [subStatus, setSubStatus] = React.useState<
+    "checking" | "subscribed" | "unsubscribed" | "unsupported"
+  >("checking");
+
+  const refreshPushClientStatus = React.useCallback(async () => {
+    await Promise.resolve();
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      setSwStatus("unsupported");
+      setSubStatus("unsupported");
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        setSwStatus("missing");
+        setSubStatus("unsubscribed");
+        return;
+      }
+      setSwStatus(reg.active ? "active" : "missing");
+      const sub = await reg.pushManager.getSubscription();
+      setSubStatus(sub ? "subscribed" : "unsubscribed");
+    } catch {
+      setSwStatus("missing");
+      setSubStatus("unsubscribed");
+    }
+  }, []);
+
+  React.useEffect(() => {
+    let active = true;
+    const check = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      if (
+        typeof window === "undefined" ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        setSwStatus("unsupported");
+        setSubStatus("unsupported");
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!active) return;
+        if (!reg) {
+          setSwStatus("missing");
+          setSubStatus("unsubscribed");
+          return;
+        }
+        setSwStatus(reg.active ? "active" : "missing");
+        const sub = await reg.pushManager.getSubscription();
+        if (!active) return;
+        setSubStatus(sub ? "subscribed" : "unsubscribed");
+      } catch {
+        if (!active) return;
+        setSwStatus("missing");
+        setSubStatus("unsubscribed");
+      }
+    };
+    void check();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleEnableBrowserPush = async () => {
     if (!vapidConfig.publicKey) {
       setFeedback({
         type: "error",
-        message: "NEXT_PUBLIC_VAPID_PUBLIC_KEY is not configured on the server.",
+        message: "NEXT_PUBLIC_VAPID_PUBLIC_KEY belum dikonfigurasi di server.",
       });
       return;
     }
@@ -422,23 +493,47 @@ export function SettingsView({
       if (permission !== "granted") {
         setFeedback({
           type: "error",
-          message: "Browser notification permission was not granted.",
+          message:
+            "Izin notifikasi browser tidak diberikan. Aktifkan izin di pengaturan situs Chrome.",
         });
         return;
       }
-      const reg = await navigator.serviceWorker.ready;
-      const padding = "=".repeat((4 - (vapidConfig.publicKey.length % 4)) % 4);
-      const base64 = (vapidConfig.publicKey + padding)
-        .replace(/-/g, "+")
-        .replace(/_/g, "/");
-      const raw = atob(base64);
-      const keyArray = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) keyArray[i] = raw.charCodeAt(i);
+      let reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        reg = await navigator.serviceWorker.register("/sw.js");
+      }
+      reg = await navigator.serviceWorker.ready;
 
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: keyArray,
-      });
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const padding = "=".repeat((4 - (vapidConfig.publicKey.length % 4)) % 4);
+        const base64 = (vapidConfig.publicKey + padding)
+          .replace(/-/g, "+")
+          .replace(/_/g, "/");
+        const raw = atob(base64);
+        const keyArray = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) keyArray[i] = raw.charCodeAt(i);
+
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: keyArray,
+        });
+      }
+
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches;
+      const ua = navigator.userAgent;
+      const deviceLabel = /Android/i.test(ua)
+        ? isStandalone
+          ? "Android Chrome (PWA)"
+          : "Android Chrome"
+        : /Mobile|iPhone|iPad/i.test(ua)
+          ? isStandalone
+            ? "Mobile Browser (PWA)"
+            : "Mobile Browser"
+          : isStandalone
+            ? "Desktop (PWA)"
+            : "Desktop Browser";
+
       const json = sub.toJSON();
       const res = await fetch("/api/notifications/subscriptions", {
         method: "POST",
@@ -446,21 +541,26 @@ export function SettingsView({
         body: JSON.stringify({
           endpoint: json.endpoint,
           keys: json.keys,
+          deviceLabel,
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Subscription registration failed.");
+        throw new Error(err.error || "Gagal menyimpan langganan push.");
       }
+      await refreshPushClientStatus();
       setFeedback({
         type: "ok",
-        message: "Web Push enabled for this browser device.",
+        message: `Notifikasi perangkat (${deviceLabel}) aktif dan tersimpan.`,
       });
       router.refresh();
     } catch (err) {
       setFeedback({
         type: "error",
-        message: err instanceof Error ? err.message : "Failed to enable push.",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Gagal mengaktifkan notifikasi perangkat.",
       });
     } finally {
       setPushBusy(false);
@@ -1874,6 +1974,49 @@ export function SettingsView({
             </p>
           )}
 
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="rounded-lg border border-border bg-surface-subtle px-3 py-2">
+              <p className="text-[11px] text-muted-foreground">Izin Browser</p>
+              <p className="font-mono text-xs font-medium text-foreground">
+                {browserPushState === "granted"
+                  ? "Diizinkan (granted)"
+                  : browserPushState === "denied"
+                    ? "Diblokir (denied)"
+                    : browserPushState === "unsupported"
+                      ? "Tidak didukung"
+                      : browserPushState === "checking"
+                        ? "Memeriksa..."
+                        : "Belum diminta"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-surface-subtle px-3 py-2">
+              <p className="text-[11px] text-muted-foreground">Service Worker</p>
+              <p className="font-mono text-xs font-medium text-foreground">
+                {swStatus === "active"
+                  ? "Aktif (/sw.js)"
+                  : swStatus === "missing"
+                    ? "Belum terdaftar"
+                    : swStatus === "unsupported"
+                      ? "Tidak didukung"
+                      : "Memeriksa..."}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-surface-subtle px-3 py-2">
+              <p className="text-[11px] text-muted-foreground">
+                Push Subscription
+              </p>
+              <p className="font-mono text-xs font-medium text-foreground">
+                {subStatus === "subscribed"
+                  ? `Terdaftar (${pushDevices.length} perangkat)`
+                  : subStatus === "unsubscribed"
+                    ? `Belum terdaftar (${pushDevices.length} di DB)`
+                    : subStatus === "unsupported"
+                      ? "Tidak didukung"
+                      : "Memeriksa..."}
+              </p>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             {browserPushState !== "unsupported" &&
               browserPushState !== "denied" && (
@@ -1886,7 +2029,7 @@ export function SettingsView({
                     onClick={handleEnableBrowserPush}
                     className="min-h-10 text-xs"
                   >
-                    Aktifkan Push di Perangkat Ini
+                    Aktifkan Notifikasi Perangkat
                   </Button>
                   <Button
                     type="button"
@@ -1909,18 +2052,15 @@ export function SettingsView({
                 setPushBusy(true);
                 const res = await sendTestNotificationAction();
                 setPushBusy(false);
-                setFeedback(
-                  res.ok
-                    ? {
-                        type: "ok",
-                        message: `Notifikasi uji dibuat (Web Push diterima ${res.data.sent} perangkat).`,
-                      }
-                    : { type: "error", message: res.error }
-                );
+                setFeedback({
+                  type: res.ok ? "ok" : "error",
+                  message: res.message,
+                });
+                router.refresh();
               }}
               className="min-h-10 text-xs"
             >
-              Kirim Notifikasi Uji
+              Kirim Notifikasi Pengujian
             </Button>
           </div>
 
@@ -2033,13 +2173,13 @@ export function SettingsView({
 
           <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
             {[
-              { label: "In-App", val: notifInApp, set: setNotifInApp },
-              { label: "Web Push", val: notifWebPush, set: setNotifWebPush },
-              { label: "Briefings", val: notifDailyBriefing, set: setNotifDailyBriefing },
-              { label: "Deadlines", val: notifDeadlines, set: setNotifDeadlines },
-              { label: "Calendar", val: notifCalendar, set: setNotifCalendar },
-              { label: "Recommendations", val: notifRecs, set: setNotifRecs },
-              { label: "System Alerts", val: notifSystem, set: setNotifSystem },
+              { label: "Notifikasi Aplikasi", val: notifInApp, set: setNotifInApp },
+              { label: "Notifikasi Perangkat (Push)", val: notifWebPush, set: setNotifWebPush },
+              { label: "Briefing Pagi & Rekap Malam", val: notifDailyBriefing, set: setNotifDailyBriefing },
+              { label: "Pengingat Tugas & Deadline", val: notifDeadlines, set: setNotifDeadlines },
+              { label: "Pengingat Agenda", val: notifCalendar, set: setNotifCalendar },
+              { label: "Progress & Saran Harian", val: notifRecs, set: setNotifRecs },
+              { label: "Peringatan Sistem", val: notifSystem, set: setNotifSystem },
             ].map((toggle) => (
               <button
                 key={toggle.label}

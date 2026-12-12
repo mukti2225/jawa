@@ -37,7 +37,7 @@ export async function syncDriveMetadata(ownerId: string): Promise<{
       {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: "no-store",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(5000),
       }
     );
 

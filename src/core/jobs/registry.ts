@@ -95,9 +95,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Synchronizes upcoming read-only Calendar events (next 14 days).",
     defaultIntervalMinutes: 30,
     defaultEnabled: true,
-    timeoutMs: 12000,
+    timeoutMs: 8000,
     maxRetries: 3,
-    priority: 10,
+    priority: 30,
     dependsOn: [],
     handler: async (ctx) => {
       if (!(await isGoogleIntegrationConnected(ctx.ownerId, "google_calendar"))) {
@@ -121,9 +121,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Synchronizes bounded inbox metadata (unread, important, starred).",
     defaultIntervalMinutes: 60,
     defaultEnabled: true,
-    timeoutMs: 14000,
+    timeoutMs: 8000,
     maxRetries: 3,
-    priority: 20,
+    priority: 40,
     dependsOn: [],
     handler: async (ctx) => {
       if (!(await isGoogleIntegrationConnected(ctx.ownerId, "gmail"))) {
@@ -147,9 +147,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Synchronizes commits, open issues, and PRs for tracked repositories.",
     defaultIntervalMinutes: 120,
     defaultEnabled: true,
-    timeoutMs: 14000,
+    timeoutMs: 8000,
     maxRetries: 3,
-    priority: 30,
+    priority: 50,
     dependsOn: [],
     handler: async (ctx) => {
       if (!isGitHubConfigured()) {
@@ -181,9 +181,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Indexes recently modified Drive file metadata (no downloads).",
     defaultIntervalMinutes: 240,
     defaultEnabled: true,
-    timeoutMs: 12000,
+    timeoutMs: 8000,
     maxRetries: 3,
-    priority: 40,
+    priority: 60,
     dependsOn: [],
     handler: async (ctx) => {
       if (!(await isGoogleIntegrationConnected(ctx.ownerId, "google_drive"))) {
@@ -207,9 +207,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Collects workspace & integration snapshot and records deduplicated observer events.",
     defaultIntervalMinutes: 30,
     defaultEnabled: true,
-    timeoutMs: 10000,
+    timeoutMs: 8000,
     maxRetries: 2,
-    priority: 50,
+    priority: 5,
     dependsOn: ["sync_google_calendar", "sync_gmail", "sync_github", "sync_google_drive"],
     handler: async (ctx) => {
       const res = await runObserver(
@@ -231,9 +231,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Evaluates enabled deterministic rules, updates insights, and resolves outdated items.",
     defaultIntervalMinutes: 30,
     defaultEnabled: true,
-    timeoutMs: 12000,
+    timeoutMs: 8000,
     maxRetries: 2,
-    priority: 60,
+    priority: 10,
     dependsOn: ["run_observer"],
     handler: async (ctx) => {
       const res = await runIntelligenceCycle({
@@ -255,9 +255,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Resolves time-bound insights past expiration and wakes expired snoozes.",
     defaultIntervalMinutes: 60,
     defaultEnabled: true,
-    timeoutMs: 8000,
+    timeoutMs: 6000,
     maxRetries: 2,
-    priority: 70,
+    priority: 25,
     dependsOn: [],
     handler: async (ctx) => {
       const expired = await db
@@ -524,9 +524,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Collects eligible notifications and delivers via in-app & Web Push respecting quiet hours.",
     defaultIntervalMinutes: 15,
     defaultEnabled: true,
-    timeoutMs: 12000,
+    timeoutMs: 8000,
     maxRetries: 2,
-    priority: 190,
+    priority: 15,
     dependsOn: ["evaluate_rules"],
     handler: async (ctx) => {
       const res = await processNotificationQueue(ctx.ownerId);
@@ -543,9 +543,9 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Retries failed Web Push deliveries up to max attempts.",
     defaultIntervalMinutes: 30,
     defaultEnabled: true,
-    timeoutMs: 10000,
+    timeoutMs: 8000,
     maxRetries: 2,
-    priority: 200,
+    priority: 20,
     dependsOn: [],
     handler: async (ctx) => {
       const res = await retryFailedNotifications(ctx.ownerId);
@@ -619,7 +619,7 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Menjalankan maksimal 1 work item tujuan yang memiliki izin scheduled_proactive valid.",
     defaultIntervalMinutes: 240,
     defaultEnabled: true,
-    timeoutMs: 25000,
+    timeoutMs: 12000,
     maxRetries: 1,
     priority: 240,
     dependsOn: ["evaluate_active_goals"],
@@ -800,7 +800,7 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     description: "Menjalankan workflow kolaborasi yang terikat tujuan berizin scheduled_proactive valid.",
     defaultIntervalMinutes: 360,
     defaultEnabled: true,
-    timeoutMs: 25000,
+    timeoutMs: 12000,
     maxRetries: 1,
     priority: 280,
     dependsOn: [],

@@ -73,7 +73,7 @@ async function githubGet<T>(path: string): Promise<{ data: T; headers: Headers }
       "User-Agent": "JAWIR-Personal-Intelligence",
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(5000),
   });
 
   if (!response.ok) {

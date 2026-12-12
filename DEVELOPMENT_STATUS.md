@@ -1,7 +1,7 @@
 # JAWIR — Development Status
 
-**Last Updated:** 2026-12-11  
-**Current Phase:** Phase 11A — Web Search & Research Intelligence (**Completed**)  
+**Last Updated:** 2026-12-13  
+**Current Phase:** UI/UX Redesign (Google Stitch) — **Completed** (after Phase 11C.1)  
 **Primary Source of Truth:** `docs/PRODUCT_BLUEPRINT.md`  
 **Latest Architecture Decision:** `docs/decisions/001-neon-database.md`
 
@@ -30,6 +30,7 @@
 | 11B.1 | Universal Action Execution Engine | **Completed** | `src/core/actions/`: Provider-independent Universal Action Engine (`engine.ts`: `Understand → Plan → Validate → Prepare → Approve → Execute → Verify → Report`), `ActionAdapter` contract (`adapter.ts`), `UNIVERSAL_ACTION_REGISTRY` (`registry.ts`), Indonesian Natural Language Scheduling (`scheduling.ts`, `Asia/Jakarta`), `JawirInternalActionAdapter` (`tasks`, `projects`, `memories`, `reminders`), `GoogleCalendarActionAdapter` (`calendar.list_events`, `get_event`, `check_conflicts`, `create_event`, `update_event`, `delete_event` with deterministic `eventId`, `If-Match` ETag, `read_back_verify`, timeout reconciliation, no external attendees), incremental OAuth `calendar.events.owned` + UI toggle in Settings, and `resolvePendingAction` integration; `126/126` unit tests, lint, typecheck, and production build passed |
 | 11C | MCP Integration & Extensible Capabilities | **Completed** | `src/core/mcp/` & `drizzle/0019_phase11c_mcp.sql` (`mcp_servers`, `mcp_tools`, `61` tables total): zero-new-dependency SSRF-hardened Streamable HTTP `JawirMcpClient` (`client.ts`, protocols `2026-07-28`/`2025-11-25`, connection-time IP pinning, TLS verified, redirect-blocked, 1.5 MB limit, sampling/elicitation disabled), AES-256-GCM encrypted server registry (`registry.ts`), namespace isolation (`mcp.<server>.<tool>`), default-disabled per-tool approval, `unknown_risk` blocking, SHA-256 `schemaFingerprint` invalidation, `McpActionAdapter` (`src/core/actions/adapters/mcp.ts`), `/settings/capabilities/mcp` UI, and `phase11c-mcp.test.ts`; `130/130` unit tests, lint, typecheck, and production build passed |
 | 11C.1 | System Stabilization & Production Readiness | **Completed** | Audited Voice, Notifications/Web Push/SW, Google Calendar, Scheduler, & Environment; fixed synchronous `SpeechRecognition.start()` without competing `getUserMedia` mic lock (`voice/client.ts`) + `onstart` sync (`unified-composer.tsx`) + **Uji Mikrofon** (`voice-settings-panel.tsx`); added `/settings/diagnostics` (`Pengaturan → Sistem → Diagnostik`) with live DB/Calendar/VAPID/Scheduler/SW checks & **Kirim Notifikasi Pengujian** (`diagnostic-actions.ts`); documented `BUG_REPORT.md` & `PRODUCTION_READINESS.md`; `130/130` unit tests, lint, typecheck, and production build (`24/24` routes) passed |
+| Stitch UI/UX | Full UI/UX Redesign Based on Google Stitch | **Completed** | Applied Google Stitch design tokens (`#432A1E`, `#FFFFFF`, `#F9F9F8`, `#F3F2F0`, `#1E1B1A`, dark `#161312` / `#E6BEAD`), `Inter` & `JetBrains Mono` typography (`layout.tsx`, `globals.css`), floating pill mobile bottom nav + detached `JAWIR AI` button (`mobile-bottom-nav.tsx`), persistent desktop sidebar (`desktop-sidebar.tsx`), Stitch mobile Home dashboard (`home-view.tsx` with Hero Summary Card, 2x2/4-col `Fokus Hari Ini`, & `<MarkdownContent />` on briefing summaries), full-viewport `/assistant` conversational layout (`assistant-view.tsx`), `public/sw.js` `v3` localhost dev-chunk bypass, and `docs/DESIGN_SYSTEM.md` update |
 | 11D | Next Planned Phase | Pending | Requires explicit owner approval before starting |
 
 ---

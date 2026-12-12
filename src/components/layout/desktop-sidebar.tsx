@@ -3,8 +3,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Plus } from "lucide-react";
-import { NAV_ITEMS } from "@/lib/navigation";
+import {
+  Bookmark,
+  Folder,
+  Home,
+  LogOut,
+  Plus,
+  Settings,
+  Sparkles,
+  SquarePen,
+} from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -21,6 +29,21 @@ interface DesktopSidebarProps {
   onOpenCapture: () => void;
 }
 
+const DESKTOP_LINKS = [
+  { id: "home", label: "Beranda", href: "/", icon: Home },
+  { id: "projects", label: "Proyek", href: "/projects", icon: Folder },
+  { id: "memory", label: "Ingatan", href: "/memory", icon: Bookmark },
+  { id: "settings", label: "Pengaturan", href: "/settings", icon: Settings },
+] as const;
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+  }
+  return (name.slice(0, 2) || "JW").toUpperCase();
+}
+
 export function DesktopSidebar({
   owner,
   unreadNotifications = 0,
@@ -29,6 +52,8 @@ export function DesktopSidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = React.useState(false);
+
+  const isAssistant = pathname.startsWith("/assistant");
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -44,117 +69,116 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="Navigasi utama"
-      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:border-r md:border-sidebar-border md:bg-sidebar lg:w-64"
+      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:justify-between md:border-r md:border-sidebar-border md:bg-sidebar md:p-4 lg:w-64"
     >
-      {/* Brand header */}
-      <div className="flex h-16 items-center justify-between px-5">
-        <Link
-          href="/"
-          aria-label="Beranda JAWIR AI"
-          className="flex items-center text-sm font-semibold tracking-tight text-foreground"
-        >
-          <span className="inline-flex items-center rounded-md px-1.5 py-0.5 dark:bg-white/95">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/Logo%20Jawir%20AI.png"
-              alt="JAWIR AI"
-              className="h-7 w-auto object-contain"
-            />
-          </span>
-        </Link>
-        <NotificationBell unreadCount={unreadNotifications} compact />
+      <div className="flex flex-col gap-5">
+        {/* Stitch Brand Header */}
+        <div className="flex items-center justify-between px-1">
+          <Link
+            href="/"
+            aria-label="Beranda JAWIR AI"
+            className="flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+              J
+            </span>
+            <span className="text-base font-semibold tracking-tight text-foreground">
+              Jawir<span className="font-normal text-muted-foreground">ai</span>
+            </span>
+          </Link>
+          <NotificationBell unreadCount={unreadNotifications} compact />
+        </div>
+
+        {/* Primary CTA */}
+        <div className="flex flex-col gap-2">
+          <Link
+            href="/assistant"
+            className={cn(
+              "inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            )}
+          >
+            {isAssistant ? (
+              <SquarePen className="size-4" aria-hidden="true" />
+            ) : (
+              <Sparkles className="size-4" aria-hidden="true" />
+            )}
+            <span>{isAssistant ? "Obrolan Baru" : "Tanya JAWIR"}</span>
+          </Link>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onOpenCapture}
+            className="min-h-10 w-full justify-between rounded-full border-border bg-surface px-3.5 text-xs font-medium text-foreground hover:bg-accent"
+          >
+            <span className="flex items-center gap-2">
+              <Plus className="size-3.5 text-primary" />
+              Catat Cepat
+            </span>
+            <span className="font-mono text-[11px] text-muted-foreground">
+              Simpan
+            </span>
+          </Button>
+        </div>
+
+        {/* Pill Navigation */}
+        <nav aria-label="Menu utama" className="flex flex-col gap-1">
+          {DESKTOP_LINKS.map((item) => {
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "flex min-h-10 items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-secondary text-primary"
+                    : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                )}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
-      {/* Quick Capture CTA */}
-      <div className="px-3 pb-4">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onOpenCapture}
-          className="min-h-11 w-full justify-between border-border bg-surface px-3 text-sm font-normal text-foreground hover:bg-accent"
-        >
-          <span className="flex items-center gap-2">
-            <Plus className="size-4 text-lavender" />
-            Catat Cepat
-          </span>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            Simpan
-          </span>
-        </Button>
-      </div>
-
-      {/* Main navigation */}
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {NAV_ITEMS.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-          const Icon = item.icon;
-
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
-                isActive
-                  ? "bg-sidebar-accent font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
-              )}
-            >
-              {item.id === "assistant" ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src="/icons/Icon%20Jawir%20app.png"
-                  alt=""
-                  aria-hidden="true"
-                  className={cn(
-                    "size-4 shrink-0 rounded object-contain transition-opacity",
-                    isActive ? "opacity-100" : "opacity-80"
-                  )}
-                />
-              ) : (
-                <Icon
-                  className={cn(
-                    "size-4 shrink-0",
-                    isActive ? "text-lavender" : "text-muted-foreground"
-                  )}
-                />
-              )}
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Footer: owner metadata + sign out */}
-      <div className="space-y-2 border-t border-sidebar-border p-3">
-        {owner && (
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-subtle px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-foreground">
-                {owner.displayName}
-              </p>
-              <p className="truncate font-mono text-[10px] text-muted-foreground">
-                {owner.email}
-              </p>
+      {/* Owner Footer */}
+      {owner && (
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+              {getInitials(owner.displayName)}
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={signingOut}
-              onClick={handleSignOut}
-              aria-label="Keluar"
-              className="min-h-11 min-w-11 shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              <LogOut className="size-4" />
-            </Button>
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-medium text-foreground">
+                {owner.displayName}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {owner.email}
+              </span>
+            </div>
           </div>
-        )}
-      </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={signingOut}
+            onClick={handleSignOut}
+            aria-label="Keluar"
+            className="size-9 shrink-0 rounded-full text-muted-foreground hover:text-destructive"
+          >
+            <LogOut className="size-4" />
+          </Button>
+        </div>
+      )}
     </aside>
   );
 }

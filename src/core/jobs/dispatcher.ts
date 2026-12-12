@@ -25,30 +25,37 @@ export { computeBackoffNextRetry, computeNextRunAt, selectDueJobs };
 export async function ensureDefaultJobs(
   ownerId: string
 ): Promise<BackgroundJobRow[]> {
-  await db
-    .insert(backgroundJobs)
-    .values(
-      JOB_REGISTRY.map((def) => ({
-        ownerId,
-        jobId: def.jobId,
-        name: def.name,
-        description: def.description,
-        intervalMinutes: def.defaultIntervalMinutes,
-        enabled: def.defaultEnabled,
-        timeoutMs: def.timeoutMs,
-        maxRetries: def.maxRetries,
-        status: "idle",
-        nextRunAt: new Date(),
-      }))
-    )
-    .onConflictDoNothing({
-      target: [backgroundJobs.ownerId, backgroundJobs.jobId],
-    });
-
-  const rows = await db
+  let rows = await db
     .select()
     .from(backgroundJobs)
     .where(eq(backgroundJobs.ownerId, ownerId));
+
+  if (rows.length < JOB_REGISTRY.length) {
+    await db
+      .insert(backgroundJobs)
+      .values(
+        JOB_REGISTRY.map((def) => ({
+          ownerId,
+          jobId: def.jobId,
+          name: def.name,
+          description: def.description,
+          intervalMinutes: def.defaultIntervalMinutes,
+          enabled: def.defaultEnabled,
+          timeoutMs: def.timeoutMs,
+          maxRetries: def.maxRetries,
+          status: "idle",
+          nextRunAt: new Date(),
+        }))
+      )
+      .onConflictDoNothing({
+        target: [backgroundJobs.ownerId, backgroundJobs.jobId],
+      });
+
+    rows = await db
+      .select()
+      .from(backgroundJobs)
+      .where(eq(backgroundJobs.ownerId, ownerId));
+  }
 
   return rows.sort((a, b) => {
     const pA = JOB_DEFINITION_MAP.get(a.jobId)?.priority ?? 999;
@@ -90,13 +97,19 @@ export interface ExecutedJobOutcome {
 }
 
 export interface DispatchSummary {
-  status: "ok" | "locked" | "partial";
+  status: "ok" | "locked" | "partial" | "failed";
   trigger: "scheduler" | "manual";
   dueCount: number;
   executed: ExecutedJobOutcome[];
   deferredCount: number;
+  failedCount: number;
   aiCallsUsed: number;
   durationMs: number;
+  timings: {
+    jobDiscoveryMs: number;
+    executionMs: number;
+    finalizationMs: number;
+  };
 }
 
 async function executeSingleJobRow(input: {
@@ -107,10 +120,24 @@ async function executeSingleJobRow(input: {
   aiDailyLimit: number;
   trigger: "scheduler" | "manual";
   now: Date;
+  effectiveTimeoutMs?: number;
 }): Promise<ExecutedJobOutcome> {
-  const { row, def, ownerId, timezone, aiDailyLimit, trigger, now } = input;
+  const {
+    row,
+    def,
+    ownerId,
+    timezone,
+    aiDailyLimit,
+    trigger,
+    now,
+    effectiveTimeoutMs,
+  } = input;
+  const timeoutBudgetMs = Math.max(
+    1000,
+    Math.min(row.timeoutMs, effectiveTimeoutMs ?? row.timeoutMs)
+  );
   const lockKey = `job:${ownerId}:${row.jobId}`;
-  const lock = await acquireJobLock(lockKey, ownerId, row.timeoutMs + 5000, now);
+  const lock = await acquireJobLock(lockKey, ownerId, timeoutBudgetMs + 5000, now);
 
   if (!lock) {
     return {
@@ -167,7 +194,7 @@ async function executeSingleJobRow(input: {
   try {
     const result: JobHandlerResult = await runWithTimeout(
       def.handler({ ownerId, timezone, aiDailyLimit, now: startedAt }),
-      row.timeoutMs
+      timeoutBudgetMs
     );
 
     const completedAt = new Date();
@@ -181,7 +208,7 @@ async function executeSingleJobRow(input: {
         completedAt,
         durationMs,
         sanitizedSummary: result.summary.slice(0, 240),
-        aiCallsUsed: 0,
+        aiCallsUsed: result.aiCallsUsed,
       })
       .where(eq(jobExecutions.id, execRow.id));
 
@@ -270,12 +297,36 @@ export async function dispatchDueJobs(input: {
   const startedMs = Date.now();
   const now = new Date();
   const maxJobs = Math.min(Math.max(input.maxJobs ?? 22, 1), 22);
-  const maxWindowMs = input.maxWindowMs ?? 20_000;
+  const maxWindowMs = input.maxWindowMs ?? 12_000;
+
+  // Fast-path discovery before acquiring dispatch lock
+  const discoveryStartMs = Date.now();
+  const allJobs = await ensureDefaultJobs(input.ownerId);
+  const dueJobs = selectDueJobs(allJobs, now, maxJobs);
+  const jobDiscoveryMs = Date.now() - discoveryStartMs;
+
+  if (dueJobs.length === 0) {
+    return {
+      status: "ok",
+      trigger: input.trigger,
+      dueCount: 0,
+      executed: [],
+      deferredCount: 0,
+      failedCount: 0,
+      aiCallsUsed: 0,
+      durationMs: Date.now() - startedMs,
+      timings: {
+        jobDiscoveryMs,
+        executionMs: 0,
+        finalizationMs: 0,
+      },
+    };
+  }
 
   const dispatchLock = await acquireJobLock(
     `dispatch:${input.ownerId}`,
     input.ownerId,
-    55_000,
+    25_000,
     now
   );
 
@@ -283,22 +334,28 @@ export async function dispatchDueJobs(input: {
     return {
       status: "locked",
       trigger: input.trigger,
-      dueCount: 0,
+      dueCount: dueJobs.length,
       executed: [],
-      deferredCount: 0,
+      deferredCount: dueJobs.length,
+      failedCount: 0,
       aiCallsUsed: 0,
       durationMs: Date.now() - startedMs,
+      timings: {
+        jobDiscoveryMs,
+        executionMs: 0,
+        finalizationMs: 0,
+      },
     };
   }
 
   try {
-    const allJobs = await ensureDefaultJobs(input.ownerId);
-    const dueJobs = selectDueJobs(allJobs, now, maxJobs);
+    const execStartMs = Date.now();
     const executed: ExecutedJobOutcome[] = [];
     let deferredCount = 0;
 
     for (let i = 0; i < dueJobs.length; i++) {
-      if (Date.now() - startedMs >= maxWindowMs) {
+      const remainingMs = maxWindowMs - (Date.now() - startedMs);
+      if (remainingMs < 1_500) {
         deferredCount = dueJobs.length - i;
         break;
       }
@@ -314,10 +371,13 @@ export async function dispatchDueJobs(input: {
         aiDailyLimit: input.aiDailyLimit,
         trigger: input.trigger,
         now: new Date(),
+        effectiveTimeoutMs: remainingMs,
       });
       executed.push(outcome);
     }
+    const executionMs = Date.now() - execStartMs;
 
+    const finalStartMs = Date.now();
     const completedCount = executed.filter(
       (e) => e.status === "completed"
     ).length;
@@ -333,18 +393,30 @@ export async function dispatchDueJobs(input: {
         category: failedCount > 0 ? "alert" : "automation",
         engine: "Scheduler",
         status: failedCount > 0 ? "warning" : "ok",
-        aiCallsUsed: 0,
+        aiCallsUsed: executed.reduce((sum, item) => sum + item.aiCallsUsed, 0),
       });
     }
+    const finalizationMs = Date.now() - finalStartMs;
+
+    const allFailed =
+      executed.length > 0 &&
+      completedCount === 0 &&
+      failedCount === executed.length;
 
     return {
-      status: deferredCount > 0 ? "partial" : "ok",
+      status: allFailed ? "failed" : deferredCount > 0 ? "partial" : "ok",
       trigger: input.trigger,
       dueCount: dueJobs.length,
       executed,
       deferredCount,
+      failedCount,
       aiCallsUsed: executed.reduce((sum, item) => sum + item.aiCallsUsed, 0),
       durationMs: Date.now() - startedMs,
+      timings: {
+        jobDiscoveryMs,
+        executionMs,
+        finalizationMs,
+      },
     };
   } finally {
     await releaseJobLock(dispatchLock);

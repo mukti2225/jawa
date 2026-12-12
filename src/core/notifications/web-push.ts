@@ -2,6 +2,24 @@ import * as webpush from "web-push";
 import { isSafeSameOriginUrl, validatePushEndpointUrl } from "./policy.ts";
 import type { VapidConfigStatus } from "./types.ts";
 
+export function validateVapidKeyFormat(
+  publicKey: string | null,
+  privateKey: string | null,
+  subject: string | null
+): boolean {
+  if (!publicKey || !privateKey || !subject) return false;
+  if (!subject.startsWith("mailto:") && !subject.startsWith("https://")) {
+    return false;
+  }
+  try {
+    const pubBuf = Buffer.from(publicKey, "base64url");
+    const privBuf = Buffer.from(privateKey, "base64url");
+    return pubBuf.length === 65 && pubBuf[0] === 0x04 && privBuf.length === 32;
+  } catch {
+    return false;
+  }
+}
+
 export function getVapidConfigStatus(): VapidConfigStatus {
   const notificationsEnabled =
     process.env.NOTIFICATIONS_ENABLED?.trim().toLowerCase() !== "false";
@@ -10,6 +28,7 @@ export function getVapidConfigStatus(): VapidConfigStatus {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || null;
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim() || null;
   const subject = process.env.VAPID_SUBJECT?.trim() || null;
+  const validFormat = validateVapidKeyFormat(publicKey, privateKey, subject);
 
   return {
     notificationsEnabled,
@@ -17,13 +36,7 @@ export function getVapidConfigStatus(): VapidConfigStatus {
     hasPublicKey: Boolean(publicKey),
     hasPrivateKey: Boolean(privateKey),
     hasSubject: Boolean(subject),
-    ready: Boolean(
-      notificationsEnabled &&
-        webPushEnabled &&
-        publicKey &&
-        privateKey &&
-        subject
-    ),
+    ready: Boolean(notificationsEnabled && webPushEnabled && validFormat),
     publicKey,
   };
 }
@@ -86,7 +99,7 @@ export async function sendWebPushPayload(input: {
         },
       },
       safePayload,
-      { TTL: 3600 }
+      { TTL: 3600, timeout: 4000 }
     );
     return { ok: true, statusCode: res.statusCode };
   } catch (error) {

@@ -45,6 +45,7 @@ async function resolveTrustedOwner(): Promise<ProfileRow | null> {
 }
 
 export async function POST(request: NextRequest) {
+  const reqStartedMs = Date.now();
   if (!isSchedulerEnabled()) {
     return NextResponse.json(
       { error: "Scheduler is disabled." },
@@ -94,6 +95,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const authMs = Date.now() - reqStartedMs;
+
   try {
     const summary = await dispatchDueJobs({
       ownerId: owner.id,
@@ -101,7 +104,7 @@ export async function POST(request: NextRequest) {
       aiDailyLimit: owner.aiDailyLimit,
       trigger: "scheduler",
       maxJobs,
-      maxWindowMs: 20_000,
+      maxWindowMs: 12_000,
     });
 
     if (summary.status === "locked") {
@@ -111,18 +114,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({
+    const totalMs = Date.now() - reqStartedMs;
+    const payload = {
       status: summary.status,
       dueCount: summary.dueCount,
       executedCount: summary.executed.length,
       deferredCount: summary.deferredCount,
+      failedCount: summary.failedCount,
       aiCallsUsed: summary.aiCallsUsed,
       durationMs: summary.durationMs,
+      timings: {
+        authMs,
+        ...summary.timings,
+        totalMs,
+      },
       jobs: summary.executed.map((item) => ({
         jobId: item.jobId,
         status: item.status,
         durationMs: item.durationMs,
+        aiCallsUsed: item.aiCallsUsed,
       })),
+    };
+
+    console.info("[cron.dispatch]", JSON.stringify(payload));
+
+    return NextResponse.json(payload, {
+      status: summary.status === "failed" ? 500 : 200,
     });
   } catch {
     return NextResponse.json(

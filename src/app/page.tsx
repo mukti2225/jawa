@@ -20,6 +20,18 @@ async function HomeContent() {
       dateLabel={data.dateLabel}
       greeting={data.greeting}
       briefing={data.briefing}
+      recentMemoriesCount={data.recentMemoriesCount}
+      todayProgress={data.todayProgress}
+      carryoverTasksCount={data.carryoverTasksCount}
+      todayTasks={data.todayTasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        completed: t.completed,
+        status: t.status,
+        isPriority: t.isPriority,
+        projectName: t.projectName,
+        dueLabel: t.dueAt ? getDueThreshold(t.dueAt).label : null,
+      }))}
       attentionItems={data.attentionItems}
       priorityTasks={data.priorityTasks.map((task) => ({
         id: task.id,

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   activityLogs,
@@ -18,6 +18,7 @@ import {
   type KnowledgeAccessScope,
   type MemoryType,
 } from "@/core/knowledge/types";
+import { getJakartaDateKey } from "@/core/tasks/daily-tasks-pure";
 import {
   isValidUuid,
   MEMORY_SOURCES,
@@ -56,6 +57,7 @@ async function recordActivity(
 
 function revalidateWorkspace() {
   revalidatePath("/");
+  revalidatePath("/tasks");
   revalidatePath("/projects");
   revalidatePath("/memory");
   revalidatePath("/activity");
@@ -188,14 +190,30 @@ export async function deleteProjectAction(input: {
 
 export async function createTaskAction(input: {
   title: string;
+  description?: string | null;
   projectId?: string | null;
+  scheduledDate?: string | null;
   dueAt?: string | null;
+  reminderAt?: string | null;
   isPriority?: boolean;
 }): Promise<ActionResult<{ id: string }>> {
   try {
     const owner = await requireOwnerForAction();
     const title = normalizeRequiredText(input.title, "Task title", 200);
+    const description = normalizeOptionalText(
+      input.description,
+      "Description",
+      1000
+    );
     const dueAt = parseOptionalDate(input.dueAt);
+    const reminderAt = parseOptionalDate(input.reminderAt);
+    const scheduledDate =
+      typeof input.scheduledDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(input.scheduledDate.trim())
+        ? input.scheduledDate.trim()
+        : dueAt
+          ? getJakartaDateKey(dueAt)
+          : getJakartaDateKey();
 
     let verifiedProjectId: string | null = null;
     if (input.projectId) {
@@ -224,8 +242,13 @@ export async function createTaskAction(input: {
         ownerId: owner.userId,
         projectId: verifiedProjectId,
         title,
+        description: description || null,
+        scheduledDate,
+        status: "todo",
+        completed: false,
         isPriority: Boolean(input.isPriority),
         dueAt,
+        reminderAt,
       })
       .returning({ id: tasks.id });
 
@@ -233,7 +256,7 @@ export async function createTaskAction(input: {
       title: `Added task "${title}"`,
       detail: verifiedProjectId
         ? "Linked to project."
-        : "Saved as personal task.",
+        : `Scheduled for ${scheduledDate}.`,
     });
 
     revalidateWorkspace();
@@ -242,6 +265,60 @@ export async function createTaskAction(input: {
     return {
       ok: false,
       error: toErrorMessage(error, "Unable to create task."),
+    };
+  }
+}
+
+export async function createBatchTasksAction(input: {
+  items: Array<{
+    title: string;
+    scheduledDate?: string | null;
+    dueAt?: string | null;
+    reminderAt?: string | null;
+    isPriority?: boolean;
+  }>;
+}): Promise<ActionResult<{ count: number }>> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!Array.isArray(input.items) || input.items.length === 0) {
+      return { ok: false, error: "Daftar tugas tidak boleh kosong." };
+    }
+    const bounded = input.items.slice(0, 10);
+    const values = bounded.map((item) => {
+      const title = normalizeRequiredText(item.title, "Task title", 200);
+      const dueAt = parseOptionalDate(item.dueAt);
+      const reminderAt = parseOptionalDate(item.reminderAt);
+      const scheduledDate =
+        typeof item.scheduledDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(item.scheduledDate.trim())
+          ? item.scheduledDate.trim()
+          : dueAt
+            ? getJakartaDateKey(dueAt)
+            : getJakartaDateKey();
+      return {
+        ownerId: owner.userId,
+        title,
+        scheduledDate,
+        status: "todo" as const,
+        completed: false,
+        isPriority: Boolean(item.isPriority),
+        dueAt,
+        reminderAt,
+      };
+    });
+
+    await db.insert(tasks).values(values);
+    await recordActivity(owner.userId, {
+      title: `Added ${values.length} daily tasks`,
+      detail: "Created via Smart Quick Input.",
+    });
+
+    revalidateWorkspace();
+    return { ok: true, data: { count: values.length } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toErrorMessage(error, "Gagal menyimpan daftar tugas."),
     };
   }
 }
@@ -266,9 +343,15 @@ export async function toggleTaskAction(input: {
     }
 
     const nextCompleted = !existing.completed;
+    const now = new Date();
     await db
       .update(tasks)
-      .set({ completed: nextCompleted, updatedAt: new Date() })
+      .set({
+        completed: nextCompleted,
+        status: nextCompleted ? "done" : "todo",
+        completedAt: nextCompleted ? now : null,
+        updatedAt: now,
+      })
       .where(and(eq(tasks.id, input.taskId), eq(tasks.ownerId, owner.userId)));
 
     await recordActivity(owner.userId, {
@@ -283,6 +366,157 @@ export async function toggleTaskAction(input: {
     return {
       ok: false,
       error: toErrorMessage(error, "Unable to update task."),
+    };
+  }
+}
+
+export async function updateTaskAction(input: {
+  taskId: string;
+  title?: string;
+  description?: string | null;
+  scheduledDate?: string | null;
+  dueAt?: string | null;
+  reminderAt?: string | null;
+  isPriority?: boolean;
+  status?: "todo" | "done" | "cancelled";
+  projectId?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const owner = await requireOwnerForAction();
+    if (!isValidUuid(input.taskId)) {
+      return { ok: false, error: "ID tugas tidak valid." };
+    }
+
+    const now = new Date();
+    const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: now };
+
+    if (typeof input.title === "string") {
+      patch.title = normalizeRequiredText(input.title, "Judul tugas", 200);
+    }
+    if (input.description !== undefined) {
+      patch.description =
+        normalizeOptionalText(input.description, "Description", 1000) || null;
+    }
+    if (input.scheduledDate !== undefined) {
+      patch.scheduledDate =
+        typeof input.scheduledDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(input.scheduledDate.trim())
+          ? input.scheduledDate.trim()
+          : null;
+    }
+    if (input.dueAt !== undefined) {
+      patch.dueAt = parseOptionalDate(input.dueAt);
+    }
+    if (input.reminderAt !== undefined) {
+      patch.reminderAt = parseOptionalDate(input.reminderAt);
+    }
+    if (typeof input.isPriority === "boolean") {
+      patch.isPriority = input.isPriority;
+    }
+    if (input.status !== undefined) {
+      patch.status = input.status;
+      patch.completed = input.status === "done";
+      patch.completedAt = input.status === "done" ? now : null;
+    }
+    if (input.projectId !== undefined) {
+      if (!input.projectId) {
+        patch.projectId = null;
+      } else if (isValidUuid(input.projectId)) {
+        const [ownedProject] = await db
+          .select({ id: projects.id })
+          .from(projects)
+          .where(
+            and(
+              eq(projects.id, input.projectId),
+              eq(projects.ownerId, owner.userId)
+            )
+          )
+          .limit(1);
+        if (!ownedProject) {
+          return { ok: false, error: "Proyek tidak ditemukan." };
+        }
+        patch.projectId = ownedProject.id;
+      } else {
+        return { ok: false, error: "ID proyek tidak valid." };
+      }
+    }
+
+    const [updated] = await db
+      .update(tasks)
+      .set(patch)
+      .where(and(eq(tasks.id, input.taskId), eq(tasks.ownerId, owner.userId)))
+      .returning({ id: tasks.id, title: tasks.title });
+
+    if (!updated) {
+      return { ok: false, error: "Tugas tidak ditemukan." };
+    }
+
+    await recordActivity(owner.userId, {
+      title: `Updated task "${updated.title}"`,
+    });
+
+    revalidateWorkspace();
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toErrorMessage(error, "Gagal memperbarui tugas."),
+    };
+  }
+}
+
+export async function resolveUnfinishedTasksAction(input: {
+  taskIds: string[];
+  operation: "move_today" | "move_date" | "complete" | "cancel";
+  targetDate?: string;
+}): Promise<ActionResult<{ updatedCount: number }>> {
+  try {
+    const owner = await requireOwnerForAction();
+    const validIds = input.taskIds.filter((id) => isValidUuid(id));
+    if (validIds.length === 0) {
+      return { ok: false, error: "Pilih minimal satu tugas." };
+    }
+
+    const now = new Date();
+    const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: now };
+
+    if (input.operation === "move_today") {
+      patch.scheduledDate = getJakartaDateKey(now);
+    } else if (input.operation === "move_date") {
+      if (
+        !input.targetDate ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(input.targetDate.trim())
+      ) {
+        return { ok: false, error: "Tanggal tujuan tidak valid." };
+      }
+      patch.scheduledDate = input.targetDate.trim();
+    } else if (input.operation === "complete") {
+      patch.completed = true;
+      patch.status = "done";
+      patch.completedAt = now;
+    } else if (input.operation === "cancel") {
+      patch.completed = false;
+      patch.status = "cancelled";
+      patch.completedAt = null;
+    }
+
+    const updated = await db
+      .update(tasks)
+      .set(patch)
+      .where(and(eq(tasks.ownerId, owner.userId), inArray(tasks.id, validIds)))
+      .returning({ id: tasks.id });
+
+    await recordActivity(owner.userId, {
+      title: `Resolved ${updated.length} unfinished task(s)`,
+      detail: `Operation: ${input.operation}`,
+    });
+
+    revalidateWorkspace();
+    return { ok: true, data: { updatedCount: updated.length } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: toErrorMessage(error, "Gagal memproses tugas tertunda."),
     };
   }
 }
@@ -503,6 +737,9 @@ export async function quickCaptureAction(input: {
         .values({
           ownerId: owner.userId,
           title: text,
+          scheduledDate: getJakartaDateKey(),
+          status: "todo",
+          completed: false,
           isPriority: true,
         })
         .returning({ id: tasks.id });

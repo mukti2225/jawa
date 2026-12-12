@@ -82,7 +82,19 @@ export class JawirInternalActionAdapter implements ActionAdapter {
 
     if (actionId === "internal.create_task") {
       const title = normalizeRequiredText(params.title, "Judul tugas", 200);
+      const description =
+        typeof params.description === "string"
+          ? params.description.trim().slice(0, 1000) || null
+          : null;
       const dueAt = parseOptionalDate(params.dueAt);
+      const reminderAt = parseOptionalDate(params.reminderAt);
+      const scheduledDate =
+        typeof params.scheduledDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(params.scheduledDate.trim())
+          ? params.scheduledDate.trim()
+          : new Intl.DateTimeFormat("sv-SE", {
+              timeZone: "Asia/Jakarta",
+            }).format(dueAt ?? new Date());
       const isPriority = Boolean(params.isPriority);
       let projectId: string | null = null;
       if (isValidUuid(params.projectId)) {
@@ -96,17 +108,28 @@ export class JawirInternalActionAdapter implements ActionAdapter {
 
       const [inserted] = await db
         .insert(tasks)
-        .values({ ownerId: ctx.ownerId, projectId, title, isPriority, dueAt })
+        .values({
+          ownerId: ctx.ownerId,
+          projectId,
+          title,
+          description,
+          scheduledDate,
+          status: "todo",
+          completed: false,
+          isPriority,
+          dueAt,
+          reminderAt,
+        })
         .returning({ id: tasks.id, title: tasks.title });
 
       return {
         actionId,
         provider: this.provider,
         state: "succeeded",
-        summary: `Tugas "${inserted.title}" berhasil dibuat.`,
+        summary: `Tugas "${inserted.title}" berhasil dibuat untuk ${scheduledDate}.`,
         verified: true,
         resourceId: inserted.id,
-        resourceUrl: "/projects",
+        resourceUrl: "/tasks",
         data: { task: inserted },
         durationMs: Date.now() - startedAt,
       };
@@ -117,10 +140,24 @@ export class JawirInternalActionAdapter implements ActionAdapter {
       if (!isValidUuid(taskId)) {
         throw new Error("ID tugas tidak valid.");
       }
-      const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
-      if (typeof params.completed === "boolean") patch.completed = params.completed;
+      const now = new Date();
+      const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: now };
+      if (typeof params.completed === "boolean") {
+        patch.completed = params.completed;
+        patch.status = params.completed ? "done" : "todo";
+        patch.completedAt = params.completed ? now : null;
+      }
       if (typeof params.isPriority === "boolean") patch.isPriority = params.isPriority;
       if (params.dueAt !== undefined) patch.dueAt = parseOptionalDate(params.dueAt);
+      if (params.reminderAt !== undefined) {
+        patch.reminderAt = parseOptionalDate(params.reminderAt);
+      }
+      if (
+        typeof params.scheduledDate === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(params.scheduledDate.trim())
+      ) {
+        patch.scheduledDate = params.scheduledDate.trim();
+      }
 
       const [updated] = await db
         .update(tasks)
@@ -137,7 +174,7 @@ export class JawirInternalActionAdapter implements ActionAdapter {
         summary: `Tugas "${updated.title}" berhasil diperbarui.`,
         verified: true,
         resourceId: updated.id,
-        resourceUrl: "/projects",
+        resourceUrl: "/tasks",
         data: { task: updated },
         durationMs: Date.now() - startedAt,
       };
