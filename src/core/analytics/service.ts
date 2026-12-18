@@ -1,7 +1,7 @@
-import { and, eq, gte, isNull, lte, or } from "drizzle-orm";
+import { and, eq, gte, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { externalEvents, projects, tasks } from "@/db/schema";
-import { getPlannerPreferences } from "@/core/planner/service";
+import { projects, tasks } from "@/db/schema";
+import { getPlannerPreferences, loadPlannerCalendar } from "@/core/planner/service";
 import {
   computePeriodBoundsJakarta,
   computeProductivityAnalytics,
@@ -46,7 +46,7 @@ export async function getOwnerProductivityAnalytics(
   const windowStartUtc = new Date(`${bounds.prevStartDateKey}T00:00:00+07:00`);
   const todayKey = getJakartaDateKey(now);
 
-  const [projectRows, taskRows, prefs, calendarRows] = await Promise.all([
+  const [projectRows, taskRows, prefs, calendar] = await Promise.all([
     db
       .select({
         id: projects.id,
@@ -86,26 +86,7 @@ export async function getOwnerProductivityAnalytics(
       )
       .limit(500),
     getPlannerPreferences(input.ownerId),
-    db
-      .select({
-        externalId: externalEvents.externalId,
-        title: externalEvents.title,
-        occurredAt: externalEvents.occurredAt,
-        url: externalEvents.url,
-      })
-      .from(externalEvents)
-      .where(
-        and(
-          eq(externalEvents.ownerId, input.ownerId),
-          eq(externalEvents.provider, "google_calendar"),
-          gte(externalEvents.occurredAt, new Date(`${todayKey}T00:00:00+07:00`)),
-          lte(
-            externalEvents.occurredAt,
-            new Date(`${shiftJakartaDateKey(todayKey, 1)}T00:00:00+07:00`)
-          )
-        )
-      )
-      .limit(40),
+    loadPlannerCalendar(input.ownerId, todayKey),
   ]);
 
   const projectNameMap = new Map(projectRows.map((p) => [p.id, p.name]));
@@ -135,14 +116,7 @@ export async function getOwnerProductivityAnalytics(
       projectId: t.projectId,
       projectName: t.projectId ? projectNameMap.get(t.projectId) ?? null : null,
     })),
-    calendarEvents: calendarRows.map((ev) => ({
-      id: ev.externalId,
-      title: ev.title,
-      startRaw: ev.occurredAt.toISOString(),
-      endRaw: new Date(ev.occurredAt.getTime() + 60 * 60_000).toISOString(),
-      allDay: false,
-      location: null,
-      htmlLink: ev.url,
-    })),
+    calendarEvents: calendar.calendarEvents,
+    calendarSource: calendar.calendarSource,
   });
 }

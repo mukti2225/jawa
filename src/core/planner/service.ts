@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -21,6 +21,7 @@ import {
   type AdaptivePlanEvaluation,
   type DailyPlanResult,
   type PlannerCalendarEventInput,
+  type PlannerCalendarSource,
   type PlannerPreferences,
   type PlannerTaskInput,
 } from "@/core/planner/daily-planner-pure";
@@ -124,50 +125,27 @@ export interface FullDailyPlanData {
   preferences: PlannerPreferences;
   calendarConnected: boolean;
   calendarWriteEnabled: boolean;
-  calendarSource: "google_live" | "local_cache" | "none";
+  calendarSource: PlannerCalendarSource;
   calendarError: string | null;
 }
 
-export async function generateOwnerDailyPlan(input: {
-  ownerId: string;
-  targetDateKey?: string;
-  now?: Date;
-}): Promise<FullDailyPlanData> {
-  const now = input.now ?? new Date();
-  const targetDateKey = input.targetDateKey ?? getJakartaDateKey(now);
-
-  const [prefs, projectRows, taskRows, cap] = await Promise.all([
-    getPlannerPreferences(input.ownerId),
-    db
-      .select({
-        id: projects.id,
-        name: projects.name,
-        status: projects.status,
-      })
-      .from(projects)
-      .where(eq(projects.ownerId, input.ownerId))
-      .limit(50),
-    db
-      .select()
-      .from(tasks)
-      .where(eq(tasks.ownerId, input.ownerId))
-      .limit(150),
-    getGoogleCalendarCapabilityStatus(input.ownerId),
-  ]);
-
-  const projectMap = new Map(projectRows.map((p) => [p.id, p]));
-
+export async function loadPlannerCalendar(
+  ownerId: string,
+  targetDateKey: string
+) {
+  const cap = await getGoogleCalendarCapabilityStatus(ownerId);
+  const connected = cap.connected;
   const nextDayKey = shiftJakartaDateKey(targetDateKey, 1);
   const timeMinIso = new Date(`${targetDateKey}T00:00:00+07:00`).toISOString();
   const timeMaxIso = new Date(`${nextDayKey}T00:00:00+07:00`).toISOString();
 
   let calendarEvents: PlannerCalendarEventInput[] = [];
-  let calendarSource: "google_live" | "local_cache" | "none" = "none";
+  let calendarSource: PlannerCalendarSource = "none";
   let calendarError: string | null = null;
 
-  if (cap.connected) {
+  if (connected) {
     const liveRes = await listGoogleCalendarEventsForRange(
-      input.ownerId,
+      ownerId,
       timeMinIso,
       timeMaxIso,
       "primary"
@@ -195,10 +173,10 @@ export async function generateOwnerDailyPlan(input: {
       .from(externalEvents)
       .where(
         and(
-          eq(externalEvents.ownerId, input.ownerId),
+          eq(externalEvents.ownerId, ownerId),
           eq(externalEvents.provider, "google_calendar"),
           gte(externalEvents.occurredAt, new Date(timeMinIso)),
-          lte(externalEvents.occurredAt, new Date(timeMaxIso))
+          lt(externalEvents.occurredAt, new Date(timeMaxIso))
         )
       )
       .limit(40);
@@ -219,6 +197,46 @@ export async function generateOwnerDailyPlan(input: {
       });
     }
   }
+
+  return {
+    calendarEvents,
+    calendarSource,
+    calendarError,
+    calendarConnected: connected,
+    calendarWriteEnabled: cap.writeCapabilityEnabled,
+  };
+}
+
+export async function generateOwnerDailyPlan(input: {
+  ownerId: string;
+  targetDateKey?: string;
+  now?: Date;
+}): Promise<FullDailyPlanData> {
+  const now = input.now ?? new Date();
+  const targetDateKey = input.targetDateKey ?? getJakartaDateKey(now);
+
+  const [prefs, projectRows, taskRows, calendar] = await Promise.all([
+    getPlannerPreferences(input.ownerId),
+    db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        status: projects.status,
+      })
+      .from(projects)
+      .where(eq(projects.ownerId, input.ownerId))
+      .limit(50),
+    db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.ownerId, input.ownerId))
+      .limit(150),
+    loadPlannerCalendar(input.ownerId, targetDateKey),
+  ]);
+
+  const projectMap = new Map(projectRows.map((p) => [p.id, p]));
+
+  const { calendarEvents, calendarSource, calendarError } = calendar;
 
   const plannerTasks: PlannerTaskInput[] = taskRows.map((t) => {
     const proj = t.projectId ? projectMap.get(t.projectId) : undefined;
@@ -252,8 +270,8 @@ export async function generateOwnerDailyPlan(input: {
     plan,
     adaptive,
     preferences: prefs,
-    calendarConnected: cap.connected,
-    calendarWriteEnabled: cap.writeCapabilityEnabled,
+    calendarConnected: calendar.calendarConnected,
+    calendarWriteEnabled: calendar.calendarWriteEnabled,
     calendarSource,
     calendarError,
   };

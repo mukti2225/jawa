@@ -7,16 +7,20 @@ import {
   ArrowUpRight,
   Bell,
   Bookmark,
+  BookmarkPlus,
   Calendar,
+  CalendarPlus,
   Check,
+  ClipboardList,
   ExternalLink,
+  FolderPlus,
   GitCommitHorizontal,
+  ListPlus,
   Mail,
   Plus,
   Sparkles,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/shared/page-header";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { type ActivityItemData } from "@/components/shared/activity-item";
 import { Button } from "@/components/ui/button";
@@ -35,6 +39,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { ID_TERMS } from "@/lib/i18n/id";
 import {
   createBatchTasksAction,
   createMemoryAction,
@@ -102,9 +107,7 @@ export interface HomeDriveSignal {
 export interface HomeCalendarSignal {
   id: string;
   title: string;
-  summary: string;
-  url: string | null;
-  timestamp: string;
+  timeLabel: string | null;
 }
 
 export interface HomeInsightItem {
@@ -196,7 +199,7 @@ interface HomeViewProps {
   unreadEmailCount: number;
   importantEmails: HomeEmailSignal[];
   recentDriveFiles: HomeDriveSignal[];
-  recentCalendarEvents: HomeCalendarSignal[];
+  todayCalendarEvents: HomeCalendarSignal[];
   insights: HomeInsightItem[];
   lastCheckAt: string | null;
   persistedBriefings: HomePersistedBriefing[];
@@ -204,6 +207,9 @@ interface HomeViewProps {
   pendingProposals: HomeActionProposalItem[];
   activeGoals: HomeGoalItem[];
 }
+
+const quickActionClass = "group flex min-h-[74px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-2 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+const quickActionIconClass = "grid size-10 place-items-center rounded-[15px] bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground";
 
 export function HomeView({
   ownerName,
@@ -222,7 +228,7 @@ export function HomeView({
   recentGitHubEvents,
   unreadEmailCount,
   importantEmails,
-  recentCalendarEvents,
+  todayCalendarEvents,
   persistedBriefings,
   recommendations,
   pendingProposals,
@@ -411,11 +417,6 @@ export function HomeView({
   };
 
   const doneTasksCount = priorityTasks.filter((t) => t.completed).length;
-  const hasTasks = priorityTasks.length > 0;
-  const taskProgressPct = hasTasks
-    ? Math.round((doneTasksCount / priorityTasks.length) * 100)
-    : 0;
-
   const ownerInitials =
     ownerName
       .trim()
@@ -426,7 +427,6 @@ export function HomeView({
       .toUpperCase() || "RM";
 
   const latestRecap = persistedBriefings[0] ?? null;
-  const heroHeadline = latestRecap?.headline ?? briefing.headline;
   const fullSummaryContent =
     latestRecap?.aiSummary ??
     latestRecap?.deterministicSummary ??
@@ -434,23 +434,20 @@ export function HomeView({
 
   const notificationBadgeCount =
     attentionItems.length + pendingProposals.length;
-  const jawirStatusLabel =
-    pendingProposals.length > 0 ? "Perlu Aksi" : "Aktif";
+  const copy = ID_TERMS.home;
+  const visibleTasks = localTodayTasks.filter((task) => task.status !== "cancelled").slice(0, 3);
 
   return (
-    <PageContainer size="wide" className="space-y-4 px-4 pb-28 md:space-y-6 md:px-6 md:pb-12">
-      {/* 1. Header Profil & Notifikasi */}
-      <header className="flex items-center justify-between pt-1 md:hidden">
-        <div className="flex items-center gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-base font-semibold text-primary-foreground">
+    <PageContainer size="wide" className="space-y-4 pb-32 md:space-y-6 md:pb-12">
+      <header className="flex items-center justify-between gap-3 pb-1">
+        <div className="flex min-w-0 items-center gap-3">
+          <div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-secondary text-sm font-semibold text-secondary-foreground">
             {ownerInitials}
           </div>
-          <div className="flex flex-col">
-            <span className="text-xs font-medium text-muted-foreground">
-              {greeting}
-            </span>
-            <h1 className="text-base font-semibold tracking-tight text-foreground">
-              {ownerName}
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground">{dateLabel}</p>
+            <h1 className="mt-0.5 text-xl leading-tight font-semibold tracking-tight text-foreground sm:text-2xl">
+              {greeting}, {ownerName}
             </h1>
           </div>
         </div>
@@ -461,186 +458,222 @@ export function HomeView({
               ? `Notifikasi, ${notificationBadgeCount} perlu perhatian`
               : "Notifikasi"
           }
-          className="relative inline-flex size-11 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle"
+          className="relative grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:hidden"
         >
           <Bell className="size-5" aria-hidden="true" />
           {notificationBadgeCount > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -top-1 -right-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[11px] font-medium text-primary-foreground tabular-nums"
-            >
+            <span aria-hidden="true" className="absolute -top-1 -right-1 rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums">
               {notificationBadgeCount > 99 ? "99+" : notificationBadgeCount}
             </span>
           )}
         </Link>
+        <Link
+          href="/assistant"
+          className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:inline-flex"
+        >
+          <Sparkles className="size-4" aria-hidden="true" />
+          Tanya JAWIR
+        </Link>
       </header>
 
-      <div className="hidden md:block">
-        <PageHeader
-          meta={`${dateLabel} · ${timezone}`}
-          badge={jawirStatusLabel}
-          title={`${greeting}, ${ownerName}`}
-          description="Ringkasan personal, fokus hari ini, dan rekap terbaru."
-          actions={
-            <Link
-              href="/assistant"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-            >
+      <section
+        aria-labelledby="home-summary"
+        className="relative isolate overflow-hidden rounded-[28px] bg-primary bg-linear-to-br from-primary to-primary/80 p-5 text-primary-foreground shadow-sm sm:p-6"
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -top-14 -right-14 -z-10 size-56 rounded-full border border-primary-foreground/10 shadow-[0_0_0_24px] shadow-primary-foreground/5" />
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex min-h-11 items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-foreground/12">
               <Sparkles className="size-4" aria-hidden="true" />
-              <span>Tanya JAWIR</span>
-            </Link>
-          }
-        />
-      </div>
-
-      {/* 2. Ringkasan Hari Ini (1 Card Utama Interaktif) */}
-      <section aria-label="Ringkasan hari ini">
-        <button
-          type="button"
-          onClick={() => setSummaryOpen(true)}
-          className="grid w-full grid-cols-12 items-center gap-3 rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle sm:gap-5 sm:p-5"
-        >
-          <div className="col-span-8 flex flex-col gap-2 sm:col-span-9">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-foreground">
-                Ringkasan Hari Ini
-              </h2>
-              <span className="font-mono text-xs font-medium text-primary tabular-nums">
-                {hasTasks
-                  ? `${doneTasksCount}/${priorityTasks.length} tugas`
-                  : `${attentionItems.length} prioritas`}
-              </span>
-            </div>
-
-            <div className="text-xs text-muted-foreground tabular-nums">
-              {unreadEmailCount} pesan · {recentGitHubEvents.length} aktivitas ·{" "}
-              {recentCalendarEvents.length} agenda
-            </div>
-
-            {hasTasks && (
-              <div
-                className="h-2 w-full overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-valuenow={taskProgressPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${Math.max(8, taskProgressPct)}%` }}
-                />
-              </div>
-            )}
-
-            <p className="line-clamp-2 text-sm text-muted-foreground text-pretty">
-              {heroHeadline}
-            </p>
-          </div>
-
-          <div className="col-span-4 flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface-subtle p-3 sm:col-span-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/Icon%20Jawir%20app.png"
-              alt="JAWIR"
-              className="size-12 rounded-xl object-contain"
-            />
-            <span
-              role="status"
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                pendingProposals.length > 0
-                  ? "bg-secondary text-primary"
-                  : "bg-success-container text-success"
-              )}
-            >
-              <span
-                className={cn(
-                  "size-1.5 rounded-full",
-                  pendingProposals.length > 0 ? "bg-primary" : "bg-success"
-                )}
-                aria-hidden="true"
-              />
-              {jawirStatusLabel}
             </span>
+            <h2 id="home-summary" className="text-sm font-semibold">{copy.summary}</h2>
           </div>
-        </button>
+          {notificationBadgeCount > 0 && (
+            <Link
+              href="/notifications"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-xs font-medium hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-primary-foreground"
+            >
+              {notificationBadgeCount} perlu perhatian
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+
+        <p className="mt-3 max-w-xl text-2xl leading-tight font-semibold tracking-tight text-pretty sm:text-3xl">
+          {briefing.headline}
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setSummaryOpen(true)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-foreground px-4 text-sm font-medium text-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground"
+          >
+            {copy.openSummary}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </button>
+          <Link
+            href="/productivity"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground"
+          >
+            {ID_TERMS.productivity.title}
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
-      {/* 3. Tugas Hari Ini + Quick Capture */}
-      <section aria-label="Tugas hari ini" className="flex flex-col gap-3">
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="relative flex size-10 shrink-0 items-center justify-center">
-                <svg
-                  className="size-10 -rotate-90"
-                  viewBox="0 0 36 36"
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15"
-                    fill="none"
-                    className="stroke-muted"
-                    strokeWidth="3"
-                  />
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15"
-                    fill="none"
-                    className="stroke-primary transition-all duration-300"
-                    strokeWidth="3"
-                    strokeDasharray="94.2"
-                    strokeDashoffset={
-                      94.2 - (94.2 * localProgress.percent) / 100
-                    }
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span className="absolute font-mono text-[10px] font-semibold text-foreground tabular-nums">
-                  {localProgress.percent}%
-                </span>
-              </div>
-              <div className="flex flex-col">
-                <h2 className="text-base font-semibold text-foreground">
-                  Tugas Hari Ini
-                </h2>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {localProgress.total === 0
-                    ? "Belum ada tugas hari ini"
-                    : `${localProgress.completed}/${localProgress.total} selesai`}
-                </span>
-              </div>
-            </div>
+      <div role="group" aria-label="Aksi cepat" className="grid grid-cols-4 gap-1 rounded-[24px] border border-border bg-surface p-1.5 shadow-sm sm:gap-3">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setQtNotice(null);
+            setQuickTaskOpen(true);
+          }}
+          className={quickActionClass}
+        >
+          <span className={quickActionIconClass}><ListPlus className="size-[19px]" aria-hidden="true" /></span>
+          Tugas
+        </button>
+        <Link href="/agenda?new=1" className={quickActionClass}>
+          <span className={quickActionIconClass}><CalendarPlus className="size-[19px]" aria-hidden="true" /></span>
+          Agenda
+        </Link>
+        <button type="button" aria-haspopup="dialog" onClick={() => setQuickProjOpen(true)} className={quickActionClass}>
+          <span className={quickActionIconClass}><FolderPlus className="size-[19px]" aria-hidden="true" /></span>
+          Proyek
+        </button>
+        <button type="button" aria-haspopup="dialog" onClick={() => setQuickMemOpen(true)} className={quickActionClass}>
+          <span className={quickActionIconClass}><BookmarkPlus className="size-[19px]" aria-hidden="true" /></span>
+          Ingatan
+        </button>
+      </div>
 
+      <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">
+        <section aria-labelledby="home-agenda" className="min-w-0 space-y-2 rounded-[24px] border border-border bg-surface px-4 py-3.5 shadow-sm sm:px-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Calendar className="size-4" aria-hidden="true" /></span>
+              <h2 id="home-agenda" className="text-base font-semibold text-foreground">{copy.agenda}</h2>
+            </div>
             <Link
-              href="/tasks"
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+              href="/agenda?new=1"
+              aria-label={copy.addAgenda}
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-surface-subtle text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
             >
-              Lihat Semua
+              <Plus className="size-4" aria-hidden="true" />
             </Link>
           </div>
+          {todayCalendarEvents.length > 0 ? (
+            <>
+              <ul className="divide-y divide-border">
+                {todayCalendarEvents.map((agenda) => (
+                  <li key={agenda.id} className="grid grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-3 py-2.5">
+                    <span className="w-fit rounded-lg bg-secondary px-2 py-1 text-xs font-medium tabular-nums text-secondary-foreground">{agenda.timeLabel ?? copy.allDay}</span>
+                    <span className="text-sm leading-snug font-medium wrap-break-word text-foreground">{agenda.title}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">{copy.agendaSource}</p>
+            </>
+          ) : (
+            <p className="rounded-xl bg-surface-subtle p-3 text-sm text-muted-foreground">
+              {googleCalendarConnected ? copy.emptyAgenda : copy.calendarDisconnected}
+            </p>
+          )}
+          <Link
+            href="/agenda"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {copy.openAgenda}
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </Link>
+        </section>
+
+        <section aria-labelledby="home-tasks" className="min-w-0 space-y-2 rounded-[24px] border border-border bg-surface px-4 py-3.5 shadow-sm sm:px-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><ClipboardList className="size-4" aria-hidden="true" /></span>
+              <h2 id="home-tasks" className="text-base font-semibold text-foreground">{copy.tasks}</h2>
+            </div>
+            <Link
+              href="/tasks"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.openTasks}
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          {localProgress.total > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm tabular-nums text-muted-foreground">
+                {copy.taskProgress(localProgress.completed, localProgress.total)}
+              </p>
+              <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary motion-safe:transition-all" style={{ width: `${localProgress.percent}%` }} />
+              </div>
+            </div>
+          )}
+
+          {visibleTasks.length > 0 ? (
+            <ul className="divide-y divide-border">
+              {visibleTasks.map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    aria-pressed={task.completed}
+                    disabled={togglingId === task.id}
+                    onClick={() => handleToggleTodayTask(task.id)}
+                    className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg px-1 py-2 text-left hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded border",
+                        task.completed ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background"
+                      )}
+                    >
+                      {task.completed && <Check className="size-3" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={cn("block text-sm leading-snug wrap-break-word", task.completed ? "text-muted-foreground line-through" : "font-medium text-foreground")}>
+                        {task.title}
+                      </span>
+                      {(task.projectName || task.dueLabel) && (
+                        <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                          {task.projectName && <span className="wrap-break-word">{task.projectName}</span>}
+                          {task.dueLabel && <span>{task.dueLabel}</span>}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-surface-subtle px-3 py-2.5 text-sm text-muted-foreground">{copy.emptyTasks}</p>
+          )}
 
           <form
             onSubmit={handleQuickAddSubmit}
-            className="mt-3 flex items-center gap-2"
+            className="flex items-center gap-2"
           >
             <Input
               value={quickInput}
               onChange={(e) => setQuickInput(e.target.value)}
-              placeholder="Apa tugasmu hari ini?"
-              aria-label="Apa tugasmu hari ini?"
+              placeholder={copy.quickTask}
+              aria-label={copy.quickTask}
               disabled={quickSaving}
-              className="h-10 flex-1 bg-surface-subtle text-sm"
+              className="h-11 min-w-0 flex-1 bg-surface-subtle text-base"
             />
             <Button
               type="submit"
               size="icon"
               disabled={quickSaving || !quickInput.trim()}
               aria-label="Tambah tugas"
-              className="size-10 shrink-0 rounded-lg bg-primary text-primary-foreground hover:opacity-90"
+              className="size-11 shrink-0 rounded-xl bg-primary text-primary-foreground hover:opacity-90"
             >
               <Plus className="size-4" aria-hidden="true" />
             </Button>
@@ -714,66 +747,10 @@ export function HomeView({
             </div>
           )}
 
-          {localTodayTasks.filter((t) => t.status !== "cancelled").length > 0 && (
-            <ul className="mt-3 divide-y divide-border border-t border-border">
-              {localTodayTasks
-                .filter((t) => t.status !== "cancelled")
-                .slice(0, 3)
-                .map((task) => (
-                  <li
-                    key={task.id}
-                    className="flex items-center justify-between gap-2 py-2.5 first:pt-3 last:pb-0"
-                  >
-                    <button
-                      type="button"
-                      disabled={togglingId === task.id}
-                      onClick={() => handleToggleTodayTask(task.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                    >
-                      <span
-                        className={cn(
-                          "flex size-5 shrink-0 items-center justify-center rounded border transition-colors",
-                          task.completed
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background"
-                        )}
-                      >
-                        {task.completed && (
-                          <Check className="size-3" aria-hidden="true" />
-                        )}
-                      </span>
-                      <span
-                        className={cn(
-                          "truncate text-sm",
-                          task.completed
-                            ? "text-muted-foreground line-through"
-                            : "font-medium text-foreground"
-                        )}
-                      >
-                        {task.title}
-                      </span>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {task.projectName && (
-                        <span className="max-w-24 truncate rounded-full bg-surface-subtle px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          {task.projectName}
-                        </span>
-                      )}
-                      {task.dueLabel && (
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {task.dueLabel}
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-            </ul>
-          )}
-
           {carryoverTasksCount > 0 && (
             <Link
               href="/tasks"
-              className="mt-3 flex items-center justify-between rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-surface-subtle px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <span>
                 {carryoverTasksCount} tugas tertunda dari hari sebelumnya
@@ -781,51 +758,10 @@ export function HomeView({
               <span className="font-medium text-primary">Kelola</span>
             </Link>
           )}
-        </div>
+        </section>
+      </div>
 
-        {/* Unified Quick Action Pills */}
-        <div
-          aria-label="Aksi cepat"
-          className="grid grid-cols-4 gap-2"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setQtNotice(null);
-              setQuickTaskOpen(true);
-            }}
-            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
-          >
-            <Plus className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Tugas</span>
-          </button>
-          <Link
-            href="/agenda?new=1"
-            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
-          >
-            <Plus className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Agenda</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setQuickProjOpen(true)}
-            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
-          >
-            <Plus className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Proyek</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setQuickMemOpen(true)}
-            className="flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border bg-surface px-2 text-xs font-medium text-foreground transition-colors hover:bg-surface-subtle"
-          >
-            <Plus className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Ingatan</span>
-          </button>
-        </div>
-      </section>
-
-      {/* 4. Fokus Hari Ini (Grid 2 Kolom Mobile / 4 Kolom Desktop) */}
+      {/* Unified Quick Action Pills */}
       <section aria-label="Fokus hari ini" className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground">
@@ -839,12 +775,12 @@ export function HomeView({
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {/* Card 1: Pesan */}
           <button
             type="button"
             onClick={() => setMessagesOpen(true)}
-            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle"
           >
             <div className="flex w-full items-center justify-between">
               <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
@@ -875,7 +811,7 @@ export function HomeView({
           {/* Card 2: GitHub */}
           <Link
             href="/activity"
-            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
           >
             <div className="flex w-full items-center justify-between">
               <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
@@ -903,49 +839,10 @@ export function HomeView({
             </div>
           </Link>
 
-          {/* Card 3: Agenda */}
-          <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle">
-            <div className="flex w-full items-center justify-between">
-              <Link
-                href="/agenda"
-                aria-label="Buka halaman Agenda"
-                className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary"
-              >
-                <Calendar className="size-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/agenda?new=1"
-                aria-label="Tambah agenda baru"
-                title="Tambah agenda"
-                className="flex size-7 items-center justify-center rounded-full border border-border bg-surface-subtle text-primary transition-colors hover:bg-secondary"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-            <Link
-              href="/agenda"
-              className="flex w-full items-end justify-between gap-2"
-            >
-              <div className="flex min-w-0 flex-col">
-                <span className="text-sm font-medium text-foreground">
-                  Agenda
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {recentCalendarEvents.length > 0
-                    ? `${recentCalendarEvents.length} jadwal`
-                    : "Kosong"}
-                </span>
-              </div>
-              <span className="shrink-0 font-mono text-sm font-semibold text-foreground tabular-nums">
-                {recentCalendarEvents.length}
-              </span>
-            </Link>
-          </div>
-
           {/* Card 4: Ingatan */}
           <Link
             href="/memory"
-            className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+            className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
           >
             <div className="flex w-full items-center justify-between">
               <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-primary">
@@ -991,7 +888,7 @@ export function HomeView({
 
         <Link
           href="/briefings"
-          className="flex items-center gap-3.5 rounded-xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
+          className="flex items-center gap-3.5 rounded-2xl border border-border bg-surface p-4 transition-colors hover:bg-surface-subtle"
         >
           <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
             <Sparkles className="size-5" aria-hidden="true" />

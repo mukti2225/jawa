@@ -11,6 +11,7 @@ import {
 import {
   buildDailyPlan,
   type PlannerCalendarEventInput,
+  type PlannerCalendarSource,
   type PlannerPreferences,
   type PlannerTaskInput,
 } from "../planner/daily-planner-pure.ts";
@@ -82,6 +83,7 @@ export interface PlanningAccuracySummary {
   calendarConflictsCount: number;
   estimatedWorkloadMinutes: number;
   availableWorkMinutes: number;
+  calendarSource: PlannerCalendarSource;
 }
 
 export interface WorkPatternMemoryCandidate {
@@ -354,6 +356,7 @@ export function computeProductivityAnalytics(input: {
   tasks: AnalyticsTaskInput[];
   projects: AnalyticsProjectInput[];
   calendarEvents?: PlannerCalendarEventInput[];
+  calendarSource?: PlannerCalendarSource;
   plannerPreferences?: Partial<PlannerPreferences>;
   period?: AnalyticsPeriod;
   customStartKey?: string;
@@ -519,6 +522,7 @@ export function computeProductivityAnalytics(input: {
     calendarConflictsCount: todayPlan.conflicts.length,
     estimatedWorkloadMinutes: todayPlan.totalEstimatedMinutes,
     availableWorkMinutes: todayPlan.availableWorkMinutes,
+    calendarSource: input.calendarSource ?? "none",
   };
 
   // Deterministic, evidence-backed insights

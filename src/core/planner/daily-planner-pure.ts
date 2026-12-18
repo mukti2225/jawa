@@ -55,6 +55,8 @@ export interface PlannerTaskInput {
   googleCalendarEventId?: string | null;
 }
 
+export type PlannerCalendarSource = "google_live" | "local_cache" | "none";
+
 export interface PlannerCalendarEventInput {
   id: string;
   title: string;

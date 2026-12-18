@@ -1,5 +1,6 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/db";
+import { ID_TERMS } from "@/lib/i18n/id";
 import {
   actionProposals,
   activityLogs,
@@ -78,7 +79,7 @@ export interface HomeDashboardData {
   recentMemoriesCount: number;
   recentActivities: ActivityLogRow[];
   recentGitHubEvents: ExternalEventRow[];
-  recentCalendarEvents: ExternalEventRow[];
+  todayCalendarEvents: ExternalEventRow[];
   unreadEmailCount: number;
   importantEmails: GmailMessageRow[];
   recentDriveFiles: DriveFileRow[];
@@ -96,6 +97,7 @@ import {
   filterTasksForDate,
   getCarryoverUnfinishedTasks,
   getJakartaDateKey,
+  shiftJakartaDateKey,
   type DailyProgressMetrics,
 } from "@/core/tasks/daily-tasks-pure";
 import {
@@ -180,6 +182,10 @@ export async function getActivityLogs(
 export async function getHomeDashboardData(
   profile: ProfileRow
 ): Promise<HomeDashboardData> {
+  const now = new Date();
+  const todayDateKey = getJakartaDateKey(now);
+  const todayStart = new Date(`${todayDateKey}T00:00:00+07:00`);
+  const nextDayStart = new Date(`${shiftJakartaDateKey(todayDateKey, 1)}T00:00:00+07:00`);
   const [
     projectRows,
     taskRows,
@@ -237,7 +243,9 @@ export async function getHomeDashboardData(
       .where(
         and(
           eq(externalEvents.ownerId, profile.id),
-          eq(externalEvents.provider, "google_calendar")
+          eq(externalEvents.provider, "google_calendar"),
+          gte(externalEvents.occurredAt, todayStart),
+          lt(externalEvents.occurredAt, nextDayStart)
         )
       )
       .orderBy(asc(externalEvents.occurredAt))
@@ -364,26 +372,22 @@ export async function getHomeDashboardData(
         (task.projectId && projectNameMap.get(task.projectId)) || null,
     }));
 
-  const now = new Date();
   const urgentCount = attentionItems.filter(
     (item) => item.severity === "urgent" || item.severity === "warning"
   ).length;
 
   const headline =
     openTasks.length === 0
-      ? "Workspace clear — no open tasks pending right now."
+      ? ID_TERMS.home.summaryNoTasks
       : urgentCount > 0
-        ? `${urgentCount} deadline or priority item${urgentCount > 1 ? "s" : ""} need attention across ${activeProjects.length} active project${activeProjects.length === 1 ? "" : "s"}.`
-        : `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"} tracked across ${activeProjects.length} active project${activeProjects.length === 1 ? "" : "s"}.`;
-
-  const summary =
-    "Deterministic workspace summary built directly from your Neon PostgreSQL records. No AI API calls are used in Phase 03.";
+        ? ID_TERMS.home.summaryAttention(urgentCount)
+        : ID_TERMS.home.summaryOpenTasks(openTasks.length, activeProjects.length);
 
   const briefing: DeterministicBriefing = {
-    periodLabel: "Workspace Briefing",
+    periodLabel: ID_TERMS.home.summary,
     generatedAt: formatJakartaTimestamp(now, profile.timezone),
     headline,
-    summary,
+    summary: ID_TERMS.home.summaryFallback,
     signals: [
       {
         id: "sig-projects",
@@ -419,7 +423,6 @@ export async function getHomeDashboardData(
     ],
   };
 
-  const todayDateKey = getJakartaDateKey(now);
   const allTasksWithProject = taskRows.map((task) => ({
     ...task,
     projectName:
@@ -453,7 +456,7 @@ export async function getHomeDashboardData(
     recentMemoriesCount: memoryRows.length,
     recentActivities: activityRows,
     recentGitHubEvents: githubEvents,
-    recentCalendarEvents: calendarEvents,
+    todayCalendarEvents: calendarEvents,
     unreadEmailCount: unreadGmailRows.length,
     importantEmails: importantGmailRows,
     recentDriveFiles: recentDriveRows,
