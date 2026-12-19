@@ -46,3 +46,26 @@
 | Automated Unit & Security Tests | `tests/*.test.ts` (including `tests/phase08d-multi-agent.test.ts`) | **Passed** (`58/58` tests) |
 | Linting & Typecheck | `npm run lint && npm run typecheck` | **Passed** (0 errors, 0 warnings) |
 | Production Build | `npm run build` | **Passed** (all 19 routes compiled cleanly) |
+
+## 3. Verifikasi Browser Planner Adaptif — 19 Desember 2026
+
+Alur saran adaptif diuji melalui Chromium dengan akun pemilik sintetis di branch Neon schema-only terpisah. Koneksi dan data production tidak diubah.
+
+- Lulus: melihat alasan beban berlebih, membuka pratinjau besok, memilih tugas secara eksplisit, mengubah jam, dan menyetujui perubahan. Hanya tugas terpilih yang berubah; tanggal dan jam tetap tersimpan setelah reload.
+- Lulus: persetujuan tanpa pilihan dinonaktifkan; jam selesai sebelum jam mulai menampilkan kesalahan di dalam dialog dan tidak mengubah database; menutup pratinjau setelah mengedit tidak menyimpan perubahan.
+- Lulus: tidak ada overflow horizontal pada lebar viewport 360, 390, 768, dan 1440 piksel.
+- Perbaikan: `planner-view.tsx` menampilkan kesalahan persetujuan di dialog; `planner/service.ts`, `daily-planner-pure.ts`, dan `context-collector.ts` menyimpan serta membaca jam yang disetujui agar tidak dijadwalkan ulang sebagai saran duplikat.
+- Verifikasi kode: lint, typecheck, build (29 routes), 151 tes otomatis, dan `drizzle-kit check` lulus.
+- Batas verifikasi: pengujian ini menyimpan jadwal internal JAWIR; mutasi Google Calendar eksternal tidak diuji.
+
+**Syarat rollout:** migrasi `drizzle/0023_planner-approved-times.sql` menambah `tasks.scheduled_start_at` dan `tasks.scheduled_end_at`. Migrasi baru diterapkan di branch uji; wajib diterapkan di database target sebelum menjalankan kode ini di production.
+
+## 4. Konsistensi Produktivitas & Validasi Persetujuan — 19 Desember 2026
+
+- Branch kode: `codex/planner-productivity-conflicts`. Pengujian database memakai branch Neon `planner-adaptive-e2e-20261219` dengan akun dan data sintetis; tidak mengubah koneksi atau database production.
+- `src/core/analytics/service.ts` kini memakai `generateOwnerDailyPlan` untuk ringkasan rencana hari ini. `productivity-pure.ts` menerima hasil tersebut sehingga perbedaan batas/query data analitik tidak mengubah perhitungan kapasitas, beban, tugas tanpa slot, atau konflik Planner.
+- `src/core/planner/approval-validation.ts` memeriksa seluruh pilihan sebelum penyimpanan: benturan antarpilihan, jadwal tugas tersimpan, agenda, pilihan duplikat, tanggal salah, dan rentang tidak valid. Slot yang tepat bersebelahan diperbolehkan. Jadwal tugas sendiri dikecualikan saat diedit; jadwal tugas lain yang masih tersimpan tetap dilindungi.
+- `planner/service.ts` membaca ulang jadwal dan agenda saat persetujuan. Jika Google Calendar terhubung tetapi data terbaru tidak dapat dimuat, persetujuan ditunda. Pesan kesalahan berbahasa Indonesia berasal dari `src/lib/i18n/id.ts` dan muncul di dialog pratinjau.
+- Chromium (390px): kesesuaian angka kapasitas/beban di UI, penolakan tiga jenis benturan tanpa perubahan tugas, agenda cache baru setelah pratinjau, koreksi jam dan persetujuan satu tugas, serta persistensi setelah reload semuanya lulus. Agenda cache merupakan fixture sintetis; mutasi Google Calendar live tidak dilakukan.
+- Verifikasi: lint, typecheck, build (29 routes), dan 156 tes otomatis lulus. Tidak ada migrasi tambahan untuk perubahan ini; syarat migrasi 0023 sebelum rollout tetap berlaku.
+- Batasan: pemeriksaan dilakukan saat persetujuan; ini bukan penguncian jadwal lintas dua permintaan serentak atau terhadap perubahan Calendar eksternal sesudah pemeriksaan.

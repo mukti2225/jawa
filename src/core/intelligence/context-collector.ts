@@ -319,6 +319,8 @@ export async function collectBriefingContext(
       projectName: proj?.name ?? null,
       projectStatus: proj?.status ?? null,
       googleCalendarEventId: t.googleCalendarEventId,
+      scheduledStartAtIso: t.scheduledStartAt?.toISOString(),
+      scheduledEndAtIso: t.scheduledEndAt?.toISOString(),
     };
   });
   const plannerCalEvents = calendarRows.map((ev) => ({

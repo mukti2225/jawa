@@ -6,6 +6,22 @@
 export const ID_TERMS = {
   brandName: "JAWIR",
   brandTagline: "Sistem Kecerdasan Personal",
+  plannerApproval: {
+    invalid: (title: string) => `Periksa tanggal dan jam tugas "${title}". Jadwal harus berada dalam satu hari dan jam selesai setelah jam mulai.`,
+    duplicate: (title: string) => `Tugas "${title}" dipilih lebih dari sekali.`,
+    conflict: (title: string, other: string) => `Jadwal "${title}" berbenturan dengan "${other}". Ubah jam sebelum menyetujui. Belum ada perubahan yang disimpan.`,
+    calendarUnavailable: "Agenda terbaru belum dapat diperiksa. Coba lagi setelah koneksi Google Calendar pulih. Belum ada perubahan yang disimpan.",
+  },
+  plannerAdaptive: {
+    title: "Saran penyesuaian",
+    review: "Tinjau tugas dan jadwal",
+    previewTitle: "Tinjau penyesuaian jadwal",
+    dateChange: (source: string, target: string) => source === target
+      ? `Rencana ${target} · WIB`
+      : `Pindah dari ${source} ke ${target} · WIB`,
+    chooseTasks: "Pilih tugas yang ingin diubah, periksa waktunya, lalu tekan Setujui & Terapkan. Tenggat dan pengingat tugas tetap mengikuti pengaturan sebelumnya. Waktu disimpan sebagai agenda jika Google Calendar dipilih.",
+    unavailable: "Tugas berikut belum mendapat slot. Tinjau kapasitas atau prasyaratnya sebelum menjadwalkan.",
+  },
   home: {
     summary: "Ringkasan hari ini",
     summaryNoTasks: "Semua tugas sudah selesai.",

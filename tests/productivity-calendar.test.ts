@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { computeProductivityAnalytics } from "../src/core/analytics/productivity-pure.ts";
+import { buildDailyPlan } from "../src/core/planner/daily-planner-pure.ts";
 
 const workday = {
   tasks: [],
@@ -15,6 +16,24 @@ const workday = {
     bufferMinutes: 0,
   },
 };
+
+test("productivity uses the authoritative Planner plan including saved hours instead of its analytics subset", () => {
+  const dailyPlan = buildDailyPlan({
+    targetDateKey: "2026-12-16", now: workday.now, preferences: workday.plannerPreferences,
+    calendarEvents: [], tasks: [{
+      id: "saved", title: "Saved", description: null, scheduledDate: "2026-12-16",
+      completed: false, status: "todo", isPriority: false, dueAtIso: null,
+      projectId: null, projectName: null, projectStatus: null,
+      scheduledStartAtIso: "2026-12-16T09:00:00+07:00", scheduledEndAtIso: "2026-12-16T11:00:00+07:00",
+    }],
+  });
+  const analytics = computeProductivityAnalytics({ ...workday, dailyPlan });
+  assert.equal(analytics.planningAccuracy.availableWorkMinutes, 360);
+  assert.equal(analytics.planningAccuracy.availableWorkMinutes, dailyPlan.availableWorkMinutes);
+  assert.equal(analytics.planningAccuracy.estimatedWorkloadMinutes, dailyPlan.totalEstimatedMinutes);
+  assert.equal(analytics.planningAccuracy.unallocatedTodayCount, dailyPlan.unscheduledTasks.length);
+  assert.equal(analytics.planningAccuracy.calendarConflictsCount, dailyPlan.conflicts.length);
+});
 
 test("productivity uses the synced live duration inside the Jakarta workday", () => {
   const analytics = computeProductivityAnalytics({

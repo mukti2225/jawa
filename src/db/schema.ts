@@ -135,6 +135,8 @@ export const tasks = pgTable(
     title: text("title").notNull(),
     description: text("description"),
     scheduledDate: text("scheduled_date"),
+    scheduledStartAt: timestamp("scheduled_start_at", { withTimezone: true }),
+    scheduledEndAt: timestamp("scheduled_end_at", { withTimezone: true }),
     completed: boolean("completed").notNull().default(false),
     status: text("status").notNull().default("todo"),
     isPriority: boolean("is_priority").notNull().default(false),

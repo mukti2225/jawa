@@ -53,6 +53,8 @@ export interface PlannerTaskInput {
   estimatedMinutes?: number | null;
   dependsOnTaskId?: string | null;
   googleCalendarEventId?: string | null;
+  scheduledStartAtIso?: string | null;
+  scheduledEndAtIso?: string | null;
 }
 
 export type PlannerCalendarSource = "google_live" | "local_cache" | "none";
@@ -481,7 +483,20 @@ export function buildDailyPlan(input: {
     endMs: number;
   }> = [];
 
-  for (const ev of input.calendarEvents) {
+  const savedTaskEvents: PlannerCalendarEventInput[] = input.tasks
+    .filter((task) => !task.completed && task.status !== "done" && task.status !== "cancelled" &&
+      task.scheduledDate === input.targetDateKey && task.scheduledStartAtIso && task.scheduledEndAtIso &&
+      Number.isFinite(Date.parse(task.scheduledStartAtIso)) && Number.isFinite(Date.parse(task.scheduledEndAtIso)) &&
+      Date.parse(task.scheduledEndAtIso) > Date.parse(task.scheduledStartAtIso) &&
+      getJakartaDateKey(new Date(task.scheduledStartAtIso)) === input.targetDateKey &&
+      !task.googleCalendarEventId)
+    .map((task) => ({
+      id: `task:${task.id}`, title: task.title,
+      startRaw: task.scheduledStartAtIso!, endRaw: task.scheduledEndAtIso!, allDay: false,
+    }));
+  const savedTaskIds = new Set(savedTaskEvents.map((event) => event.id.slice(5)));
+
+  for (const ev of [...input.calendarEvents, ...savedTaskEvents]) {
     if (ev.allDay) {
       // All-day events usually use YYYY-MM-DD
       const evStartKey = ev.startRaw.slice(0, 10);
@@ -650,6 +665,7 @@ export function buildDailyPlan(input: {
   const bufferMs = prefs.bufferMinutes * 60_000;
 
   for (const task of prioritized) {
+    if (savedTaskIds.has(task.taskId)) continue;
     if (task.blockedByTaskId) {
       unscheduledTasks.push({
         taskId: task.taskId,
@@ -730,13 +746,16 @@ export function buildDailyPlan(input: {
     (a, b) => new Date(a.startUtc).getTime() - new Date(b.startUtc).getTime()
   );
 
-  if (totalEstimatedMinutes > availableWorkMinutes && prioritized.length > 0) {
+  const pendingEstimateMinutes = prioritized
+    .filter((task) => !savedTaskIds.has(task.taskId))
+    .reduce((sum, task) => sum + task.estimatedMinutes, 0);
+  if (pendingEstimateMinutes > availableWorkMinutes && prioritized.length > 0) {
     conflicts.push({
       id: `overload-${input.targetDateKey}`,
       type: "overloaded_workload",
       severity: "medium",
       title: "Beban kerja melebihi waktu tersedia",
-      detail: `Total estimasi ${totalEstimatedMinutes} menit melebihi sisa waktu kerja ${availableWorkMinutes} menit.`,
+      detail: `Estimasi tugas yang belum terjadwal ${pendingEstimateMinutes} menit melebihi sisa waktu kerja ${availableWorkMinutes} menit.`,
       recommendation:
         "Fokus pada 2–3 prioritas utama hari ini dan pindahkan sisanya ke rencana besok.",
     });

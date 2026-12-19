@@ -30,6 +30,8 @@ import {
   prepareUniversalActionProposal,
 } from "@/core/actions/engine";
 import { invalidateOwnerContextCache } from "@/core/ai/context-engine";
+import { ID_TERMS } from "@/lib/i18n/id";
+import { validateApprovalIntervals, type BusyApprovalInterval } from "./approval-validation";
 
 export const PLANNER_PREFS_TAG = "__system_planner_preferences";
 
@@ -211,6 +213,8 @@ export async function generateOwnerDailyPlan(input: {
   ownerId: string;
   targetDateKey?: string;
   now?: Date;
+  /** Simulate moving these tasks to the target date without persisting changes. */
+  previewTaskIds?: string[];
 }): Promise<FullDailyPlanData> {
   const now = input.now ?? new Date();
   const targetDateKey = input.targetDateKey ?? getJakartaDateKey(now);
@@ -244,7 +248,7 @@ export async function generateOwnerDailyPlan(input: {
       id: t.id,
       title: t.title,
       description: t.description,
-      scheduledDate: t.scheduledDate,
+      scheduledDate: input.previewTaskIds?.includes(t.id) ? targetDateKey : t.scheduledDate,
       completed: t.completed,
       status: t.status,
       isPriority: t.isPriority,
@@ -253,6 +257,8 @@ export async function generateOwnerDailyPlan(input: {
       projectName: proj?.name ?? null,
       projectStatus: proj?.status ?? null,
       googleCalendarEventId: t.googleCalendarEventId,
+      scheduledStartAtIso: input.previewTaskIds?.includes(t.id) ? null : t.scheduledStartAt?.toISOString(),
+      scheduledEndAtIso: input.previewTaskIds?.includes(t.id) ? null : t.scheduledEndAt?.toISOString(),
     };
   });
 
@@ -309,6 +315,33 @@ export async function applyApprovedPlanBlocks(input: {
   ownerId: string;
   blocks: ApprovedPlanBlockInput[];
 }): Promise<ApplyPlanBatchResult> {
+  const invalid = validateApprovalIntervals(input.blocks, []);
+  if (invalid) throw new Error(invalid);
+
+  // Re-read occupied slots at approval time, rather than trusting the preview.
+  const ownerTasks = await db.select().from(tasks).where(eq(tasks.ownerId, input.ownerId));
+  const busy: BusyApprovalInterval[] = ownerTasks
+    .filter((task) => !task.completed && task.status !== "done" && task.status !== "cancelled" &&
+      task.scheduledStartAt && task.scheduledEndAt)
+    .map((task) => ({ taskId: task.id, title: task.title,
+      startAtUtc: task.scheduledStartAt!.toISOString(), endAtUtc: task.scheduledEndAt!.toISOString() }));
+  for (const date of new Set(input.blocks.map((block) => block.targetDateKey))) {
+    const calendar = await loadPlannerCalendar(input.ownerId, date);
+    if (calendar.calendarConnected && calendar.calendarSource !== "google_live") {
+      throw new Error(ID_TERMS.plannerApproval.calendarUnavailable);
+    }
+    for (const event of calendar.calendarEvents) {
+      // All-day calendar entries are informational, matching buildDailyPlan.
+      if (event.allDay) continue;
+      busy.push({
+        taskId: ownerTasks.find((task) => task.googleCalendarEventId === event.id)?.id,
+        title: event.title, startAtUtc: event.startRaw, endAtUtc: event.endRaw,
+      });
+    }
+  }
+  const conflict = validateApprovalIntervals(input.blocks, busy);
+  if (conflict) throw new Error(conflict);
+
   const results: AppliedPlanItemResult[] = [];
   let succeededCount = 0;
   let failedCount = 0;
@@ -347,6 +380,18 @@ export async function applyApprovedPlanBlocks(input: {
         ok: false,
         status: "failed",
         message: "Tugas tidak ditemukan atau bukan milik akun Anda.",
+      });
+      continue;
+    }
+
+    if (existingTask.completed || existingTask.status === "done" || existingTask.status === "cancelled" ||
+        (existingTask.googleCalendarEventId && existingTask.scheduledDate !== block.targetDateKey)) {
+      failedCount++;
+      results.push({
+        taskId: block.taskId, title: existingTask.title, ok: false, status: "failed",
+        message: existingTask.googleCalendarEventId
+          ? "Tugas memiliki agenda terhubung. Tinjau perubahan waktunya di halaman Agenda."
+          : "Tugas sudah selesai atau dibatalkan. Segarkan rencana sebelum mencoba lagi.",
       });
       continue;
     }
@@ -441,6 +486,8 @@ export async function applyApprovedPlanBlocks(input: {
         .update(tasks)
         .set({
           scheduledDate: block.targetDateKey,
+          scheduledStartAt: startDate,
+          scheduledEndAt: endDate,
           isPriority:
             typeof block.isPriority === "boolean"
               ? block.isPriority
@@ -466,6 +513,8 @@ export async function applyApprovedPlanBlocks(input: {
         .update(tasks)
         .set({
           scheduledDate: block.targetDateKey,
+          scheduledStartAt: startDate,
+          scheduledEndAt: endDate,
           isPriority:
             typeof block.isPriority === "boolean"
               ? block.isPriority

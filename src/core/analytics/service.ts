@@ -1,7 +1,7 @@
 import { and, eq, gte, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { projects, tasks } from "@/db/schema";
-import { getPlannerPreferences, loadPlannerCalendar } from "@/core/planner/service";
+import { generateOwnerDailyPlan } from "@/core/planner/service";
 import {
   computePeriodBoundsJakarta,
   computeProductivityAnalytics,
@@ -46,7 +46,7 @@ export async function getOwnerProductivityAnalytics(
   const windowStartUtc = new Date(`${bounds.prevStartDateKey}T00:00:00+07:00`);
   const todayKey = getJakartaDateKey(now);
 
-  const [projectRows, taskRows, prefs, calendar] = await Promise.all([
+  const [projectRows, taskRows, dailyPlan] = await Promise.all([
     db
       .select({
         id: projects.id,
@@ -85,8 +85,7 @@ export async function getOwnerProductivityAnalytics(
         )
       )
       .limit(500),
-    getPlannerPreferences(input.ownerId),
-    loadPlannerCalendar(input.ownerId, todayKey),
+    generateOwnerDailyPlan({ ownerId: input.ownerId, targetDateKey: todayKey, now }),
   ]);
 
   const projectNameMap = new Map(projectRows.map((p) => [p.id, p.name]));
@@ -95,7 +94,7 @@ export async function getOwnerProductivityAnalytics(
     period,
     now,
     referenceDate,
-    plannerPreferences: prefs,
+    dailyPlan: dailyPlan.plan,
     projects: projectRows.map((p) => ({
       id: p.id,
       name: p.name,
@@ -116,7 +115,6 @@ export async function getOwnerProductivityAnalytics(
       projectId: t.projectId,
       projectName: t.projectId ? projectNameMap.get(t.projectId) ?? null : null,
     })),
-    calendarEvents: calendar.calendarEvents,
-    calendarSource: calendar.calendarSource,
+    calendarSource: dailyPlan.calendarSource,
   });
 }

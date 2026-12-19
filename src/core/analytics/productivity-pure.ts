@@ -14,6 +14,7 @@ import {
   type PlannerCalendarSource,
   type PlannerPreferences,
   type PlannerTaskInput,
+  type DailyPlanResult,
 } from "../planner/daily-planner-pure.ts";
 
 export type AnalyticsPeriod = "today" | "weekly" | "monthly" | "custom";
@@ -355,6 +356,8 @@ function computeWindowMetrics(
 export function computeProductivityAnalytics(input: {
   tasks: AnalyticsTaskInput[];
   projects: AnalyticsProjectInput[];
+  /** The same current-day plan used by the Planner page. */
+  dailyPlan?: DailyPlanResult;
   calendarEvents?: PlannerCalendarEventInput[];
   calendarSource?: PlannerCalendarSource;
   plannerPreferences?: Partial<PlannerPreferences>;
@@ -500,7 +503,7 @@ export function computeProductivityAnalytics(input: {
     projectStatus: t.projectId ? projectMap.get(t.projectId)?.status ?? null : null,
   }));
 
-  const todayPlan = buildDailyPlan({
+  const todayPlan = input.dailyPlan ?? buildDailyPlan({
     targetDateKey: todayKey,
     tasks: plannerTasks,
     calendarEvents: input.calendarEvents ?? [],
