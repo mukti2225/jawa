@@ -29,14 +29,18 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { ID_TERMS } from "@/lib/i18n/id";
+import { shiftJakartaDateKey } from "@/core/tasks/daily-tasks-pure";
 import { toggleTaskAction } from "@/lib/workspace/actions";
 import {
   applyDailyPlanAction,
   getDailyPlanAction,
+  getAdaptivePlanPreviewAction,
   savePlannerPreferencesAction,
 } from "@/lib/workspace/planner-actions";
 import type {
   FocusPreference,
+  AdaptiveAdjustmentRecommendation,
   PlannerPreferences,
   SuggestedTimeBlock,
 } from "@/core/planner/daily-planner-pure";
@@ -133,7 +137,9 @@ export function PlannerView({
   tomorrowDateKey: string;
 }) {
   const [data, setData] = useState<FullDailyPlanData>(initialData);
-  const [activeDay, setActiveDay] = useState<"today" | "tomorrow">("today");
+  const [activeDay, setActiveDay] = useState<"today" | "tomorrow">(
+    initialData.plan.targetDateKey === tomorrowDateKey ? "tomorrow" : "today"
+  );
   const [blocks, setBlocks] = useState<EditableBlockState[]>(() =>
     toEditableBlocks(
       initialData.plan.suggestedBlocks,
@@ -156,7 +162,63 @@ export function PlannerView({
     null
   );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [adaptivePreview, setAdaptivePreview] = useState<{
+    reason: string;
+    sourceDate: string;
+    targetDate: string;
+    unavailableTitles: string[];
+  } | null>(null);
   const [isPending, startTransition] = useTransition();
+  const adaptiveCopy = ID_TERMS.plannerAdaptive;
+
+  const handleAdaptivePreview = (recommendation: AdaptiveAdjustmentRecommendation) => {
+    setStatusMessage(null);
+    const source = data;
+    const moveToTomorrow = recommendation.kind === "reschedule_unfinished";
+    const targetDate = moveToTomorrow
+      ? shiftJakartaDateKey(source.plan.targetDateKey, 1)
+      : source.plan.targetDateKey;
+    startTransition(async () => {
+      const response = await getAdaptivePlanPreviewAction({ sourceDate: source.plan.targetDateKey, kind: recommendation.kind });
+      if (!response.ok) {
+        setStatusMessage(response.error);
+        return;
+      }
+      const affected = moveToTomorrow
+        ? source.plan.unscheduledTasks
+        : source.plan.suggestedBlocks.filter((block) => !recommendation.taskId || block.taskId === recommendation.taskId);
+      const ids = new Set(affected.map((task) => task.taskId));
+      const suggestions = response.data.plan.suggestedBlocks.filter((block) => ids.has(block.taskId));
+      const availableIds = new Set(suggestions.map((block) => block.taskId));
+      setAdaptivePreview({
+        reason: recommendation.detail,
+        sourceDate: source.plan.targetDateKey,
+        targetDate,
+        unavailableTitles: affected.filter((task) => !availableIds.has(task.taskId)).map((task) => task.title),
+      });
+      setBlocks(toEditableBlocks(suggestions, response.data.calendarWriteEnabled).map((block) => ({ ...block, selected: false })));
+      setData(response.data);
+      setAdjustMode(false);
+      setApplyResult(null);
+      setPreviewOpen(true);
+    });
+  };
+
+  const closePlanPreview = (open: boolean) => {
+    if (isPending) return;
+    setPreviewOpen(open);
+    if (!open && adaptivePreview) {
+      const sourceDate = adaptivePreview.sourceDate;
+      setAdaptivePreview(null);
+      startTransition(async () => {
+        const refreshed = await getDailyPlanAction(sourceDate);
+        if (refreshed.ok) {
+          setData(refreshed.data);
+          setBlocks(toEditableBlocks(refreshed.data.plan.suggestedBlocks, refreshed.data.calendarWriteEnabled));
+        } else setStatusMessage(refreshed.error);
+      });
+    }
+  };
 
   const handleSwitchDay = (day: "today" | "tomorrow") => {
     setActiveDay(day);
@@ -228,6 +290,7 @@ export function PlannerView({
   };
 
   const handleApplyPlan = () => {
+    if (isPending) return;
     const selected = blocks.filter((b) => b.selected);
     if (selected.length === 0) {
       setStatusMessage("Pilih minimal satu blok tugas sebelum menerapkan rencana.");
@@ -254,9 +317,11 @@ export function PlannerView({
         setStatusMessage(res.error);
         return;
       }
-      setPreviewOpen(false);
       setApplyResult(res.result);
-      const refreshed = await getDailyPlanAction(data.plan.targetDateKey);
+      setPreviewOpen(false);
+      const refreshDate = adaptivePreview?.sourceDate ?? data.plan.targetDateKey;
+      setAdaptivePreview(null);
+      const refreshed = await getDailyPlanAction(refreshDate);
       if (refreshed.ok) {
         setData(refreshed.data);
         setBlocks(
@@ -489,6 +554,23 @@ export function PlannerView({
                     </a>
                   )}
                 </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data.adaptive.needsAdjustment && (
+        <section aria-labelledby="planner-adaptive" className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+          <h2 id="planner-adaptive" className="text-base font-semibold">{adaptiveCopy.title}</h2>
+          <ul className="divide-y divide-border">
+            {data.adaptive.recommendations.map((recommendation) => (
+              <li key={recommendation.kind} className="space-y-2 py-3">
+                <h3 className="text-sm font-medium">{recommendation.title}</h3>
+                <p className="text-sm text-muted-foreground">{recommendation.detail}</p>
+                <Button type="button" variant="outline" disabled={isPending} onClick={() => handleAdaptivePreview(recommendation)} className="min-h-11">
+                  {adaptiveCopy.review}
+                </Button>
               </li>
             ))}
           </ul>
@@ -744,14 +826,14 @@ export function PlannerView({
       </div>
 
       {/* Sheet: Preview & Persetujuan Rencana */}
-      <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
+      <Sheet open={previewOpen} onOpenChange={closePlanPreview}>
         <SheetContent
           side="bottom"
           className="max-h-[85dvh] overflow-y-auto rounded-t-2xl"
         >
           <SheetHeader className="text-left">
             <SheetTitle>
-              {adjustMode
+              {adaptivePreview ? adaptiveCopy.previewTitle : adjustMode
                 ? "Sesuaikan Rencana Hari Ini"
                 : "Preview & Persetujuan Rencana"}
             </SheetTitle>
@@ -761,7 +843,23 @@ export function PlannerView({
             </SheetDescription>
           </SheetHeader>
 
-          <div className="mt-4 space-y-3 pb-6">
+          <fieldset disabled={isPending} className="mt-4 min-w-0 space-y-3 pb-6 disabled:opacity-70">
+            {statusMessage && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{statusMessage}</p>}
+            {adaptivePreview && (
+              <div className="space-y-2 rounded-xl bg-surface-subtle p-3 text-sm">
+                <p>{adaptivePreview.reason}</p>
+                <p className="font-medium">{adaptiveCopy.dateChange(adaptivePreview.sourceDate, adaptivePreview.targetDate)}</p>
+                <p className="text-muted-foreground">{adaptiveCopy.chooseTasks}</p>
+                {adaptivePreview.unavailableTitles.length > 0 && (
+                  <div role="status">
+                    <p>{adaptiveCopy.unavailable}</p>
+                    <ul className="list-inside list-disc">
+                      {adaptivePreview.unavailableTitles.map((title, index) => <li key={index}>{title}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
             {blocks.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 Tidak ada blok waktu yang tersedia untuk disesuaikan.
@@ -853,7 +951,7 @@ export function PlannerView({
                                 )
                               );
                             }}
-                            className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground"
+                            className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-base text-foreground"
                           />
                         </label>
                         <label className="space-y-1 text-[11px] text-muted-foreground">
@@ -947,7 +1045,8 @@ export function PlannerView({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setPreviewOpen(false)}
+                onClick={() => closePlanPreview(false)}
+                disabled={isPending}
                 className="min-h-11 flex-1 rounded-[16px]"
               >
                 Tutup
@@ -961,7 +1060,7 @@ export function PlannerView({
                 Setujui & Terapkan ({selectedCount})
               </Button>
             </div>
-          </div>
+          </fieldset>
         </SheetContent>
       </Sheet>
 

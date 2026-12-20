@@ -13,6 +13,24 @@ import { selectToolsForPrompt } from "../src/core/tools/selector.ts";
 const TARGET_DATE = "2026-12-14"; // Senin (working day)
 const REF_MORNING_NOW = new Date("2026-12-14T08:00:00+07:00");
 
+test("saved planner times survive rebuilding and reserve their slot for other tasks", () => {
+  const plan = buildDailyPlan({
+    targetDateKey: TARGET_DATE,
+    now: REF_MORNING_NOW,
+    preferences: { ...DEFAULT_PLANNER_PREFERENCES, bufferMinutes: 0 },
+    calendarEvents: [],
+    tasks: [
+      makeTask({ id: "saved", title: "Jadwal disetujui", scheduledStartAtIso: "2026-12-14T09:00:00+07:00", scheduledEndAtIso: "2026-12-14T11:00:00+07:00" }),
+      makeTask({ id: "remaining", title: "Tugas berikutnya" }),
+    ],
+  });
+  const saved = plan.confirmedEvents.find((event) => event.eventId === "task:saved");
+  assert.equal(saved?.startUtc, "2026-12-14T02:00:00.000Z");
+  assert.equal(saved?.endUtc, "2026-12-14T04:00:00.000Z");
+  assert.ok(!plan.suggestedBlocks.some((block) => block.taskId === "saved"));
+  assert.ok(plan.suggestedBlocks.every((block) => block.startUtc >= saved!.endUtc));
+});
+
 function makeTask(overrides: Partial<PlannerTaskInput>): PlannerTaskInput {
   return {
     id: "t-1",

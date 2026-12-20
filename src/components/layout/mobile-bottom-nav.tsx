@@ -13,6 +13,10 @@ const PILL_ITEMS = [
   { id: "settings", label: "Pengaturan", href: "/settings", icon: Settings },
 ] as const;
 
+const HOME_WORKSPACE_ROUTES = new Set([
+  "/", "/agenda", "/tasks", "/planner", "/productivity", "/activity", "/briefings", "/notifications",
+]);
+
 export function MobileBottomNav() {
   const pathname = usePathname();
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
@@ -48,31 +52,31 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Navigasi seluler"
-      className="pb-safe fixed inset-x-0 bottom-4 z-40 px-4 md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-3 z-40 px-3 md:hidden"
     >
-      <div className="mx-auto flex max-w-md items-center gap-3">
-        <div className="grid flex-1 grid-cols-4 items-center rounded-full border border-border bg-surface p-1.5 shadow-sm">
+      <div className="mx-auto flex max-w-md items-center gap-2">
+        <div className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-[23px] border border-border bg-surface/95 p-1 shadow-lg shadow-black/15 backdrop-blur-xl">
           {PILL_ITEMS.map((item) => {
             const isActive =
               item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+                ? HOME_WORKSPACE_ROUTES.has(pathname)
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
 
             return (
               <Link
                 key={item.id}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                aria-label={item.label}
+                aria-current={isActive ? (pathname === item.href ? "page" : "location") : undefined}
                 className={cn(
-                  "flex h-10 items-center justify-center rounded-full transition-colors",
+                  "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[17px] text-center text-[10px] leading-none font-medium motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-ring",
                   isActive
-                    ? "bg-secondary text-primary"
+                    ? "bg-secondary font-semibold text-primary"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="size-5" aria-hidden="true" />
+                <Icon className="size-[18px]" aria-hidden="true" />
+                {item.label}
               </Link>
             );
           })}
@@ -81,15 +85,16 @@ export function MobileBottomNav() {
         <Link
           href="/assistant"
           aria-label="Buka JAWIR"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface shadow-sm transition-colors hover:bg-surface-subtle"
+          className="flex size-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-[21px] border border-border bg-secondary text-[10px] leading-none font-semibold text-primary shadow-lg shadow-black/15 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/icons/Icon%20Jawir%20app.png"
             alt=""
             aria-hidden="true"
-            className="size-8 rounded-full object-contain"
+            className="size-7 rounded-full object-contain"
           />
+          JAWIR
         </Link>
       </div>
     </nav>

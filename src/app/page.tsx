@@ -3,6 +3,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { LoadingState } from "@/components/shared/loading-state";
 import { HomeView } from "@/components/home/home-view";
 import { requireOwnerForPage } from "@/lib/auth/owner";
+import { formatJakartaTime } from "@/lib/i18n/format";
 import {
   formatJakartaTimestamp,
   getDueThreshold,
@@ -85,15 +86,12 @@ async function HomeContent() {
           data.profile.timezone
         ),
       }))}
-      recentCalendarEvents={data.recentCalendarEvents.map((evt) => ({
+      todayCalendarEvents={data.todayCalendarEvents.map((evt) => ({
         id: evt.id,
         title: evt.title,
-        summary: evt.summary,
-        url: evt.url,
-        timestamp: formatJakartaTimestamp(
-          evt.occurredAt,
-          data.profile.timezone
-        ),
+        timeLabel: typeof evt.payload?.start === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(evt.payload.start)
+          ? null
+          : formatJakartaTime(evt.occurredAt),
       }))}
       insights={data.activeInsights.map((ins) => ({
         id: ins.id,

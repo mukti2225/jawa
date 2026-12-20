@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Lock } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -93,6 +94,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
               aria-selected={mode === "sign-up"}
               onClick={() => {
                 setMode("sign-up");
+                setShowPassword(false);
                 setError(null);
               }}
               className={cn(
@@ -110,6 +112,7 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
               aria-selected={mode === "sign-in"}
               onClick={() => {
                 setMode("sign-in");
+                setShowPassword(false);
                 setError(null);
               }}
               className={cn(
@@ -171,19 +174,36 @@ export function SignInForm({ hasOwner }: SignInFormProps) {
             >
               Kata sandi
             </label>
-            <Input
-              id="auth-password"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimal 8 karakter"
-              autoComplete={
-                mode === "sign-in" ? "current-password" : "new-password"
-              }
-              className="min-h-11 bg-background"
-            />
+            <div className="relative">
+              <Input
+                id="auth-password"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimal 8 karakter"
+                autoComplete={
+                  mode === "sign-in" ? "current-password" : "new-password"
+                }
+                className="min-h-11 bg-background pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={
+                  showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"
+                }
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           {error && (

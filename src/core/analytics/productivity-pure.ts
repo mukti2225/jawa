@@ -11,8 +11,10 @@ import {
 import {
   buildDailyPlan,
   type PlannerCalendarEventInput,
+  type PlannerCalendarSource,
   type PlannerPreferences,
   type PlannerTaskInput,
+  type DailyPlanResult,
 } from "../planner/daily-planner-pure.ts";
 
 export type AnalyticsPeriod = "today" | "weekly" | "monthly" | "custom";
@@ -82,6 +84,7 @@ export interface PlanningAccuracySummary {
   calendarConflictsCount: number;
   estimatedWorkloadMinutes: number;
   availableWorkMinutes: number;
+  calendarSource: PlannerCalendarSource;
 }
 
 export interface WorkPatternMemoryCandidate {
@@ -353,7 +356,10 @@ function computeWindowMetrics(
 export function computeProductivityAnalytics(input: {
   tasks: AnalyticsTaskInput[];
   projects: AnalyticsProjectInput[];
+  /** The same current-day plan used by the Planner page. */
+  dailyPlan?: DailyPlanResult;
   calendarEvents?: PlannerCalendarEventInput[];
+  calendarSource?: PlannerCalendarSource;
   plannerPreferences?: Partial<PlannerPreferences>;
   period?: AnalyticsPeriod;
   customStartKey?: string;
@@ -497,7 +503,7 @@ export function computeProductivityAnalytics(input: {
     projectStatus: t.projectId ? projectMap.get(t.projectId)?.status ?? null : null,
   }));
 
-  const todayPlan = buildDailyPlan({
+  const todayPlan = input.dailyPlan ?? buildDailyPlan({
     targetDateKey: todayKey,
     tasks: plannerTasks,
     calendarEvents: input.calendarEvents ?? [],
@@ -519,6 +525,7 @@ export function computeProductivityAnalytics(input: {
     calendarConflictsCount: todayPlan.conflicts.length,
     estimatedWorkloadMinutes: todayPlan.totalEstimatedMinutes,
     availableWorkMinutes: todayPlan.availableWorkMinutes,
+    calendarSource: input.calendarSource ?? "none",
   };
 
   // Deterministic, evidence-backed insights

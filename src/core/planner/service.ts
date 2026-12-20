@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -21,6 +21,7 @@ import {
   type AdaptivePlanEvaluation,
   type DailyPlanResult,
   type PlannerCalendarEventInput,
+  type PlannerCalendarSource,
   type PlannerPreferences,
   type PlannerTaskInput,
 } from "@/core/planner/daily-planner-pure";
@@ -29,6 +30,8 @@ import {
   prepareUniversalActionProposal,
 } from "@/core/actions/engine";
 import { invalidateOwnerContextCache } from "@/core/ai/context-engine";
+import { ID_TERMS } from "@/lib/i18n/id";
+import { validateApprovalIntervals, type BusyApprovalInterval } from "./approval-validation";
 
 export const PLANNER_PREFS_TAG = "__system_planner_preferences";
 
@@ -124,50 +127,27 @@ export interface FullDailyPlanData {
   preferences: PlannerPreferences;
   calendarConnected: boolean;
   calendarWriteEnabled: boolean;
-  calendarSource: "google_live" | "local_cache" | "none";
+  calendarSource: PlannerCalendarSource;
   calendarError: string | null;
 }
 
-export async function generateOwnerDailyPlan(input: {
-  ownerId: string;
-  targetDateKey?: string;
-  now?: Date;
-}): Promise<FullDailyPlanData> {
-  const now = input.now ?? new Date();
-  const targetDateKey = input.targetDateKey ?? getJakartaDateKey(now);
-
-  const [prefs, projectRows, taskRows, cap] = await Promise.all([
-    getPlannerPreferences(input.ownerId),
-    db
-      .select({
-        id: projects.id,
-        name: projects.name,
-        status: projects.status,
-      })
-      .from(projects)
-      .where(eq(projects.ownerId, input.ownerId))
-      .limit(50),
-    db
-      .select()
-      .from(tasks)
-      .where(eq(tasks.ownerId, input.ownerId))
-      .limit(150),
-    getGoogleCalendarCapabilityStatus(input.ownerId),
-  ]);
-
-  const projectMap = new Map(projectRows.map((p) => [p.id, p]));
-
+export async function loadPlannerCalendar(
+  ownerId: string,
+  targetDateKey: string
+) {
+  const cap = await getGoogleCalendarCapabilityStatus(ownerId);
+  const connected = cap.connected;
   const nextDayKey = shiftJakartaDateKey(targetDateKey, 1);
   const timeMinIso = new Date(`${targetDateKey}T00:00:00+07:00`).toISOString();
   const timeMaxIso = new Date(`${nextDayKey}T00:00:00+07:00`).toISOString();
 
   let calendarEvents: PlannerCalendarEventInput[] = [];
-  let calendarSource: "google_live" | "local_cache" | "none" = "none";
+  let calendarSource: PlannerCalendarSource = "none";
   let calendarError: string | null = null;
 
-  if (cap.connected) {
+  if (connected) {
     const liveRes = await listGoogleCalendarEventsForRange(
-      input.ownerId,
+      ownerId,
       timeMinIso,
       timeMaxIso,
       "primary"
@@ -195,10 +175,10 @@ export async function generateOwnerDailyPlan(input: {
       .from(externalEvents)
       .where(
         and(
-          eq(externalEvents.ownerId, input.ownerId),
+          eq(externalEvents.ownerId, ownerId),
           eq(externalEvents.provider, "google_calendar"),
           gte(externalEvents.occurredAt, new Date(timeMinIso)),
-          lte(externalEvents.occurredAt, new Date(timeMaxIso))
+          lt(externalEvents.occurredAt, new Date(timeMaxIso))
         )
       )
       .limit(40);
@@ -220,13 +200,55 @@ export async function generateOwnerDailyPlan(input: {
     }
   }
 
+  return {
+    calendarEvents,
+    calendarSource,
+    calendarError,
+    calendarConnected: connected,
+    calendarWriteEnabled: cap.writeCapabilityEnabled,
+  };
+}
+
+export async function generateOwnerDailyPlan(input: {
+  ownerId: string;
+  targetDateKey?: string;
+  now?: Date;
+  /** Simulate moving these tasks to the target date without persisting changes. */
+  previewTaskIds?: string[];
+}): Promise<FullDailyPlanData> {
+  const now = input.now ?? new Date();
+  const targetDateKey = input.targetDateKey ?? getJakartaDateKey(now);
+
+  const [prefs, projectRows, taskRows, calendar] = await Promise.all([
+    getPlannerPreferences(input.ownerId),
+    db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        status: projects.status,
+      })
+      .from(projects)
+      .where(eq(projects.ownerId, input.ownerId))
+      .limit(50),
+    db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.ownerId, input.ownerId))
+      .limit(150),
+    loadPlannerCalendar(input.ownerId, targetDateKey),
+  ]);
+
+  const projectMap = new Map(projectRows.map((p) => [p.id, p]));
+
+  const { calendarEvents, calendarSource, calendarError } = calendar;
+
   const plannerTasks: PlannerTaskInput[] = taskRows.map((t) => {
     const proj = t.projectId ? projectMap.get(t.projectId) : undefined;
     return {
       id: t.id,
       title: t.title,
       description: t.description,
-      scheduledDate: t.scheduledDate,
+      scheduledDate: input.previewTaskIds?.includes(t.id) ? targetDateKey : t.scheduledDate,
       completed: t.completed,
       status: t.status,
       isPriority: t.isPriority,
@@ -235,6 +257,8 @@ export async function generateOwnerDailyPlan(input: {
       projectName: proj?.name ?? null,
       projectStatus: proj?.status ?? null,
       googleCalendarEventId: t.googleCalendarEventId,
+      scheduledStartAtIso: input.previewTaskIds?.includes(t.id) ? null : t.scheduledStartAt?.toISOString(),
+      scheduledEndAtIso: input.previewTaskIds?.includes(t.id) ? null : t.scheduledEndAt?.toISOString(),
     };
   });
 
@@ -252,8 +276,8 @@ export async function generateOwnerDailyPlan(input: {
     plan,
     adaptive,
     preferences: prefs,
-    calendarConnected: cap.connected,
-    calendarWriteEnabled: cap.writeCapabilityEnabled,
+    calendarConnected: calendar.calendarConnected,
+    calendarWriteEnabled: calendar.calendarWriteEnabled,
     calendarSource,
     calendarError,
   };
@@ -291,6 +315,33 @@ export async function applyApprovedPlanBlocks(input: {
   ownerId: string;
   blocks: ApprovedPlanBlockInput[];
 }): Promise<ApplyPlanBatchResult> {
+  const invalid = validateApprovalIntervals(input.blocks, []);
+  if (invalid) throw new Error(invalid);
+
+  // Re-read occupied slots at approval time, rather than trusting the preview.
+  const ownerTasks = await db.select().from(tasks).where(eq(tasks.ownerId, input.ownerId));
+  const busy: BusyApprovalInterval[] = ownerTasks
+    .filter((task) => !task.completed && task.status !== "done" && task.status !== "cancelled" &&
+      task.scheduledStartAt && task.scheduledEndAt)
+    .map((task) => ({ taskId: task.id, title: task.title,
+      startAtUtc: task.scheduledStartAt!.toISOString(), endAtUtc: task.scheduledEndAt!.toISOString() }));
+  for (const date of new Set(input.blocks.map((block) => block.targetDateKey))) {
+    const calendar = await loadPlannerCalendar(input.ownerId, date);
+    if (calendar.calendarConnected && calendar.calendarSource !== "google_live") {
+      throw new Error(ID_TERMS.plannerApproval.calendarUnavailable);
+    }
+    for (const event of calendar.calendarEvents) {
+      // All-day calendar entries are informational, matching buildDailyPlan.
+      if (event.allDay) continue;
+      busy.push({
+        taskId: ownerTasks.find((task) => task.googleCalendarEventId === event.id)?.id,
+        title: event.title, startAtUtc: event.startRaw, endAtUtc: event.endRaw,
+      });
+    }
+  }
+  const conflict = validateApprovalIntervals(input.blocks, busy);
+  if (conflict) throw new Error(conflict);
+
   const results: AppliedPlanItemResult[] = [];
   let succeededCount = 0;
   let failedCount = 0;
@@ -329,6 +380,18 @@ export async function applyApprovedPlanBlocks(input: {
         ok: false,
         status: "failed",
         message: "Tugas tidak ditemukan atau bukan milik akun Anda.",
+      });
+      continue;
+    }
+
+    if (existingTask.completed || existingTask.status === "done" || existingTask.status === "cancelled" ||
+        (existingTask.googleCalendarEventId && existingTask.scheduledDate !== block.targetDateKey)) {
+      failedCount++;
+      results.push({
+        taskId: block.taskId, title: existingTask.title, ok: false, status: "failed",
+        message: existingTask.googleCalendarEventId
+          ? "Tugas memiliki agenda terhubung. Tinjau perubahan waktunya di halaman Agenda."
+          : "Tugas sudah selesai atau dibatalkan. Segarkan rencana sebelum mencoba lagi.",
       });
       continue;
     }
@@ -423,6 +486,8 @@ export async function applyApprovedPlanBlocks(input: {
         .update(tasks)
         .set({
           scheduledDate: block.targetDateKey,
+          scheduledStartAt: startDate,
+          scheduledEndAt: endDate,
           isPriority:
             typeof block.isPriority === "boolean"
               ? block.isPriority
@@ -448,6 +513,8 @@ export async function applyApprovedPlanBlocks(input: {
         .update(tasks)
         .set({
           scheduledDate: block.targetDateKey,
+          scheduledStartAt: startDate,
+          scheduledEndAt: endDate,
           isPriority:
             typeof block.isPriority === "boolean"
               ? block.isPriority

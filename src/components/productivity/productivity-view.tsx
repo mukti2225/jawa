@@ -7,12 +7,12 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
+  BarChart3,
+  CalendarDays,
   CheckCircle2,
   Clock,
   FolderKanban,
   Lightbulb,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { ID_TERMS } from "@/lib/i18n/id";
 import { createMemoryAction } from "@/lib/workspace/actions";
 import type {
   AnalyticsPeriod,
@@ -32,45 +33,6 @@ import type {
 } from "@/core/analytics/productivity-pure";
 
 type StatKey = "completed" | "delayed" | "overdue" | "projects";
-
-function CircularProgress({ percent }: { percent: number }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const clamped = Math.max(0, Math.min(100, percent));
-  const offset = c - (clamped / 100) * c;
-  return (
-    <svg
-      width="84"
-      height="84"
-      viewBox="0 0 84 84"
-      role="img"
-      aria-label={`Completion rate ${clamped}%`}
-      className="shrink-0"
-    >
-      <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="8" />
-      <circle
-        cx="42"
-        cy="42"
-        r={r}
-        fill="none"
-        stroke="#F0E9E1"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={offset}
-        transform="rotate(-90 42 42)"
-      />
-      <text
-        x="42"
-        y="47"
-        textAnchor="middle"
-        className="fill-white text-[15px] font-semibold"
-      >
-        {clamped}%
-      </text>
-    </svg>
-  );
-}
 
 function formatDue(iso: string | null): string | null {
   if (!iso) return null;
@@ -113,7 +75,9 @@ export function ProductivityView({
 
   const { summary, completionSeries, projectDistribution, insights } = analytics;
   const maxCompleted = Math.max(1, ...completionSeries.map((p) => p.completedCount));
-  const isEmpty = summary.totalTasks === 0 && summary.previousCompletedTasks === 0;
+  const hasCompletions = completionSeries.some((point) => point.completedCount > 0);
+  const { planningAccuracy } = analytics;
+  const copy = ID_TERMS.productivity;
 
   const statCards: {
     key: StatKey;
@@ -123,7 +87,7 @@ export function ProductivityView({
   }[] = [
     { key: "completed", label: "Selesai", value: summary.completedTasks, icon: CheckCircle2 },
     { key: "delayed", label: "Tertunda", value: summary.delayedTasks, icon: Clock },
-    { key: "overdue", label: "Lewat deadline", value: summary.overdueTasks, icon: AlertCircle },
+    { key: "overdue", label: "Lewat tenggat", value: summary.overdueTasks, icon: AlertCircle },
     { key: "projects", label: "Proyek aktif", value: summary.activeProjectsCount, icon: FolderKanban },
   ];
 
@@ -136,7 +100,7 @@ export function ProductivityView({
   const statTitles: Record<StatKey, string> = {
     completed: "Tugas selesai",
     delayed: "Tugas tertunda",
-    overdue: "Tugas lewat deadline",
+    overdue: "Tugas lewat tenggat",
     projects: "Proyek aktif",
   };
 
@@ -147,7 +111,7 @@ export function ProductivityView({
       "Tugas belum selesai yang dijadwalkan sebelum hari ini.",
     overdue:
       "Tugas belum selesai yang tenggatnya sudah lewat.",
-    projects: "Proyek dengan status Active.",
+    projects: "Proyek dengan status aktif.",
   };
 
   const handleSaveMemory = () => {
@@ -170,111 +134,129 @@ export function ProductivityView({
     });
   };
 
-  const deltaPositive = summary.completionDelta >= 0;
-
   return (
-    <PageContainer className="space-y-4 pb-6">
-      {/* Header */}
-      <header className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              aria-label="Kembali ke Beranda"
-              className="flex size-9 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle"
-            >
-              <ArrowLeft className="size-4" />
-            </Link>
-            <h1 className="text-lg font-semibold text-foreground">Produktivitas</h1>
-          </div>
-          <select
-            aria-label="Pilih rentang tanggal"
-            value={period === "today" ? "today" : offset === -1 ? "previous" : "current"}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === "today") navigate("today", 0);
-              else {
-                const base: AnalyticsPeriod = period === "today" ? "weekly" : period;
-                navigate(base, v === "previous" ? -1 : 0);
-              }
-            }}
-            disabled={isPending}
-            className="min-h-9 rounded-full border border-border bg-surface px-3 text-xs text-foreground"
+    <PageContainer size="wide" className="space-y-5 sm:space-y-6">
+      <header className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            aria-label={copy.back}
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <option value="current">Periode ini</option>
-            <option value="previous">Periode sebelumnya</option>
-            <option value="today">Hari ini</option>
-          </select>
-        </div>
-        <p className="pl-11 text-xs text-muted-foreground">{analytics.bounds.labelJakarta}</p>
-      </header>
-
-      {/* Segmented control */}
-      <div
-        role="tablist"
-        aria-label="Periode analitik"
-        className="grid grid-cols-2 gap-1 rounded-[16px] border border-border bg-[#F0E9E1] p-1 dark:bg-surface-subtle"
-      >
-        {(["weekly", "monthly"] as const).map((p) => {
-          const active = period === p;
-          return (
-            <button
-              key={p}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => navigate(p, offset)}
-              disabled={isPending}
-              className={cn(
-                "min-h-9 rounded-[12px] text-xs font-medium transition-colors",
-                active
-                  ? "bg-[#43291C] text-white"
-                  : "text-[#594236] hover:bg-white/60 dark:text-muted-foreground"
-              )}
-            >
-              {p === "weekly" ? "Mingguan" : "Bulanan"}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Main Summary Card */}
-      <section
-        aria-label="Ringkasan produktivitas"
-        className={cn(
-          "flex items-center justify-between gap-4 rounded-[20px] bg-[#43291C] p-4 text-white",
-          isPending && "opacity-70"
-        )}
-      >
-        <div className="min-w-0 space-y-1">
-          <div className="text-xs text-white/75">Completion rate</div>
-          <div className="text-2xl font-bold tabular-nums">{summary.completionRate}%</div>
-          <div className="text-xs text-white/85 tabular-nums">
-            {summary.completedTasks} dari {summary.totalTasks} tugas selesai
+            <ArrowLeft aria-hidden="true" className="size-4" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{copy.title}</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">{analytics.bounds.labelJakarta}</p>
           </div>
-          {analytics.hasHistoricalData && (
-            <div className="flex items-center gap-1 text-[11px] text-white/75">
-              {deltaPositive ? (
-                <TrendingUp className="size-3.5" />
-              ) : (
-                <TrendingDown className="size-3.5" />
-              )}
-              {deltaPositive ? "+" : ""}
-              {summary.completionDelta} vs periode sebelumnya
-            </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={copy.periodLabel}
+            className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border bg-surface-subtle p-1 sm:w-auto"
+          >
+            {(["today", "weekly", "monthly"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={period === option}
+                disabled={isPending}
+                onClick={() => navigate(option, option === "today" ? 0 : offset)}
+                className={cn(
+                  "min-h-11 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                  period === option
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {copy.periods[option]}
+              </button>
+            ))}
+          </div>
+          {period !== "today" && (
+            <select
+              aria-label={copy.rangeLabel}
+              value={offset}
+              disabled={isPending}
+              onChange={(event) => navigate(period, event.target.value === "-1" ? -1 : 0)}
+              className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:w-auto"
+            >
+              <option value={0}>{copy.currentPeriod}</option>
+              <option value={-1}>{copy.previousPeriod}</option>
+            </select>
           )}
         </div>
-        <CircularProgress percent={summary.completionRate} />
-      </section>
+      </header>
 
-      {analytics.limitationsNotice && (
-        <p className="rounded-[16px] border border-border bg-surface-subtle px-3.5 py-2.5 text-[11px] text-muted-foreground">
-          {analytics.limitationsNotice} Perbandingan antarperiode akan muncul setelah data tersedia.
-        </p>
-      )}
+      <div aria-busy={isPending} className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section
+          aria-labelledby="productivity-completion"
+          className="flex flex-col justify-between gap-5 rounded-2xl bg-primary p-5 text-primary-foreground sm:p-6"
+        >
+          <div>
+            <div className="mb-3 flex items-center gap-2">
+              <BarChart3 aria-hidden="true" className="size-4" />
+              <h2 id="productivity-completion" className="text-sm font-semibold">{copy.completion}</h2>
+            </div>
+            <div className="text-4xl font-semibold leading-none tracking-tight tabular-nums sm:text-5xl">{summary.completionRate}%</div>
+            <p className="mt-2 text-sm tabular-nums">
+              {copy.completedCount(summary.completedTasks, summary.totalTasks)}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-primary-foreground/20">
+              <div
+                className="h-full rounded-full bg-primary-foreground"
+                style={{ width: `${summary.completionRate}%` }}
+              />
+            </div>
+            {analytics.hasHistoricalData ? (
+              <p className="text-xs">{copy.completionComparison(summary.completionDelta)}</p>
+            ) : analytics.limitationsNotice && (
+              <p className="text-xs leading-relaxed">{analytics.limitationsNotice}</p>
+            )}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="productivity-plan"
+          className="space-y-3 rounded-2xl border border-border bg-surface p-5 sm:p-6"
+        >
+          <div className="flex items-center gap-2 text-primary">
+            <CalendarDays aria-hidden="true" className="size-4" />
+            <h2 id="productivity-plan" className="text-sm font-semibold text-foreground">{copy.planToday}</h2>
+          </div>
+          <dl className="grid grid-cols-2 gap-4">
+            <div>
+              <dt className="text-xs text-muted-foreground">{copy.estimatedWorkload}</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                {planningAccuracy.estimatedWorkloadMinutes} <span className="text-sm font-medium">{copy.minutes}</span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{copy.availableTime}</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                {planningAccuracy.availableWorkMinutes} <span className="text-sm font-medium">{copy.minutes}</span>
+              </dd>
+            </div>
+          </dl>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {ID_TERMS.productivityCalendar[planningAccuracy.calendarSource]}
+          </p>
+          <Link
+            href="/planner"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {copy.openPlan}
+            <ArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
+        </section>
+      </div>
 
       {/* Statistics Grid */}
-      <section aria-label="Statistik" className="grid grid-cols-2 gap-3">
+      <section aria-label="Statistik" className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -284,141 +266,124 @@ export function ProductivityView({
               onClick={() =>
                 card.key === "projects" ? router.push("/projects") : setOpenStat(card.key)
               }
-              className="group flex flex-col gap-2.5 rounded-[18px] border border-border bg-surface p-3.5 text-left transition-colors hover:bg-surface-subtle"
+              className="flex min-h-24 flex-col gap-2 rounded-2xl border border-border bg-surface p-3.5 text-left transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <div className="flex w-full items-start justify-between">
-                <span className="flex size-8 items-center justify-center rounded-full bg-[#F0E9E1] text-[#43291C] dark:bg-surface-subtle dark:text-primary">
-                  <Icon className="size-4" />
+                <span className="flex size-8 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+                  <Icon aria-hidden="true" className="size-4" />
                 </span>
-                <ArrowUpRight className="size-4 text-muted-foreground" />
+                <ArrowUpRight aria-hidden="true" className="size-4 text-muted-foreground" />
               </div>
               <div>
-                <div className="text-xl font-semibold tabular-nums text-foreground">
+                <div className="text-2xl font-semibold leading-none tabular-nums text-foreground">
                   {card.value}
                 </div>
-                <div className="text-xs text-muted-foreground">{card.label}</div>
+                <div className="mt-1 text-sm text-muted-foreground">{card.label}</div>
               </div>
             </button>
           );
         })}
       </section>
 
-      {/* Completion Chart */}
-      <section
-        aria-label="Grafik penyelesaian tugas"
-        className="space-y-3 rounded-[18px] border border-border bg-surface p-4"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">Tugas selesai per hari</h2>
-          <span className="text-[11px] text-muted-foreground">berdasarkan waktu selesai</span>
-        </div>
-        {isEmpty ? (
-          <p className="text-xs text-muted-foreground">
-            Belum ada data penyelesaian tugas pada periode ini.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <div
-              className="flex h-32 items-end gap-1"
-              style={{ minWidth: completionSeries.length > 14 ? `${completionSeries.length * 14}px` : undefined }}
-            >
-              {completionSeries.map((point) => {
-                const h = Math.round((point.completedCount / maxCompleted) * 100);
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <section
+          aria-labelledby="productivity-chart"
+          className="min-w-0 space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+        >
+          <h2 id="productivity-chart" className="text-base font-semibold text-foreground">{copy.dailyCompletion}</h2>
+          {hasCompletions ? (
+            <ul className="flex gap-0.5 sm:gap-1">
+              {completionSeries.map((point, index) => {
+                const height = Math.round((point.completedCount / maxCompleted) * 100);
+                const showLabel = completionSeries.length <= 7 || index % 5 === 0;
                 return (
-                  <div
+                  <li
                     key={point.dateKey}
-                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                    title={`${point.shortLabel}: ${point.completedCount} selesai`}
+                    className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                    title={copy.chartPoint(point.shortLabel, point.completedCount)}
                   >
-                    <span className="text-[10px] tabular-nums text-muted-foreground">
-                      {point.completedCount > 0 ? point.completedCount : ""}
+                    <span className="sr-only">{copy.chartPoint(point.shortLabel, point.completedCount)}</span>
+                    <div aria-hidden="true" className="flex h-28 w-full items-end justify-center border-b border-border">
+                      <div
+                        className={cn("w-full max-w-8 rounded-t-sm", height > 0 ? "bg-primary" : "bg-muted")}
+                        style={{ height: `${Math.max(3, height)}%` }}
+                      />
+                    </div>
+                    <span aria-hidden="true" className="min-h-4 text-[10px] tabular-nums text-muted-foreground">
+                      {showLabel ? point.shortLabel.split(" ")[0] : ""}
                     </span>
-                    <div
-                      className={cn(
-                        "w-full rounded-t-[6px]",
-                        point.completedCount > 0 ? "bg-[#43291C] dark:bg-primary" : "bg-[#F0E9E1] dark:bg-surface-subtle"
-                      )}
-                      style={{ height: `${Math.max(4, h)}%` }}
-                    />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-surface-subtle p-4 text-sm text-muted-foreground">
+              {copy.emptyChart}
+            </p>
+          )}
+        </section>
+
+        <section
+          aria-label="Distribusi proyek"
+          className="min-w-0 space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+        >
+          <h2 className="text-base font-semibold text-foreground">Distribusi proyek</h2>
+          {projectDistribution.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada tugas pada periode ini.</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {projectDistribution.slice(0, 6).map((p) => {
+                const content = (
+                  <div className="space-y-1.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="truncate font-medium text-foreground">{p.projectName}</span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        {p.completedTasks}/{p.totalTasks} · {p.sharePercent}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.max(2, p.sharePercent)}%` }}
+                      />
+                    </div>
+                    {(p.overdueTasksCount > 0 || p.upcomingDeadlinesCount > 0) && (
+                      <div className="text-[11px] text-muted-foreground">
+                        {p.overdueTasksCount > 0 && `${p.overdueTasksCount} lewat tenggat`}
+                        {p.overdueTasksCount > 0 && p.upcomingDeadlinesCount > 0 && " · "}
+                        {p.upcomingDeadlinesCount > 0 && `${p.upcomingDeadlinesCount} jatuh tempo dalam 3 hari`}
+                      </div>
+                    )}
                   </div>
+                );
+                return p.projectId ? (
+                  <Link
+                    key={p.projectId}
+                    href={`/projects/${p.projectId}`}
+                    className="block min-h-11 rounded-lg px-1.5 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <div key="__none__">{content}</div>
                 );
               })}
             </div>
-            <div className="mt-1 flex gap-1">
-              {completionSeries.map((point, i) => (
-                <span
-                  key={point.dateKey}
-                  className="min-w-0 flex-1 truncate text-center text-[9px] text-muted-foreground"
-                >
-                  {completionSeries.length <= 7 || i % 5 === 0 ? point.shortLabel.split(" ")[0] : ""}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Project Distribution */}
-      <section
-        aria-label="Distribusi proyek"
-        className="space-y-3 rounded-[18px] border border-border bg-surface p-4"
-      >
-        <h2 className="text-sm font-semibold text-foreground">Distribusi proyek</h2>
-        {projectDistribution.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Belum ada tugas pada periode ini.</p>
-        ) : (
-          <div className="space-y-3">
-            {projectDistribution.slice(0, 6).map((p) => {
-              const content = (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-medium text-foreground">{p.projectName}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">
-                      {p.completedTasks}/{p.totalTasks} · {p.sharePercent}%
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#F0E9E1] dark:bg-surface-subtle">
-                    <div
-                      className="h-full rounded-full bg-[#43291C] dark:bg-primary"
-                      style={{ width: `${Math.max(2, p.sharePercent)}%` }}
-                    />
-                  </div>
-                  {(p.overdueTasksCount > 0 || p.upcomingDeadlinesCount > 0) && (
-                    <div className="text-[11px] text-muted-foreground">
-                      {p.overdueTasksCount > 0 && `${p.overdueTasksCount} lewat deadline`}
-                      {p.overdueTasksCount > 0 && p.upcomingDeadlinesCount > 0 && " · "}
-                      {p.upcomingDeadlinesCount > 0 && `${p.upcomingDeadlinesCount} deadline ≤ 3 hari`}
-                    </div>
-                  )}
-                </div>
-              );
-              return p.projectId ? (
-                <Link
-                  key={p.projectId}
-                  href={`/projects/${p.projectId}`}
-                  className="block rounded-lg transition-colors hover:bg-surface-subtle"
-                >
-                  {content}
-                </Link>
-              ) : (
-                <div key="__none__">{content}</div>
-              );
-            })}
-          </div>
-        )}
-        <p className="text-[11px] text-muted-foreground">{analytics.calculationBasisNote}</p>
-      </section>
+          )}
+          <p className="text-[11px] text-muted-foreground">{analytics.calculationBasisNote}</p>
+        </section>
+      </div>
 
       {/* Insight Card */}
       <section
         aria-label="Insight JAWIR"
-        className="space-y-2.5 rounded-[18px] border border-[#594236]/15 bg-[#F0E9E1] p-4 dark:border-border dark:bg-surface-subtle"
+        className="space-y-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:p-5"
       >
-        <div className="flex items-center gap-2 text-[#43291C] dark:text-primary">
+        <div className="flex items-center gap-2 text-primary">
           <Lightbulb className="size-4" />
           <h2 className="text-sm font-semibold">Insight JAWIR</h2>
         </div>
-        <p className="line-clamp-3 text-xs leading-relaxed text-[#24211E] dark:text-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground">
           {insights.length > 0
             ? insights
                 .slice(0, 2)
@@ -431,7 +396,7 @@ export function ProductivityView({
           variant="outline"
           size="sm"
           onClick={() => setInsightsOpen(true)}
-          className="rounded-[12px] border-[#43291C]/30 bg-white text-[#43291C] hover:bg-white/80 dark:bg-background dark:text-foreground"
+          className="min-h-11 rounded-xl"
         >
           Lihat Rekomendasi
         </Button>
@@ -496,32 +461,20 @@ export function ProductivityView({
                 >
                   <div className="font-medium text-foreground">{ins.title}</div>
                   <p className="text-muted-foreground">{ins.detail}</p>
-                  <p className="text-[11px] text-[#594236] dark:text-primary">
+                  <p className="text-[11px] text-primary">
                     Dasar data: {ins.evidence}
                   </p>
                 </div>
               ))
             )}
 
-            <div className="space-y-1 rounded-[14px] border border-border bg-surface-subtle p-3 text-xs">
-              <div className="font-medium text-foreground">Akurasi perencanaan</div>
-              <p className="text-muted-foreground">
-                {analytics.planningAccuracy.completedPlannedCount} dari{" "}
-                {analytics.planningAccuracy.plannedTasksCount} tugas terjadwal selesai pada periode ini.
-                Hari ini: {analytics.planningAccuracy.unallocatedTodayCount} tugas belum mendapat slot,{" "}
-                {analytics.planningAccuracy.calendarConflictsCount} catatan konflik, estimasi waktu terjadwal{" "}
-                {analytics.planningAccuracy.estimatedWorkloadMinutes} dari{" "}
-                {analytics.planningAccuracy.availableWorkMinutes} menit tersedia.
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Menit adalah estimasi waktu terjadwal, bukan waktu kerja aktual.
-              </p>
-              <Link
-                href="/planner"
-                className="inline-block pt-1 font-medium text-[#43291C] hover:underline dark:text-primary"
-              >
-                Buka Rencana Hari Ini
-              </Link>
+            <div className="space-y-2 rounded-xl border border-border bg-surface-subtle p-3 text-sm">
+              <div className="font-medium text-foreground">{copy.planningAccuracy}</div>
+              <ul className="space-y-1 text-muted-foreground">
+                <li>{copy.completedPlanned(planningAccuracy.completedPlannedCount, planningAccuracy.plannedTasksCount)}</li>
+                <li>{copy.unallocatedToday(planningAccuracy.unallocatedTodayCount)}</li>
+                <li>{copy.calendarConflicts(planningAccuracy.calendarConflictsCount)}</li>
+              </ul>
             </div>
 
             {analytics.memoryPatternCandidate && !memoryDismissed && (

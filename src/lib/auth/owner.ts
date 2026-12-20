@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { asc, count } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { activityLogs, profiles, type ProfileRow } from "@/db/schema";
+import { profiles, type ProfileRow } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 
 export class UnauthorizedError extends Error {
@@ -63,48 +63,20 @@ export async function getOwnerContext(): Promise<OwnerContext | null> {
     .limit(2);
 
   if (existingProfiles.length === 0) {
+    if (!process.env.OWNER_EMAIL?.trim()) {
+      throw new ForbiddenError("Set OWNER_EMAIL before initializing the workspace.");
+    }
+
     const displayName =
       user.name?.trim() || user.email.split("@")[0] || "Owner";
-
-    const [created] = await db
-      .insert(profiles)
-      .values({
-        id: user.id,
-        email: user.email,
-        displayName,
-        timezone: process.env.APP_TIMEZONE || "Asia/Jakarta",
-        themePreference: "dark",
-        aiDailyLimit: 20,
-      })
-      .onConflictDoNothing()
-      .returning();
-
-    const profile =
-      created ??
-      (
-        await db
-          .select()
-          .from(profiles)
-          .orderBy(asc(profiles.createdAt))
-          .limit(1)
-      )[0];
-
-    if (!profile || profile.id !== user.id) {
+    const timezone = process.env.APP_TIMEZONE || "Asia/Jakarta";
+    await db.execute(sql`
+      SELECT jawir_private.initialize_owner(${user.id}, ${user.email}, ${displayName}, ${timezone})
+    `);
+    const [profile] = await db.select().from(profiles).where(eq(profiles.id, user.id));
+    if (!profile) {
       throw new ForbiddenError();
     }
-
-    if (created) {
-      await db.insert(activityLogs).values({
-        ownerId: profile.id,
-        title: "Personal workspace initialized",
-        detail: "Connected Neon PostgreSQL and verified single-owner profile.",
-        category: "update",
-        engine: "System",
-        status: "ok",
-        aiCallsUsed: 0,
-      });
-    }
-
     return { userId: user.id, email: user.email, profile };
   }
 

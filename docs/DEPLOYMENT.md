@@ -8,7 +8,8 @@
 ## 1. Pre-Deployment Requirements
 
 1. **Neon Database Isolation:**
-   - Use your dedicated `production` Neon branch for Vercel **Production** environment variables (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`).
+   - Use your dedicated `production` Neon branch for the runtime `DATABASE_URL`. The restricted `jawir_runtime` role is available for a future connection change. See [the RLS rollout](ROW_LEVEL_SECURITY.md).
+   - Keep the direct administrator `DATABASE_URL_UNPOOLED` in the migration environment.
    - Do **not** attach untrusted Vercel Preview deployments to the personal production database; create a separate Neon branch for Preview if needed.
    - Apply pending Drizzle migrations manually from a trusted environment before traffic hits new code:
      ```bash
@@ -26,7 +27,7 @@
 3. Configure **Environment Variables** (Production scope only) per [ENVIRONMENT_VARIABLES.md](file:///Users/apple/Project%20Web/jarvis/docs/ENVIRONMENT_VARIABLES.md):
    - Set `NEXT_PUBLIC_APP_URL="https://<your-vercel-domain>"`
    - Set `GOOGLE_REDIRECT_URI="https://<your-vercel-domain>/api/integrations/google/callback"`
-   - Set `OWNER_EMAIL`, `CRON_SECRET`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `GITHUB_USERNAME`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `INTEGRATION_ENCRYPTION_KEY`.
+   - Set `OWNER_EMAIL`, `CRON_SECRET`, `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `GITHUB_USERNAME`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `INTEGRATION_ENCRYPTION_KEY`.
    - Optionally generate and set VAPID keys (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `WEB_PUSH_ENABLED="true"`).
 4. Click **Deploy** and wait for the production build to complete.
 
