@@ -21,22 +21,22 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-col gap-3 pb-2 sm:flex-row sm:items-end sm:justify-between",
         className
       )}
     >
       <div className="min-w-0 space-y-1.5">
         {(meta || badge) && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {meta && <span className="font-mono">{meta}</span>}
+            {meta && <span className="text-xs font-medium">{meta}</span>}
             {badge && (
-              <span className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
                 {badge}
               </span>
             )}
           </div>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[1.75rem]">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-foreground sm:text-3xl">
           {title}
         </h1>
         {description && (

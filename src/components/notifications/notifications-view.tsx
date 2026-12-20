@@ -90,7 +90,7 @@ export function NotificationsView({
         meta={`Kotak Masuk Notifikasi · ${timezone}`}
         badge={unreadCount > 0 ? `${unreadCount} belum dibaca` : "Semua terbaca"}
         title="Notifikasi"
-        description="Kotak masuk persisten untuk tenggat waktu, ringkasan, rekomendasi, dan peringatan sistem."
+        description="Kotak masuk pengingat tenggat, ringkasan, saran, dan peringatan sistem."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button

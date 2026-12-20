@@ -181,7 +181,7 @@ export function RecommendationsView({
       <PageHeader
         meta={`Kecerdasan Proaktif · ${timezone}`}
         title="Rekomendasi & Tujuan"
-        description="Pengenalan pola, koneksi konteks, tujuan personal, dan usulan aksi dengan persetujuan pemilik."
+        description="Saran dari pola kerjamu, target pribadi, dan usulan tindakan yang baru dijalankan setelah kamu setujui."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button

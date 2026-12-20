@@ -37,8 +37,8 @@ export function StatusBanner({
         kind === "error"
           ? "border-destructive/40 bg-destructive/5"
           : kind === "quota-exhausted"
-            ? "border-lavender/40 bg-lavender-soft"
-            : "border-border bg-surface-subtle",
+            ? "border-warning/40 bg-warning-container"
+            : "border-info/30 bg-info-container",
         className
       )}
     >
@@ -49,8 +49,8 @@ export function StatusBanner({
             kind === "error"
               ? "text-destructive"
               : kind === "quota-exhausted"
-                ? "text-lavender"
-                : "text-muted-foreground"
+                ? "text-warning"
+                : "text-info"
           )}
         />
         <div className="min-w-0 space-y-0.5">

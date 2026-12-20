@@ -11,6 +11,7 @@ import {
   Calendar,
   CalendarPlus,
   Check,
+  CircleHelp,
   ClipboardList,
   ExternalLink,
   FolderPlus,
@@ -21,6 +22,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { OnboardingCard } from "@/components/guide/onboarding-card";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { type ActivityItemData } from "@/components/shared/activity-item";
 import { Button } from "@/components/ui/button";
@@ -451,22 +453,31 @@ export function HomeView({
             </h1>
           </div>
         </div>
-        <Link
-          href="/notifications"
-          aria-label={
-            notificationBadgeCount > 0
-              ? `Notifikasi, ${notificationBadgeCount} perlu perhatian`
-              : "Notifikasi"
-          }
-          className="relative grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:hidden"
-        >
-          <Bell className="size-5" aria-hidden="true" />
-          {notificationBadgeCount > 0 && (
-            <span aria-hidden="true" className="absolute -top-1 -right-1 rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums">
-              {notificationBadgeCount > 99 ? "99+" : notificationBadgeCount}
-            </span>
-          )}
-        </Link>
+        <div className="flex shrink-0 items-center gap-2 md:hidden">
+          <Link
+            href="/guide"
+            aria-label="Panduan penggunaan JAWIR"
+            className="grid size-11 place-items-center rounded-full border border-border bg-surface text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <CircleHelp className="size-5" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/notifications"
+            aria-label={
+              notificationBadgeCount > 0
+                ? `Notifikasi, ${notificationBadgeCount} perlu perhatian`
+                : "Notifikasi"
+            }
+            className="relative grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Bell className="size-5" aria-hidden="true" />
+            {notificationBadgeCount > 0 && (
+              <span aria-hidden="true" className="absolute -top-1 -right-1 rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums">
+                {notificationBadgeCount > 99 ? "99+" : notificationBadgeCount}
+              </span>
+            )}
+          </Link>
+        </div>
         <Link
           href="/assistant"
           className="hidden min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:inline-flex"
@@ -475,6 +486,8 @@ export function HomeView({
           Tanya JAWIR
         </Link>
       </header>
+
+      <OnboardingCard />
 
       <section
         aria-labelledby="home-summary"
@@ -769,13 +782,13 @@ export function HomeView({
           </h2>
           <Link
             href="/activity"
-            className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+            className="-my-3 inline-flex min-h-11 items-center px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
           >
             Lihat Semua
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
           {/* Card 1: Pesan */}
           <button
             type="button"
@@ -880,7 +893,7 @@ export function HomeView({
           </h2>
           <Link
             href="/briefings"
-            className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+            className="-my-3 inline-flex min-h-11 items-center px-1 text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
           >
             Riwayat
           </Link>
@@ -895,7 +908,7 @@ export function HomeView({
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-medium text-foreground">
+              <span className="line-clamp-2 text-sm font-medium text-foreground">
                 {latestRecap?.headline ?? briefing.headline}
               </span>
               <ArrowRight
@@ -907,7 +920,7 @@ export function HomeView({
               {latestRecap ? latestRecap.generatedAt : briefing.generatedAt} ·{" "}
               {latestRecap?.mode === "ai_assisted"
                 ? "Didukung AI"
-                : "Deterministik"}
+                : "Dari aturan"}
             </span>
           </div>
         </Link>

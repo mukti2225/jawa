@@ -880,7 +880,7 @@ export function SettingsView({
         meta={`${profile.email} · ${timezone}`}
         badge="Terhubung"
         title="Profil & Pengaturan"
-        description="Kelola aplikasi terhubung, notifikasi, suara, personalisasi, penggunaan AI, privasi, dan kondisi sistem."
+        description="Hubungkan Google, atur notifikasi, suara, penggunaan AI, dan privasi, serta cek kondisi sistem."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -891,7 +891,7 @@ export function SettingsView({
             </Link>
             <Button
               type="button"
-              variant="outline"
+              variant="destructive"
               disabled={signingOut}
               onClick={handleSignOut}
               className="min-h-11 gap-2"

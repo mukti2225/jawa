@@ -4,18 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bookmark,
-  Folder,
-  Home,
+  CircleHelp,
   LogOut,
   Plus,
-  Settings,
   Sparkles,
   SquarePen,
 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { GUIDE_ICONS } from "@/components/guide/guide-icons";
+import { GUIDE_FEATURES, type GuideIconKey } from "@/lib/i18n/guide";
 import { cn } from "cn";
 
 export interface ShellOwner {
@@ -29,12 +28,19 @@ interface DesktopSidebarProps {
   onOpenCapture: () => void;
 }
 
-const DESKTOP_LINKS = [
-  { id: "home", label: "Beranda", href: "/", icon: Home },
-  { id: "projects", label: "Proyek", href: "/projects", icon: Folder },
-  { id: "memory", label: "Ingatan", href: "/memory", icon: Bookmark },
-  { id: "settings", label: "Pengaturan", href: "/settings", icon: Settings },
-] as const;
+interface NavGroup {
+  label: string;
+  ids: readonly GuideIconKey[];
+}
+
+// Groups answer "where do I go for what?" — each link also carries its one-line purpose as a tooltip.
+const NAV_GROUPS: readonly NavGroup[] = [
+  { label: "Hari ini", ids: ["home", "tasks", "agenda", "planner", "productivity"] },
+  { label: "Pengetahuan", ids: ["projects", "memory"] },
+  { label: "Sistem", ids: ["settings"] },
+];
+
+const FEATURES_BY_ID = new Map(GUIDE_FEATURES.map((f) => [f.id, f]));
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -71,7 +77,7 @@ export function DesktopSidebar({
       aria-label="Navigasi utama"
       className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-60 md:flex-col md:justify-between md:border-r md:border-sidebar-border md:bg-sidebar md:p-4 lg:w-64"
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto">
         {/* Stitch Brand Header */}
         <div className="flex items-center justify-between px-1">
           <Link
@@ -125,32 +131,58 @@ export function DesktopSidebar({
           </Button>
         </div>
 
-        {/* Pill Navigation */}
-        <nav aria-label="Menu utama" className="flex flex-col gap-1">
-          {DESKTOP_LINKS.map((item) => {
-            const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            const Icon = item.icon;
+        {/* Grouped navigation */}
+        <nav aria-label="Menu utama" className="flex flex-col gap-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              <p className="px-3.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                {group.label}
+              </p>
+              {group.ids.map((id) => {
+                const item = FEATURES_BY_ID.get(id);
+                if (!item) return null;
+                const isActive =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
+                const Icon = GUIDE_ICONS[id];
 
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex min-h-10 items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-secondary text-primary"
-                    : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
-                )}
-              >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+                return (
+                  <Link
+                    key={id}
+                    href={item.href}
+                    title={item.summary}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-10 items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                      isActive
+                        ? "bg-secondary text-primary"
+                        : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+              {group.label === "Sistem" && (
+                <Link
+                  href="/guide"
+                  title="Penjelasan setiap fitur dalam bahasa sederhana"
+                  aria-current={pathname.startsWith("/guide") ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-10 items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                    pathname.startsWith("/guide")
+                      ? "bg-secondary text-primary"
+                      : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+                  )}
+                >
+                  <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Panduan</span>
+                </Link>
+              )}
+            </div>
+          ))}
         </nav>
       </div>
 

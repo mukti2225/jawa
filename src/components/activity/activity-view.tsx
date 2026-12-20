@@ -185,10 +185,10 @@ export function ActivityView({
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        meta={`${deterministicCount} deterministik · ${aiCount} berbantuan AI · ${gmailMessages.length} Gmail · ${driveFiles.length} Drive · ${githubEvents.length} GitHub`}
+        meta={`${deterministicCount} dari aturan · ${aiCount} dari AI · ${gmailMessages.length} Gmail · ${driveFiles.length} Drive · ${githubEvents.length} GitHub`}
         badge="Log Neon"
         title="Aktivitas"
-        description="Sinyal eksternal ternormalisasi (metadata Gmail, Drive, Calendar, GitHub) dan log audit sistem."
+        description="Riwayat yang JAWIR catat: email, berkas, agenda, dan GitHub yang tersinkron, serta log kerja sistem."
       />
 
       <div className="space-y-6">

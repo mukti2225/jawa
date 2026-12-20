@@ -18,6 +18,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { formatJakartaDateLabel as formatFullJakartaDate } from "@/core/planner/daily-planner-pure";
+import { PageHint } from "@/components/guide/page-hint";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -348,7 +350,7 @@ export function AgendaView({
             </h1>
             <p className="text-xs text-muted-foreground">
               {formatJakartaDateLabel(selectedDateKey, todayDateKey)} ·{" "}
-              {selectedDateKey}
+              {formatFullJakartaDate(selectedDateKey)}
             </p>
           </div>
         </div>
@@ -381,6 +383,7 @@ export function AgendaView({
           </Button>
         </div>
       </header>
+      <PageHint feature="agenda" />
 
       {/* Google Calendar Connection Status */}
       {!capability.connected ? (
@@ -458,7 +461,7 @@ export function AgendaView({
               onClick={() =>
                 navigateToDate(shiftJakartaDateKey(selectedDateKey, -28))
               }
-              className="size-8 rounded-lg"
+              className="size-10 rounded-xl"
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -473,7 +476,7 @@ export function AgendaView({
               onClick={() =>
                 navigateToDate(shiftJakartaDateKey(selectedDateKey, 28))
               }
-              className="size-8 rounded-lg"
+              className="size-10 rounded-xl"
             >
               <ChevronRight className="size-4" />
             </Button>
@@ -486,7 +489,7 @@ export function AgendaView({
                 size="sm"
                 variant="ghost"
                 onClick={() => navigateToDate(todayDateKey)}
-                className="h-8 text-xs text-primary"
+                className="h-10 text-sm text-primary"
               >
                 Hari Ini
               </Button>
@@ -498,7 +501,7 @@ export function AgendaView({
                 if (e.target.value) navigateToDate(e.target.value);
               }}
               aria-label="Pilih tanggal agenda"
-              className="h-8 rounded-lg border border-border bg-surface-subtle px-2 text-xs text-foreground"
+              className="h-10 rounded-xl border border-border bg-surface-subtle px-2.5 text-sm text-foreground"
             />
           </div>
         </div>
@@ -513,7 +516,7 @@ export function AgendaView({
             onClick={() =>
               navigateToDate(shiftJakartaDateKey(selectedDateKey, -7))
             }
-            className="size-8 shrink-0"
+            className="size-10 shrink-0"
           >
             <ChevronLeft className="size-4" />
           </Button>
@@ -574,7 +577,7 @@ export function AgendaView({
             onClick={() =>
               navigateToDate(shiftJakartaDateKey(selectedDateKey, 7))
             }
-            className="size-8 shrink-0"
+            className="size-10 shrink-0"
           >
             <ChevronRight className="size-4" />
           </Button>

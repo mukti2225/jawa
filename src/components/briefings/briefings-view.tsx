@@ -86,7 +86,7 @@ export function BriefingsView({ timezone, briefings }: BriefingsViewProps) {
       <PageHeader
         meta={`Arsip Ringkasan · ${timezone}`}
         title="Kecerdasan Harian"
-        description="Ringkasan deterministik dan berbantuan AI yang tersimpan sesuai jadwal."
+        description="Ringkasan harian yang disusun dari aturan dan dibantu AI, tersimpan sesuai jadwal."
         actions={
           <Link
             href="/"

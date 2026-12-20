@@ -15,6 +15,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHint } from "@/components/guide/page-hint";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -181,7 +182,7 @@ export function ProductivityView({
               value={offset}
               disabled={isPending}
               onChange={(event) => navigate(period, event.target.value === "-1" ? -1 : 0)}
-              className="min-h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:w-auto"
+              className="h-11 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:w-auto"
             >
               <option value={0}>{copy.currentPeriod}</option>
               <option value={-1}>{copy.previousPeriod}</option>
@@ -189,6 +190,7 @@ export function ProductivityView({
           )}
         </div>
       </header>
+      <PageHint feature="productivity" />
 
       <div aria-busy={isPending} className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section

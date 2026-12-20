@@ -411,15 +411,12 @@ export async function runUnifiedMultimodalInteraction(
     }
   }
 
-  const personalContext =
-    adaptive.mode === "quick" && !researchBlock
-      ? null
-      : await buildRelevantContext(
-          input.ownerId,
-          sanitizedPrompt,
-          profile.timezone,
-          route.agentId
-        );
+  const personalContext = await buildRelevantContext(
+    input.ownerId,
+    sanitizedPrompt,
+    profile.timezone,
+    route.agentId
+  );
 
   const styleHint = getOwnerSessionStyleHint(input.ownerId);
   const collector: ToolContextCollector = { pendingAction: null };

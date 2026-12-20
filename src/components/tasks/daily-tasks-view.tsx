@@ -17,6 +17,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { formatJakartaDateLabel as formatFullJakartaDate } from "@/core/planner/daily-planner-pure";
+import { PageHint } from "@/components/guide/page-hint";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -278,7 +280,7 @@ export function DailyTasksView({
             </h1>
             <p className="text-xs text-muted-foreground">
               {formatJakartaDateLabel(targetDateKey, todayDateKey)} ·{" "}
-              {targetDateKey}
+              {formatFullJakartaDate(targetDateKey)}
             </p>
           </div>
         </div>
@@ -292,6 +294,7 @@ export function DailyTasksView({
           <span>Tambah</span>
         </Button>
       </header>
+      <PageHint feature="tasks" />
 
       {/* Date Navigator + Progress Ring */}
       <section className="rounded-xl border border-border bg-surface p-4">
@@ -409,7 +412,7 @@ export function DailyTasksView({
             type="button"
             onClick={() => setPriorityFilter("all")}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition-colors",
               priorityFilter === "all"
                 ? "bg-primary text-primary-foreground"
                 : "bg-surface-subtle text-muted-foreground hover:text-foreground"
@@ -421,7 +424,7 @@ export function DailyTasksView({
             type="button"
             onClick={() => setPriorityFilter("priority")}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              "inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium transition-colors",
               priorityFilter === "priority"
                 ? "bg-primary text-primary-foreground"
                 : "bg-surface-subtle text-muted-foreground hover:text-foreground"
@@ -472,17 +475,17 @@ export function DailyTasksView({
             {carryoverTasks.slice(0, 5).map((task) => (
               <li
                 key={task.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                className="flex flex-col gap-2 py-3"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
+                <div className="min-w-0">
+                  <p className="line-clamp-2 text-sm font-medium text-foreground">
                     {task.title}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Jadwal awal: {task.scheduledDate}
+                  <p className="text-xs text-muted-foreground">
+                    Jadwal awal: {formatFullJakartaDate(task.scheduledDate)}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -491,27 +494,27 @@ export function DailyTasksView({
                     onClick={() =>
                       handleResolveCarryover([task.id], "move_today")
                     }
-                    className="h-7 px-2 text-[11px]"
+                    className="h-10 px-3 text-xs"
                   >
                     Hari Ini
                   </Button>
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     disabled={saving}
                     onClick={() => handleResolveCarryover([task.id], "complete")}
-                    className="h-7 px-2 text-[11px] text-success"
+                    className="h-10 px-3 text-xs text-success"
                   >
                     Selesai
                   </Button>
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     disabled={saving}
                     onClick={() => handleResolveCarryover([task.id], "cancel")}
-                    className="h-7 px-2 text-[11px] text-muted-foreground"
+                    className="h-10 px-3 text-xs text-muted-foreground"
                   >
                     Batalkan
                   </Button>

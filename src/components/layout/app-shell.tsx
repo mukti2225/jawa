@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { CircleHelp, Plus } from "lucide-react";
 import {
   DesktopSidebar,
   type ShellOwner,
@@ -59,6 +59,10 @@ export function AppShell({
 
   const isHomeRoute = pathname === "/";
   const isAssistantRoute = pathname.startsWith("/assistant");
+  // These pages render their own back-button header; a second app bar would double the chrome.
+  const hasOwnHeader = ["/tasks", "/agenda", "/planner", "/productivity"].some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -70,8 +74,8 @@ export function AppShell({
       />
 
       {/* Mobile compact header (Home & Assistant render their own Stitch headers) */}
-      {!isHomeRoute && !isAssistantRoute && (
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
+      {!isHomeRoute && !isAssistantRoute && !hasOwnHeader && (
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/85 px-4 backdrop-blur-xl md:hidden">
           <Link
             href="/"
             aria-label="Beranda JAWIR"
@@ -88,6 +92,13 @@ export function AppShell({
           </Link>
 
           <div className="flex items-center gap-1">
+            <Link
+              href="/guide"
+              aria-label="Panduan penggunaan JAWIR"
+              className="grid size-10 place-items-center rounded-full text-foreground hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <CircleHelp className="size-5" aria-hidden="true" />
+            </Link>
             <Button
               type="button"
               variant="ghost"

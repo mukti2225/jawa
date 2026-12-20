@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHint } from "@/components/guide/page-hint";
 import { SectionHeader } from "@/components/shared/section-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,8 @@ import {
   DocumentLibraryPanel,
   type DocumentLibraryItem,
 } from "@/components/memory/document-library-panel";
+import { OwnerWorkContextCard } from "@/components/memory/owner-work-context-card";
+import type { OwnerWorkProfile } from "@/core/ai/owner-context-pure";
 import { FileText } from "lucide-react";
 import {
   MEMORY_TYPES,
@@ -92,6 +95,7 @@ export interface ProjectOption {
 }
 
 interface MemoryViewProps {
+  workProfile: OwnerWorkProfile;
   memories: MemoryViewItem[];
   projects: ProjectOption[];
   graphNodes: KnowledgeGraphNodeView[];
@@ -101,6 +105,7 @@ interface MemoryViewProps {
 }
 
 export function MemoryView({
+  workProfile,
   memories,
   projects,
   graphNodes,
@@ -402,14 +407,17 @@ export function MemoryView({
             setComposerOpen((prev) => !prev);
           }}
           aria-label={composerOpen ? "Tutup form ingatan" : "Tambah ingatan"}
-          className="size-10 rounded-full bg-[#43291C] text-white hover:bg-[#594236]"
+          className="size-10 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {composerOpen ? <X className="size-4" /> : <Plus className="size-4" />}
         </Button>
       </header>
+      <PageHint feature="memory" />
 
       {!viewParam && !query.trim() && !composerOpen ? (
         <div className="space-y-4">
+          <OwnerWorkContextCard initialProfile={workProfile} />
+
           {/* Memory Summary Card */}
           <section
             aria-label="Ringkasan ingatan"

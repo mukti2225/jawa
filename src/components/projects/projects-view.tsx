@@ -189,7 +189,7 @@ export function ProjectsView({ projects }: { projects: ProjectViewItem[] }) {
         meta={`${projects.length} proyek · ${totalOpenTasks} tugas terbuka`}
         badge="Aktif"
         title="Proyek"
-        description="Pantau proyek personal, tugas, dan ambang tenggat deterministik."
+        description="Kelompokkan tugas, ingatan, dan agenda yang punya tujuan sama, lalu pantau tenggatnya."
         actions={
           <Button
             type="button"

@@ -20,6 +20,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
+import { PageHint } from "@/components/guide/page-hint";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -433,7 +434,7 @@ export function PlannerView({
             <Link
               href="/"
               aria-label="Kembali ke Beranda"
-              className="flex size-9 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle"
+              className="flex size-10 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:bg-surface-subtle"
             >
               <ArrowLeft className="size-4" />
             </Link>
@@ -447,21 +448,21 @@ export function PlannerView({
             size="icon"
             onClick={() => setOptionsOpen(true)}
             aria-label="Opsi rencana"
-            className="size-9 rounded-full"
+            className="size-10 rounded-full"
           >
             <MoreHorizontal className="size-4" />
           </Button>
         </div>
-        <p className="pl-11 text-xs text-muted-foreground">
+        <p className="pl-12 text-xs text-muted-foreground">
           {data.plan.dateLabelJakarta}
-          {activeDay === "tomorrow" ? " (Persiapan Besok)" : ""}
         </p>
       </header>
+      <PageHint feature="planner" />
 
-      {/* Main Planning Card (#43291C solid brown, white text) */}
+      {/* Main Planning Card */}
       <section
         aria-label="Rencana dari JAWIR"
-        className="rounded-[20px] bg-[#43291C] p-4 text-white space-y-3.5"
+        className="space-y-3.5 rounded-[24px] bg-primary p-5 text-primary-foreground shadow-sm"
       >
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 shrink-0 text-[#F0E9E1]" />

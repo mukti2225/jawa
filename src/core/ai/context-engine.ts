@@ -1,12 +1,26 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, arrayContains, asc, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { externalEvents, goals, memories, projects, tasks } from "@/db/schema";
+import {
+  externalEvents,
+  goals,
+  memories,
+  profiles,
+  projects,
+  tasks,
+} from "@/db/schema";
 import { retrieveAgentKnowledgeContext } from "@/core/ai/memory-engine";
 import {
   deduplicateAndDetectContradictions,
   selectScopedContextItems,
   type ContextTrace,
 } from "@/core/ai/intelligence-pure";
+import {
+  classifyCoreContextMemoryType,
+  formatOwnerWorkProfileForPrompt,
+  isSystemMemoryTags,
+  OWNER_WORK_PROFILE_TAG,
+  parseOwnerWorkProfile,
+} from "@/core/ai/owner-context-pure";
 import { getDueThreshold } from "@/lib/workspace/queries";
 
 export interface BuiltAIContext {
@@ -54,78 +68,113 @@ export async function buildRelevantContext(
     return cached.value;
   }
 
-  const [projectRows, openTaskRows, knowledgeResult, prefDecisionRows, activeGoalRows, githubEvents] =
-    await Promise.all([
-      db
-        .select({
-          id: projects.id,
-          name: projects.name,
-          status: projects.status,
-        })
-        .from(projects)
-        .where(eq(projects.ownerId, ownerId))
-        .orderBy(desc(projects.updatedAt))
-        .limit(8),
-      db
-        .select({
-          id: tasks.id,
-          title: tasks.title,
-          projectId: tasks.projectId,
-          isPriority: tasks.isPriority,
-          dueAt: tasks.dueAt,
-          completed: tasks.completed,
-        })
-        .from(tasks)
-        .where(eq(tasks.ownerId, ownerId))
-        .orderBy(asc(tasks.completed), desc(tasks.isPriority), asc(tasks.dueAt))
-        .limit(16),
-      retrieveAgentKnowledgeContext(ownerId, query, agentId, 6),
-      db
-        .select({
-          id: memories.id,
-          title: memories.title,
-          content: memories.content,
-          memoryType: memories.memoryType,
-          verificationStatus: memories.verificationStatus,
-          updatedAt: memories.updatedAt,
-        })
-        .from(memories)
-        .where(
-          and(
-            eq(memories.ownerId, ownerId),
-            eq(memories.isSensitive, false),
-            eq(memories.aiProcessingAllowed, true),
-            isNull(memories.supersededBy)
-          )
+  const [
+    ownerProfileRows,
+    workProfileRows,
+    projectRows,
+    openTaskRows,
+    knowledgeResult,
+    coreMemoryRows,
+    activeGoalRows,
+    githubEvents,
+  ] = await Promise.all([
+    db
+      .select({ displayName: profiles.displayName })
+      .from(profiles)
+      .where(eq(profiles.id, ownerId))
+      .limit(1),
+    db
+      .select({ content: memories.content })
+      .from(memories)
+      .where(
+        and(
+          eq(memories.ownerId, ownerId),
+          arrayContains(memories.tags, [OWNER_WORK_PROFILE_TAG]),
+          eq(memories.isSensitive, false),
+          eq(memories.aiProcessingAllowed, true),
+          isNull(memories.supersededBy)
         )
-        .orderBy(desc(memories.updatedAt))
-        .limit(12),
-      db
-        .select({
-          title: goals.title,
-          status: goals.status,
-          progressPercent: goals.progressPercent,
-        })
-        .from(goals)
-        .where(and(eq(goals.ownerId, ownerId), eq(goals.status, "active")))
-        .limit(4),
-      db
-        .select({
-          repoFullName: externalEvents.repoFullName,
-          eventType: externalEvents.eventType,
-          title: externalEvents.title,
-          summary: externalEvents.summary,
-        })
-        .from(externalEvents)
-        .where(
-          and(
-            eq(externalEvents.ownerId, ownerId),
-            eq(externalEvents.provider, "github")
-          )
+      )
+      .limit(1),
+    db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        status: projects.status,
+        summary: projects.summary,
+      })
+      .from(projects)
+      .where(eq(projects.ownerId, ownerId))
+      .orderBy(desc(projects.updatedAt))
+      .limit(8),
+    db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        projectId: tasks.projectId,
+        isPriority: tasks.isPriority,
+        dueAt: tasks.dueAt,
+        completed: tasks.completed,
+      })
+      .from(tasks)
+      .where(eq(tasks.ownerId, ownerId))
+      .orderBy(asc(tasks.completed), desc(tasks.isPriority), asc(tasks.dueAt))
+      .limit(16),
+    retrieveAgentKnowledgeContext(ownerId, query, agentId, 6),
+    db
+      .select({
+        id: memories.id,
+        title: memories.title,
+        content: memories.content,
+        tags: memories.tags,
+        memoryType: memories.memoryType,
+        verificationStatus: memories.verificationStatus,
+        updatedAt: memories.updatedAt,
+      })
+      .from(memories)
+      .where(
+        and(
+          eq(memories.ownerId, ownerId),
+          eq(memories.isSensitive, false),
+          eq(memories.aiProcessingAllowed, true),
+          isNull(memories.supersededBy)
         )
-        .orderBy(desc(externalEvents.occurredAt))
-        .limit(4),
-    ]);
+      )
+      .orderBy(desc(memories.updatedAt))
+      .limit(20),
+    db
+      .select({
+        title: goals.title,
+        status: goals.status,
+        progressPercent: goals.progressPercent,
+      })
+      .from(goals)
+      .where(and(eq(goals.ownerId, ownerId), eq(goals.status, "active")))
+      .limit(4),
+    db
+      .select({
+        repoFullName: externalEvents.repoFullName,
+        eventType: externalEvents.eventType,
+        title: externalEvents.title,
+        summary: externalEvents.summary,
+      })
+      .from(externalEvents)
+      .where(
+        and(
+          eq(externalEvents.ownerId, ownerId),
+          eq(externalEvents.provider, "github")
+        )
+      )
+      .orderBy(desc(externalEvents.occurredAt))
+      .limit(4),
+  ]);
+
+  const ownerDisplayName = ownerProfileRows[0]?.displayName ?? null;
+  const workProfile = parseOwnerWorkProfile(workProfileRows[0]?.content);
+  const ownerWorkBlock = formatOwnerWorkProfileForPrompt(
+    workProfile,
+    ownerDisplayName
+  );
 
   const scoped = selectScopedContextItems({
     query,
@@ -135,17 +184,31 @@ export async function buildRelevantContext(
     maxTasks: 8,
   });
 
+  const nonSystemMemories = coreMemoryRows.filter(
+    (m) => !isSystemMemoryTags(m.tags)
+  );
+
+  const profileWorkMemories = nonSystemMemories
+    .filter(
+      (m) => classifyCoreContextMemoryType(m.memoryType) === "profile_work"
+    )
+    .slice(0, 6);
+
   const { deduplicated: dedupPrefDecisions, contradictions } =
     deduplicateAndDetectContradictions(
-      prefDecisionRows
-        .filter(
-          (m) => m.memoryType === "preference" || m.memoryType === "decision"
-        )
+      nonSystemMemories
+        .filter((m) => {
+          const group = classifyCoreContextMemoryType(m.memoryType);
+          return group === "preference" || group === "decision";
+        })
         .map((m) => ({
           id: m.id,
           title: m.title,
           content: m.content,
-          memoryType: m.memoryType,
+          memoryType:
+            classifyCoreContextMemoryType(m.memoryType) === "preference"
+              ? "preference"
+              : "decision",
           verificationStatus: m.verificationStatus,
           updatedAtMs: m.updatedAt.getTime(),
         }))
@@ -159,12 +222,20 @@ export async function buildRelevantContext(
     .slice(0, 3);
 
   const projectMap = new Map(projectRows.map((p) => [p.id, p.name]));
+  const projectSummaryMap = new Map(
+    projectRows.map((p) => [p.id, p.summary?.trim() ?? ""])
+  );
 
   const projectsLine =
     scoped.selectedProjects.length === 0
       ? "None"
       : scoped.selectedProjects
-          .map((p) => `${p.name} [${p.status}]`)
+          .map((p) => {
+            const summary = projectSummaryMap.get(p.id);
+            return summary
+              ? `${p.name} [${p.status}]: ${summary.slice(0, 120)}`
+              : `${p.name} [${p.status}]`;
+          })
           .join("; ");
 
   const tasksLines =
@@ -192,14 +263,14 @@ export async function buildRelevantContext(
     preferences.length === 0
       ? "None"
       : preferences
-          .map((p) => `- ${p.title}: ${p.content.slice(0, 140)}`)
+          .map((p) => `- ${p.title}: ${p.content.slice(0, 220)}`)
           .join("\n");
 
   const decisionLines =
     confirmedDecisions.length === 0
       ? "None"
       : confirmedDecisions
-          .map((d) => `- ${d.title}: ${d.content.slice(0, 140)}`)
+          .map((d) => `- ${d.title}: ${d.content.slice(0, 220)}`)
           .join("\n");
 
   const goalsLine =
@@ -219,10 +290,19 @@ export async function buildRelevantContext(
           )
           .join("\n");
 
+  const profileWorkLines =
+    profileWorkMemories.length === 0
+      ? ""
+      : profileWorkMemories
+          .map((m) => `- ${m.title}: ${m.content.slice(0, 260)}`)
+          .join("\n");
+
   const styleHint = getOwnerSessionStyleHint(ownerId);
 
   const promptBlock = [
     `Owner timezone: ${timezone}`,
+    ownerWorkBlock ? `Owner Profile & Work Context:\n${ownerWorkBlock}` : "",
+    profileWorkLines ? `Saved Personal & Work Memories:\n${profileWorkLines}` : "",
     styleHint ? `Session Response Adjustment: ${styleHint}` : "",
     `Active/Scoped Projects: ${projectsLine}`,
     `Active Goals: ${goalsLine}`,

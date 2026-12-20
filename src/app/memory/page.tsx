@@ -6,6 +6,11 @@ import { requireOwnerForPage } from "@/lib/auth/owner";
 import { getKnowledgeWorkspaceSnapshot } from "@/core/knowledge/retrieval";
 import { getRecentMultimodalDocuments } from "@/core/documents/engine";
 import {
+  isSystemMemoryTags,
+  OWNER_WORK_PROFILE_TAG,
+  parseOwnerWorkProfile,
+} from "@/core/ai/owner-context-pure";
+import {
   formatJakartaTimestamp,
   getMemories,
   getProjectsWithTasks,
@@ -22,12 +27,18 @@ async function MemoryContent() {
 
   const projectNames = new Map(projectRows.map((p) => [p.id, p.name]));
 
+  const workProfileRow = memoryRows.find(
+    (row) => row.tags.includes(OWNER_WORK_PROFILE_TAG) && !row.supersededBy
+  );
+  const workProfile = parseOwnerWorkProfile(workProfileRow?.content);
+
   const visibleMemories = memoryRows.filter(
-    (row) => !row.tags.includes("__system_planner_preferences")
+    (row) => !isSystemMemoryTags(row.tags)
   );
 
   return (
     <MemoryView
+      workProfile={workProfile}
       memories={visibleMemories.map((row) => ({
         id: row.id,
         title: row.title,
